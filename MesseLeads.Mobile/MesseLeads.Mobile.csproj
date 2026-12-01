@@ -34,8 +34,8 @@
 		<ApplicationId>de.beckheun.messeleads.mobile</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>2</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
+		<ApplicationVersion>3</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -119,6 +119,16 @@
 	
 	     IPA fuer den Store (Build laeuft ueber Pair to Mac auf dem Mac):
 	       dotnet publish MesseLeads.Mobile.csproj -f net10.0-ios -r ios-arm64 -c Release -p:StoreBuild=true
+	
+	     Die IPA entsteht dabei zuerst auf dem Mac und wird anschliessend vom
+	     Target CopyIpaFromMac nach Windows geholt - ohne Schalter zum
+	     Abschalten. Wer sie auf dem Mac braucht (Transporter), nimmt sie
+	     direkt dort aus dem Pair-to-Mac-Cache:
+	       ~/Library/Caches/maui/PairToMac/Builds/MesseLeads.Mobile/<SessionId>/bin/Release/net10.0-ios/ios-arm64/publish/MesseLeads.Mobile.ipa
+	     Die SessionId ist je Projekt stabil und steht in den VS-Logs unter
+	     %LOCALAPPDATA%\maui\Logs. Das Verzeichnis ist ein Cache: VS raeumt
+	     dort auf und ueberschreibt beim naechsten Build, die Datei also
+	     wegkopieren, bevor man sie braucht.
 	
 	     Alternativ ein .xcarchive fuer den Xcode Organizer. ArchiveOnBuild
 	     gehoert an "dotnet build", nicht an "dotnet publish":
