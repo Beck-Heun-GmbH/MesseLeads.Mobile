@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MesseLeads.Mobile.Dtos;
@@ -83,6 +84,7 @@ public sealed class LeadSyncService
         var imageFailedCount = 0;
         var uploadedLeadIds = new HashSet<Guid>();
         var errorMessages = new List<string>();
+        var sessionExpired = false;
 
         foreach (var lead in pending)
         {
@@ -111,6 +113,14 @@ public sealed class LeadSyncService
                 imageFailedCount += imageResult.FailedCount;
                 errorMessages.AddRange(imageResult.Errors);
             }
+            catch (SessionExpiredException)
+            {
+                // Der Rest des Laufs wuerde genauso scheitern. Abbrechen, ohne die
+                // Leads als fehlgeschlagen zu markieren - sie bleiben unveraendert
+                // offen und gehen nach der naechsten Anmeldung regulaer raus.
+                sessionExpired = true;
+                break;
+            }
             catch (Exception ex)
             {
                 failedCount++;
@@ -119,14 +129,40 @@ public sealed class LeadSyncService
             }
         }
 
-        var syncedLeads = await _localLeadService.GetAllAsync();
-
-        foreach (var lead in syncedLeads.Where(x => x.ServerId is not null && !uploadedLeadIds.Contains(x.LocalId)))
+        if (!sessionExpired)
         {
-            var imageResult = await UploadImagesForLeadAsync(lead, token, cancellationToken);
-            imageSuccessCount += imageResult.SuccessCount;
-            imageFailedCount += imageResult.FailedCount;
-            errorMessages.AddRange(imageResult.Errors);
+            var syncedLeads = await _localLeadService.GetAllAsync();
+
+            foreach (var lead in syncedLeads.Where(x => x.ServerId is not null && !uploadedLeadIds.Contains(x.LocalId)))
+            {
+                try
+                {
+                    var imageResult = await UploadImagesForLeadAsync(lead, token, cancellationToken);
+                    imageSuccessCount += imageResult.SuccessCount;
+                    imageFailedCount += imageResult.FailedCount;
+                    errorMessages.AddRange(imageResult.Errors);
+                }
+                catch (SessionExpiredException)
+                {
+                    sessionExpired = true;
+                    break;
+                }
+            }
+        }
+
+        if (sessionExpired)
+        {
+            return new LeadSyncResult
+            {
+                Success = false,
+                Total = pending.Count,
+                Synced = successCount,
+                Failed = failedCount,
+                ImageSynced = imageSuccessCount,
+                ImageFailed = imageFailedCount,
+                Message = "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an - " +
+                          "die noch offenen Leads bleiben lokal gespeichert."
+            };
         }
 
         var totalFailures = failedCount + imageFailedCount;
@@ -161,12 +197,17 @@ public sealed class LeadSyncService
         using var response = await _client.SendAsync(httpRequest, cancellationToken);
         var raw = await response.Content.ReadAsStringAsync(cancellationToken);
 
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new SessionExpiredException();
+        }
+
         if (!response.IsSuccessStatusCode)
         {
             return new MobileLeadUploadResponse
             {
                 Success = false,
-                Error = $"HTTP {(int)response.StatusCode}: {raw}"
+                Error = FormatHttpError((int)response.StatusCode, raw)
             };
         }
 
@@ -228,6 +269,11 @@ public sealed class LeadSyncService
                 using var response = await _client.SendAsync(request, cancellationToken);
                 var raw = await response.Content.ReadAsStringAsync(cancellationToken);
 
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    throw new SessionExpiredException();
+                }
+
                 if (!response.IsSuccessStatusCode)
                 {
                     failed++;
@@ -249,6 +295,11 @@ public sealed class LeadSyncService
                     failed++;
                     errors.Add($"Bild {ShortId(image.LocalImageId)}: {result?.Error ?? "Ungültige Serverantwort."}");
                 }
+            }
+            catch (SessionExpiredException)
+            {
+                // Nach oben durchreichen: Der gesamte Lauf wird abgebrochen.
+                throw;
             }
             catch (Exception ex)
             {

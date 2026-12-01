@@ -13,6 +13,11 @@ public partial class SettingsPage : ContentPage
         _viewModel = viewModel;
     }
 
+    private async void OnPrivacyPolicyClicked(object? sender, EventArgs e)
+    {
+        await MesseLeads.Mobile.Services.PrivacyPolicyLauncher.OpenAsync(this);
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();

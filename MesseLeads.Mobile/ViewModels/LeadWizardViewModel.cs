@@ -20,7 +20,6 @@ public partial class LeadWizardViewModel : BaseViewModel
     private readonly LocalAiDiagnosticsService _aiDiagnosticsService;
     private readonly AuthSessionService _authSessionService;
 
-    private const string MaterialGroupKey = "Material";
     private const string FollowUpGroupKey = "FollowUp";
 
     private Guid? _localLeadId;
@@ -94,9 +93,21 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty]
     private string cropImagePath = "";
 
+    /// <summary>
+    /// Breite geteilt durch Hoehe des Zuschnittfotos, 0 wenn unbekannt.
+    /// </summary>
+    /// <remarks>
+    /// Die Zuschnittansicht legt ihre Auswahlflaeche damit genau auf das
+    /// dargestellte Bild. Ohne das rechnet der Rahmen in Koordinaten des
+    /// Containers samt schwarzer Balken, der Zuschnitt aber in Koordinaten des
+    /// Bildes - und der Benutzer schneidet etwas anderes, als er sieht.
+    /// </remarks>
+    [ObservableProperty]
+    private double cropImageAspectRatio;
+
     [ObservableProperty]
     private string cropStatusText =
-        "Ziehe die Regler so, dass nur die Visitenkarte und relevante Daten im hellen Rahmen liegen.";
+        "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt.";
 
     [ObservableProperty]
     private string cropSelectionText = "Ausschnitt: 90% Breite, 76% Höhe";
@@ -117,7 +128,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private ObservableCollection<SelectableLookupItem> currentLookupItems = [];
 
     [ObservableProperty]
-    private bool currentGroupUsesPrintDigital;
+    private bool currentGroupIsSingleSelection;
 
     [ObservableProperty]
     private bool showFollowUpNotes;
@@ -944,8 +955,15 @@ public partial class LeadWizardViewModel : BaseViewModel
         ResetCropSelection();
 
         CropImagePath = image.LocalFilePath;
-        CropStatusText =
-            "Ziehe die Regler so, dass nur die Visitenkarte und relevante Daten im hellen Rahmen liegen.";
+        CropImageAspectRatio = await LocalLeadImageService.GetAspectRatioAsync(image.LocalFilePath) ?? 0d;
+
+        // Ohne Seitenverhaeltnis kann die Ansicht ihre Auswahlflaeche nicht auf
+        // das Foto legen; der Ausschnitt liegt dann daneben. Das soll der
+        // Benutzer sehen und nicht als schlechtes Zuschneiden erleben.
+        CropStatusText = CropImageAspectRatio > 0d
+            ? "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt."
+            : "Die Bildmaße konnten nicht gelesen werden – der Rahmen trifft den Ausschnitt deshalb nur ungefähr. " +
+              "Nimm im Zweifel „Original analysieren“.";
         ImageStatusText = "Foto aufgenommen. Optional zuschneiden.";
 
         var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
@@ -1178,6 +1196,42 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         item.IsSelected = !item.IsSelected;
+
+        // Einfachauswahl: der Server nimmt hoechstens einen Eintrag des Bereichs an.
+        if (item.IsSelected && item.IsSingleSelection)
+        {
+            ClearOtherSelections(item);
+        }
+
+        await SaveAsync();
+    }
+
+    private void ClearOtherSelections(SelectableLookupItem chosen)
+    {
+        if (!_itemsByGroup.TryGetValue(chosen.Group, out var items))
+        {
+            return;
+        }
+
+        foreach (var other in items)
+        {
+            if (!ReferenceEquals(other, chosen))
+            {
+                other.IsSelected = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleOptionAsync(SelectableLookupOption? option)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.IsSelected = !option.IsSelected;
+        option.Owner?.RefreshSelectionState();
         await SaveAsync();
     }
 
@@ -1210,40 +1264,6 @@ public partial class LeadWizardViewModel : BaseViewModel
     [RelayCommand]
     private async Task SaveTextAsync()
     {
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task TogglePrintAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.Print = !item.Print;
-        if (item.Print || item.Digital)
-        {
-            item.IsSelected = true;
-        }
-
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task ToggleDigitalAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.Digital = !item.Digital;
-        if (item.Print || item.Digital)
-        {
-            item.IsSelected = true;
-        }
-
         await SaveAsync();
     }
 
@@ -1284,7 +1304,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         foreach (var group in _lookupGroups)
         {
             var items = new ObservableCollection<SelectableLookupItem>();
-            await AddLookupGroupAsync(group.Key, items);
+            await AddLookupGroupAsync(group, items);
             _itemsByGroup[group.Key] = items;
         }
 
@@ -1306,7 +1326,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             ? items
             : [];
 
-        CurrentGroupUsesPrintDigital = groupKey == MaterialGroupKey;
+        CurrentGroupIsSingleSelection = CurrentLookupItems.Any(x => x.IsSingleSelection);
         ShowFollowUpNotes = groupKey == FollowUpGroupKey;
     }
 
@@ -1393,13 +1413,15 @@ public partial class LeadWizardViewModel : BaseViewModel
         return kind == LeadWizardStepKind.LookupGroup;
     }
 
-    private async Task AddLookupGroupAsync(string group, ObservableCollection<SelectableLookupItem> target)
+    private async Task AddLookupGroupAsync(
+        LocalLookupGroup group,
+        ObservableCollection<SelectableLookupItem> target)
     {
-        var items = await _lookupSyncService.GetByGroupAsync(group, Lead?.TradeFairKey);
+        var items = await _lookupSyncService.GetByGroupAsync(group.Key, Lead?.TradeFairKey);
 
         foreach (var item in items)
         {
-            target.Add(new SelectableLookupItem
+            var selectable = new SelectableLookupItem
             {
                 Group = item.Group,
                 Key = item.Key,
@@ -1407,8 +1429,12 @@ public partial class LeadWizardViewModel : BaseViewModel
                 FieldType = item.FieldType,
                 OptionA = item.OptionA,
                 OptionB = item.OptionB,
-                UsesPrintDigital = item.FieldType == 0 && item.Group == MaterialGroupKey
-            });
+                IsSingleSelection = group.IsSingleSelection
+            };
+
+            selectable.SetOptions(LocalLookupItem.ParseOptions(item.Options));
+
+            target.Add(selectable);
         }
     }
 
@@ -1447,12 +1473,34 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         foreach (var item in items)
         {
+            if (item.HasOptions && !item.IsSingleSelection)
+            {
+                var chosen = selections
+                    .Where(x => x.Group == item.Group && x.Key == item.Key)
+                    .Select(x => x.Value)
+                    .ToList();
+
+                foreach (var option in item.Options)
+                {
+                    option.IsSelected = chosen.Contains(option.Value);
+                }
+
+                item.RefreshSelectionState();
+                continue;
+            }
+
             var selection = selections.FirstOrDefault(x =>
                 x.Group == item.Group &&
                 x.Key == item.Key);
 
             if (selection is null)
             {
+                continue;
+            }
+
+            if (item.IsSingleSelection)
+            {
+                item.IsSelected = true;
                 continue;
             }
 
@@ -1470,10 +1518,30 @@ public partial class LeadWizardViewModel : BaseViewModel
 
                 default: // Auswahl
                     item.IsSelected = true;
-                    item.Print = selection.Print;
-                    item.Digital = selection.Digital;
                     break;
             }
+        }
+
+        KeepOnlyFirstSelection(items);
+    }
+
+    /// <summary>
+    /// Entwuerfe koennen aus einer Zeit stammen, in der der Bereich noch
+    /// Mehrfachauswahl war. Dann bleibt der erste gewaehlte Eintrag stehen.
+    /// </summary>
+    private static void KeepOnlyFirstSelection(IEnumerable<SelectableLookupItem> items)
+    {
+        var alreadySelected = false;
+
+        foreach (var item in items)
+        {
+            if (!item.IsSingleSelection || !item.IsSelected)
+            {
+                continue;
+            }
+
+            item.IsSelected = !alreadySelected;
+            alreadySelected = true;
         }
     }
 
@@ -1495,6 +1563,38 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         foreach (var item in source)
         {
+            // Mehrfachauswahl: je gewaehlter Option eine eigene Auswahl - so nimmt
+            // der Server sie auch aus dem Self-Service-Portal entgegen.
+            if (item.IsSingleSelection)
+            {
+                if (item.IsSelected)
+                {
+                    target.Add(new LocalSelection
+                    {
+                        Group = item.Group,
+                        Key = item.Key,
+                        Value = item.Label
+                    });
+                }
+
+                continue;
+            }
+
+            if (item.HasOptions)
+            {
+                foreach (var option in item.Options.Where(x => x.IsSelected))
+                {
+                    target.Add(new LocalSelection
+                    {
+                        Group = item.Group,
+                        Key = item.Key,
+                        Value = option.Value
+                    });
+                }
+
+                continue;
+            }
+
             switch (item.FieldType)
             {
                 case 1: // Entweder-oder
@@ -1522,15 +1622,13 @@ public partial class LeadWizardViewModel : BaseViewModel
                     break;
 
                 default: // Auswahl
-                    if (item.IsSelected || item.Print || item.Digital)
+                    if (item.IsSelected)
                     {
                         target.Add(new LocalSelection
                         {
                             Group = item.Group,
                             Key = item.Key,
-                            Value = item.Label,
-                            Print = item.Print,
-                            Digital = item.Digital
+                            Value = item.Label
                         });
                     }
                     break;

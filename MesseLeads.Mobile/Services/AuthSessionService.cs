@@ -96,6 +96,36 @@ public sealed class AuthSessionService
             : null;
     }
 
+    /// <summary>
+    /// Stabiler Schluessel des angemeldeten Benutzers. Lokale Leads haengen
+    /// daran, damit auf einem geteilten Geraet jeder nur seine eigenen sieht.
+    /// </summary>
+    /// <remarks>
+    /// Bevorzugt die UserId des Servers. Die ist im Login optional, deshalb
+    /// dient der Anzeigename als Ersatz - der steht immer zur Verfuegung, weil
+    /// beim Login notfalls der eingegebene Benutzername gespeichert wird.
+    /// Der Praefix haelt beide Faelle auseinander, damit eine spaeter
+    /// nachgelieferte UserId nicht zufaellig auf einen Namen trifft.
+    ///
+    /// Gibt <c>null</c> zurueck, wenn niemand angemeldet ist. Aufrufer liefern
+    /// dann bewusst keine Daten statt auf gut Glueck alles zu zeigen.
+    /// </remarks>
+    public async Task<string?> GetOwnerKeyAsync()
+    {
+        var userId = await GetUserIdAsync();
+
+        if (userId is not null)
+        {
+            return $"id:{userId}";
+        }
+
+        var displayName = await ReadSecureStorageAsync(DisplayNameKey);
+
+        return string.IsNullOrWhiteSpace(displayName)
+            ? null
+            : "name:" + displayName.Trim().ToLowerInvariant();
+    }
+
     public async Task<bool> IsAdminAsync()
     {
         var raw = await ReadSecureStorageAsync(IsAdminKey);

@@ -12,6 +12,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly LookupSyncService _lookupSyncService;
     private readonly AuthSessionService _authSessionService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
+    private readonly LocalLeadService _localLeadService;
 
     [ObservableProperty]
     private string displayName = "Benutzer";
@@ -43,6 +44,9 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool hasTradeFairs;
 
+    [ObservableProperty]
+    private string deleteOwnDataStatusText = "";
+
     public ObservableCollection<LookupGroupSummary> LookupGroups { get; } = [];
     public ObservableCollection<TradeFairSelection> TradeFairs { get; } = [];
 
@@ -50,12 +54,14 @@ public partial class SettingsViewModel : BaseViewModel
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
         AuthSessionService authSessionService,
-        TradeFairSelectionService tradeFairSelectionService)
+        TradeFairSelectionService tradeFairSelectionService,
+        LocalLeadService localLeadService)
     {
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _authSessionService = authSessionService;
         _tradeFairSelectionService = tradeFairSelectionService;
+        _localLeadService = localLeadService;
         Title = "Einstellungen";
     }
 
@@ -114,6 +120,71 @@ public partial class SettingsViewModel : BaseViewModel
     {
         _authSessionService.Logout();
         return _navigationService.GoToLoginAsync();
+    }
+
+    /// <summary>
+    /// Loescht die eigenen Leads, Fotos und Verlaufseintraege vom Geraet.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst getrennt vom Abmelden: Wer das Geraet nur kurz an einen
+    /// Kollegen weitergibt, soll seine Daten nach dem Zurueckwechseln wieder
+    /// vorfinden. Geloescht wird deshalb nur auf ausdruecklichen Wunsch - und
+    /// nur das, was dem angemeldeten Benutzer gehoert.
+    ///
+    /// Noch nicht hochgeladene Leads gehen dabei verloren. Darauf weist der
+    /// Bestaetigungsdialog mit der konkreten Anzahl hin, statt das Loeschen zu
+    /// verweigern - die Entscheidung bleibt beim Benutzer.
+    /// </remarks>
+    [RelayCommand]
+    private async Task DeleteOwnDataAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var pending = await _localLeadService.CountPendingUploadsAsync();
+
+        var message = pending > 0
+            ? $"Alle deine Leads, Verläufe und Fotos werden von diesem Gerät gelöscht. " +
+              $"{pending} davon sind noch nicht hochgeladen und gehen unwiderruflich verloren. " +
+              "Daten anderer Benutzer auf diesem Gerät bleiben unberührt."
+            : "Alle deine Leads, Verläufe und Fotos werden von diesem Gerät gelöscht. " +
+              "Bereits hochgeladene Leads bleiben auf dem Server erhalten. " +
+              "Daten anderer Benutzer auf diesem Gerät bleiben unberührt.";
+
+        var confirmed = await Shell.Current.DisplayAlertAsync(
+            "Eigene Daten löschen",
+            message,
+            "Löschen",
+            "Abbrechen");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+
+            var deleted = await _localLeadService.DeleteOwnDataAsync();
+
+            DeleteOwnDataStatusText = deleted switch
+            {
+                0 => "Es waren keine eigenen Daten auf diesem Gerät.",
+                1 => "1 Lead von diesem Gerät gelöscht.",
+                _ => $"{deleted} Leads von diesem Gerät gelöscht."
+            };
+        }
+        catch (Exception ex)
+        {
+            DeleteOwnDataStatusText = "Löschen fehlgeschlagen: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private async Task LoadLookupGroupsAsync()

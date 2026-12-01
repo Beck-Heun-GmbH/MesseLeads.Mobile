@@ -6,6 +6,8 @@ using UIKit;
 #if ANDROID
 using AndroidBitmap = Android.Graphics.Bitmap;
 using AndroidBitmapFactory = Android.Graphics.BitmapFactory;
+using AndroidExif = Android.Media.ExifInterface;
+using AndroidMatrix = Android.Graphics.Matrix;
 #endif
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Models;
@@ -129,6 +131,68 @@ public sealed class LocalLeadImageService
         return image;
     }
 
+    /// <summary>
+    /// Liefert das Seitenverhaeltnis (Breite geteilt durch Hoehe) eines Fotos,
+    /// oder <c>null</c>, wenn es sich nicht bestimmen laesst.
+    /// </summary>
+    /// <remarks>
+    /// Der Zuschnitt-Schritt braucht das, um seine Auswahlflaeche exakt auf das
+    /// dargestellte Bild zu legen. Liegt die Flaeche daneben, meint der
+    /// Benutzer einen anderen Ausschnitt als den, der geschnitten wird.
+    ///
+    /// Gelesen werden nur die Kopfdaten, das Foto landet nicht im Speicher.
+    /// </remarks>
+    public static Task<double?> GetAspectRatioAsync(string? imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+        {
+            return Task.FromResult<double?>(null);
+        }
+
+        return Task.Run<double?>(() =>
+        {
+            try
+            {
+#if IOS || MACCATALYST
+                // Size statt CGImage: bereits um die Orientierung korrigiert,
+                // entspricht also dem, was das Image-Control anzeigt.
+                using var image = UIImage.FromFile(imagePath);
+
+                if (image is null || image.Size.Width <= 0 || image.Size.Height <= 0)
+                {
+                    return null;
+                }
+
+                return image.Size.Width / image.Size.Height;
+#elif ANDROID
+                var bounds = new AndroidBitmapFactory.Options { InJustDecodeBounds = true };
+                AndroidBitmapFactory.DecodeFile(imagePath, bounds);
+
+                if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+                {
+                    return null;
+                }
+
+                // BitmapFactory liefert die rohen Pixel, die Anzeige dreht nach
+                // EXIF. Bei einer Vierteldrehung tauschen Breite und Hoehe.
+                var rotation = ReadExifRotation(imagePath);
+                var width = rotation is 90 or 270 ? bounds.OutHeight : bounds.OutWidth;
+                var height = rotation is 90 or 270 ? bounds.OutWidth : bounds.OutHeight;
+
+                return (double)width / height;
+#else
+                return null;
+#endif
+            }
+            catch (Exception)
+            {
+                // Ohne Seitenverhaeltnis faellt die Ansicht auf die volle
+                // Flaeche zurueck - schlechter, aber nicht kaputt.
+                return null;
+            }
+        });
+    }
+
     public async Task<List<LocalLeadImage>> GetForLeadAsync(Guid leadLocalId)
     {
         var db = await _databaseService.GetDatabaseAsync();
@@ -216,7 +280,7 @@ public sealed class LocalLeadImageService
 
     public async Task OptimizeExistingImageForUploadAsync(LocalLeadImage image)
     {
-#if IOS || MACCATALYST
+#if IOS || MACCATALYST || ANDROID
         if (!File.Exists(image.LocalFilePath))
         {
             return;
@@ -283,6 +347,28 @@ public sealed class LocalLeadImageService
             ?? throw new InvalidOperationException("Das Foto konnte nicht als JPEG gespeichert werden.");
 
         await File.WriteAllBytesAsync(targetPath, jpegData.ToArray());
+#elif ANDROID
+        // BitmapFactory und ExifInterface lesen beide von einem Dateipfad, der
+        // Aufrufer liefert aber einen Stream. Der Umweg ueber eine temporaere
+        // Datei ist billiger als das Foto zweimal im Speicher zu halten.
+        var sourcePath = targetPath + ".orig";
+
+        try
+        {
+            await using (var tempStream = File.Create(sourcePath))
+            {
+                await sourceStream.CopyToAsync(tempStream);
+            }
+
+            WriteResizedAndroidJpeg(sourcePath, targetPath);
+        }
+        finally
+        {
+            if (File.Exists(sourcePath))
+            {
+                File.Delete(sourcePath);
+            }
+        }
 #else
         await using var targetStream = File.Create(targetPath);
         await sourceStream.CopyToAsync(targetStream);
@@ -410,6 +496,136 @@ public sealed class LocalLeadImageService
 #endif
 
 #if ANDROID
+    // EXIF-Orientierungswerte nach TIFF 6.0. Die Xamarin-Bindung benennt die
+    // Konstanten je nach Version unterschiedlich, die Zahlen sind stabil.
+    private const int ExifOrientationRotate180 = 3;
+    private const int ExifOrientationRotate90 = 6;
+    private const int ExifOrientationRotate270 = 8;
+
+    /// <summary>
+    /// Verkleinert ein Foto auf <see cref="MaxUploadImageEdge"/> und schreibt es
+    /// als JPEG.
+    /// </summary>
+    /// <remarks>
+    /// Die Kamera liefert das Bild haeufig in Sensorausrichtung und vermerkt die
+    /// Drehung nur im EXIF-Header. Beim Neukodieren geht dieser Header verloren,
+    /// deshalb wird die Drehung hier in die Pixel uebernommen. Ohne das landen
+    /// Hochformataufnahmen liegend auf dem Server und der Zuschnitt im Wizard
+    /// greift den falschen Bildbereich ab.
+    /// </remarks>
+    private static void WriteResizedAndroidJpeg(string sourcePath, string targetPath)
+    {
+        var bounds = new AndroidBitmapFactory.Options { InJustDecodeBounds = true };
+        AndroidBitmapFactory.DecodeFile(sourcePath, bounds);
+
+        if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+        {
+            throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+        }
+
+        var options = new AndroidBitmapFactory.Options
+        {
+            // Grob vorskalieren, damit nie das volle Kamerabild im Speicher landet.
+            InSampleSize = CalculateInSampleSize(bounds.OutWidth, bounds.OutHeight)
+        };
+
+        using var decoded = AndroidBitmapFactory.DecodeFile(sourcePath, options)
+            ?? throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+
+        var rotation = ReadExifRotation(sourcePath);
+        var scale = CalculateUploadScale(decoded.Width, decoded.Height, rotation);
+
+        if (rotation == 0 && scale >= 1f)
+        {
+            WriteAndroidJpeg(decoded, targetPath);
+            return;
+        }
+
+        using var matrix = new AndroidMatrix();
+
+        if (rotation != 0)
+        {
+            matrix.PostRotate(rotation);
+        }
+
+        if (scale < 1f)
+        {
+            matrix.PostScale(scale, scale);
+        }
+
+        using var prepared = AndroidBitmap.CreateBitmap(
+            decoded,
+            0,
+            0,
+            decoded.Width,
+            decoded.Height,
+            matrix,
+            true) ?? throw new InvalidOperationException("Das Foto konnte nicht verkleinert werden.");
+
+        WriteAndroidJpeg(prepared, targetPath);
+    }
+
+    private static void WriteAndroidJpeg(AndroidBitmap bitmap, string targetPath)
+    {
+        using var output = File.Create(targetPath);
+        var jpegFormat = AndroidBitmap.CompressFormat.Jpeg
+            ?? throw new InvalidOperationException("JPEG-Komprimierung ist auf diesem Gerät nicht verfügbar.");
+
+        if (!bitmap.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
+        {
+            throw new InvalidOperationException("Das Foto konnte nicht als JPEG gespeichert werden.");
+        }
+    }
+
+    private static int CalculateInSampleSize(int width, int height)
+    {
+        var longestEdge = Math.Max(width, height);
+        var sampleSize = 1;
+
+        // Nur Zweierpotenzen, alles andere rundet BitmapFactory ohnehin ab. Eine
+        // Stufe Reserve lassen, damit das anschliessende Skalieren noch glaettet.
+        while (longestEdge / (sampleSize * 2) >= MaxUploadImageEdge)
+        {
+            sampleSize *= 2;
+        }
+
+        return sampleSize;
+    }
+
+    private static float CalculateUploadScale(int width, int height, int rotationDegrees)
+    {
+        // Nach einer Vierteldrehung tauschen Hoehe und Breite die Rollen.
+        var swapsEdges = rotationDegrees is 90 or 270;
+        var longestEdge = Math.Max(
+            swapsEdges ? height : width,
+            swapsEdges ? width : height);
+
+        return longestEdge > MaxUploadImageEdge
+            ? (float)MaxUploadImageEdge / longestEdge
+            : 1f;
+    }
+
+    private static int ReadExifRotation(string sourcePath)
+    {
+        try
+        {
+            using var exif = new AndroidExif(sourcePath);
+
+            return exif.GetAttributeInt(AndroidExif.TagOrientation, 1) switch
+            {
+                ExifOrientationRotate90 => 90,
+                ExifOrientationRotate180 => 180,
+                ExifOrientationRotate270 => 270,
+                _ => 0
+            };
+        }
+        catch (Exception)
+        {
+            // Ohne lesbares EXIF bleibt es bei der Ausrichtung der Pixeldaten.
+            return 0;
+        }
+    }
+
     private static void CropWithAndroidBitmap(
         string sourcePath,
         string targetPath,

@@ -12,17 +12,23 @@ public sealed class AppStartupService
     private readonly INavigationService _navigationService;
     private readonly LookupSyncService _lookupSyncService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
+    private readonly LocalLeadService _localLeadService;
+    private readonly SyncHistoryService _syncHistoryService;
 
     public AppStartupService(
         AuthSessionService sessionService,
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
-        TradeFairSelectionService tradeFairSelectionService)
+        TradeFairSelectionService tradeFairSelectionService,
+        LocalLeadService localLeadService,
+        SyncHistoryService syncHistoryService)
     {
         _sessionService = sessionService;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _tradeFairSelectionService = tradeFairSelectionService;
+        _localLeadService = localLeadService;
+        _syncHistoryService = syncHistoryService;
     }
 
     public async Task StartAsync()
@@ -52,6 +58,11 @@ public sealed class AppStartupService
 
     public async Task ContinueAfterAuthenticationAsync()
     {
+        // Leads aus der Zeit vor der Besitzer-Zuordnung einsammeln. Laeuft nach
+        // jedem Login, trifft aber nur beim ersten etwas an.
+        await _localLeadService.ClaimUnassignedLeadsAsync();
+        await _syncHistoryService.ClaimUnassignedEntriesAsync();
+
         if (!await _tradeFairSelectionService.HasSelectionAsync())
         {
             await _navigationService.GoToTradeFairSelectionAsync();

@@ -11,4 +11,7 @@ public sealed class MobileLookupGroupDto
     public int SortOrder { get; set; }
 
     public string? Description { get; set; }
+
+    /// <summary>Im Bereich ist höchstens ein Eintrag wählbar.</summary>
+    public bool IsSingleSelection { get; set; }
 }

@@ -233,6 +233,48 @@
                     </Grid>
                 </Border>
 
+                <!-- Offene Leads eines anderen Benutzers auf diesem Geraet -->
+                <Border
+                    Padding="16"
+                    StrokeThickness="1"
+                    Stroke="#D8BB5D"
+                    BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#332B16}"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding ShowForeignPendingWarning}">
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border
+                            WidthRequest="34"
+                            HeightRequest="34"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#F5E6B3, Dark=#51431F}"
+                            StrokeShape="RoundRectangle 17"
+                            VerticalOptions="Center">
+
+                            <Label
+                                Text="!"
+                                FontSize="18"
+                                FontAttributes="Bold"
+                                TextColor="#8B6500"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label
+                                Text="Fremde Leads auf diesem Gerät"
+                                FontSize="16"
+                                FontAttributes="Bold"
+                                TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+
+                            <Label
+                                Text="{Binding ForeignPendingText}"
+                                FontSize="13"
+                                TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <!-- Hauptaktionen -->
                 <VerticalStackLayout Spacing="8">
                     <Label

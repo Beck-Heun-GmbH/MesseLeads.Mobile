@@ -19,5 +19,8 @@ public sealed class LocalLookupGroup
 
     public string? Description { get; set; }
 
+    /// <summary>Im Bereich ist höchstens ein Eintrag wählbar.</summary>
+    public bool IsSingleSelection { get; set; }
+
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }

@@ -53,6 +53,14 @@ public sealed class LocalLead
 
     public string? OwnerUser { get; set; }
 
+    /// <summary>
+    /// Besitzer des Leads, siehe <c>AuthSessionService.GetOwnerKeyAsync</c>.
+    /// Anders als <see cref="OwnerUser"/> dient dieses Feld nicht der Anzeige,
+    /// sondern der Abgrenzung auf geteilten Geraeten.
+    /// </summary>
+    [Indexed]
+    public string? OwnerKey { get; set; }
+
     public bool WantsNewsletter { get; set; }
 
     public string? Notes { get; set; }

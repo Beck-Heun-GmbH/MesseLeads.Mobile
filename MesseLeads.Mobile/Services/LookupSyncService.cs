@@ -70,6 +70,7 @@ public sealed class LookupSyncService
                     SortOrder = item.SortOrder,
                     Description = item.Description,
                     FieldType = item.FieldType,
+                    Options = LocalLookupItem.JoinOptions(item.Options),
                     OptionA = item.OptionA,
                     OptionB = item.OptionB,
                     UpdatedUtc = DateTime.UtcNow
@@ -92,6 +93,7 @@ public sealed class LookupSyncService
                     Label = group.Label,
                     SortOrder = group.SortOrder,
                     Description = group.Description,
+                    IsSingleSelection = group.IsSingleSelection,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }

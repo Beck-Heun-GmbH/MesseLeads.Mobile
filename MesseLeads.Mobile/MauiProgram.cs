@@ -27,20 +27,25 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
-        builder.Services.AddSingleton<HttpClient>(_ =>
+        builder.Services.AddSingleton<SessionExpiredHandler>();
+
+        builder.Services.AddSingleton<HttpClient>(provider =>
         {
+            // Haengt sich vor jeden Aufruf und beendet die Sitzung bei HTTP 401.
+            var sessionHandler = provider.GetRequiredService<SessionExpiredHandler>();
+
 #if DEBUG && ANDROID
             // Nur der Android-Emulator erreicht den lokalen Entwicklungsserver:
             // 10.0.2.2 ist dort die Loopback-Adresse des Hostrechners. Das
             // aufgeweichte Zertifikatspruefen gilt ausschliesslich hier, weil der
             // Entwicklungsserver ein selbstsigniertes Zertifikat verwendet.
-            var handler = new HttpClientHandler
+            sessionHandler.InnerHandler = new HttpClientHandler
             {
                 ServerCertificateCustomValidationCallback =
                     HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
             };
 
-            return new HttpClient(handler)
+            return new HttpClient(sessionHandler)
             {
                 BaseAddress = new Uri("https://10.0.2.2:7013/")
             };
@@ -49,7 +54,9 @@ public static class MauiProgram
             // laeuft ueber Pair to Mac auf dem Mac und kann einen lokalen Server
             // auf dem Windows-Rechner ohnehin nicht erreichen. Die
             // Zertifikatspruefung bleibt dabei aktiv.
-            return new HttpClient
+            sessionHandler.InnerHandler = new HttpClientHandler();
+
+            return new HttpClient(sessionHandler)
             {
                 BaseAddress = new Uri("https://ml.beck-heun.de:8888/")
             };

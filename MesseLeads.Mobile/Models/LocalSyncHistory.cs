@@ -15,6 +15,12 @@ public sealed class LocalSyncHistory
 
     public string Trigger { get; set; } = "Manuell";
 
+    /// <summary>
+    /// Besitzer des Eintrags, siehe <c>AuthSessionService.GetOwnerKeyAsync</c>.
+    /// </summary>
+    [Indexed]
+    public string? OwnerKey { get; set; }
+
     public int LeadTotal { get; set; }
 
     public int LeadSynced { get; set; }

@@ -16,6 +16,9 @@ public sealed class MobileLookupItemDto
 
     public int FieldType { get; set; }
 
+    /// <summary>Frei definierbare Optionen der Mehrfachauswahl (FieldType 0).</summary>
+    public string[] Options { get; set; } = [];
+
     public string? OptionA { get; set; }
 
     public string? OptionB { get; set; }

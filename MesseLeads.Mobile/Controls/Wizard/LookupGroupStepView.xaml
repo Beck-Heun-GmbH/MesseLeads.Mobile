@@ -32,6 +32,12 @@
             </VerticalStackLayout>
         </Border>
 
+        <Label
+            Text="Bitte höchstens einen Eintrag wählen."
+            FontSize="14"
+            TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}"
+            IsVisible="{Binding CurrentGroupIsSingleSelection}" />
+
         <VerticalStackLayout
             Spacing="0"
             BindableLayout.ItemsSource="{Binding CurrentLookupItems}">
@@ -71,6 +77,7 @@
                             </Grid>
                         </Border>
 
+                        <!-- Mehrfachauswahl mit frei definierbaren Optionen -->
                         <Border
                             Margin="0,0,0,12"
                             Padding="16"
@@ -78,38 +85,53 @@
                             Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
                             StrokeShape="RoundRectangle 18"
-                            IsVisible="{Binding ShowPrintDigital}">
+                            IsVisible="{Binding ShowOptions}">
 
-                            <VerticalStackLayout Spacing="14">
+                            <VerticalStackLayout Spacing="12">
                                 <Label
                                     Text="{Binding Label}"
                                     FontSize="17"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
-                                <Grid
-                                    ColumnDefinitions="*,*"
-                                    ColumnSpacing="10">
+                                <VerticalStackLayout
+                                    Spacing="8"
+                                    BindableLayout.ItemsSource="{Binding Options}">
 
-                                    <Button
-                                        Text="Print"
-                                        HeightRequest="46"
-                                        CornerRadius="14"
-                                        BackgroundColor="{Binding Print, Converter={StaticResource SelectionBackgroundConverter}}"
-                                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.TogglePrintCommand}"
-                                        CommandParameter="{Binding .}" />
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="models:SelectableLookupOption">
+                                            <Border
+                                                Padding="14,12"
+                                                StrokeThickness="1"
+                                                Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                                BackgroundColor="{Binding IsSelected, Converter={StaticResource SelectionBackgroundConverter}}"
+                                                StrokeShape="RoundRectangle 14">
 
-                                    <Button
-                                        Grid.Column="1"
-                                        Text="Digital"
-                                        HeightRequest="46"
-                                        CornerRadius="14"
-                                        BackgroundColor="{Binding Digital, Converter={StaticResource SelectionBackgroundConverter}}"
-                                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ToggleDigitalCommand}"
-                                        CommandParameter="{Binding .}" />
-                                </Grid>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer
+                                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ToggleOptionCommand}"
+                                                        CommandParameter="{Binding .}" />
+                                                </Border.GestureRecognizers>
+
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <Label
+                                                        Text="{Binding Value}"
+                                                        FontSize="15"
+                                                        VerticalOptions="Center"
+                                                        TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                                                    <Label
+                                                        Grid.Column="1"
+                                                        Text="&#x2713;"
+                                                        FontSize="17"
+                                                        FontAttributes="Bold"
+                                                        TextColor="#004D9D"
+                                                        IsVisible="{Binding IsSelected}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
                         </Border>
 

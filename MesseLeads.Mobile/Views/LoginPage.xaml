@@ -196,6 +196,15 @@
                             HorizontalTextAlignment="Center"
                             Margin="0,2,0,0" />
 
+                        <Button
+                            Text="Datenschutzerklärung"
+                            Clicked="OnPrivacyPolicyClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            FontSize="14"
+                            MinimumHeightRequest="44"
+                            SemanticProperties.Hint="Öffnet die Datenschutzerklärung von FoxyLeads im Browser." />
+
                     </VerticalStackLayout>
                 </Border>
 
@@ -220,7 +229,7 @@
                         HorizontalTextAlignment="Center" />
 
                     <Label
-                        Text="Version 1.0.0"
+                        x:Name="VersionLabel"
                         FontSize="12"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                         HorizontalTextAlignment="Center" />

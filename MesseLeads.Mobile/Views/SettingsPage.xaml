@@ -120,6 +120,35 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Datenschutz" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Button
+                        Text="Datenschutzerklärung öffnen"
+                        Clicked="OnPrivacyPolicyClicked"
+                        SemanticProperties.Hint="Öffnet Informationen zur Datenverarbeitung und zu deinen Datenschutzrechten im Browser." />
+                    <Label Text="Datenschutz- und Löschanfragen: info@beck-heun.de" FontSize="13" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Eigene Daten" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label
+                        Text="Löscht deine Leads, Verläufe und Fotos von diesem Gerät. Daten anderer Benutzer bleiben unberührt, und bereits hochgeladene Leads bleiben auf dem Server. Zum Wechseln des Benutzers genügt Abmelden – dabei wird nichts gelöscht."
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    <Button
+                        Text="Eigene Daten löschen"
+                        Command="{Binding DeleteOwnDataCommand}"
+                        SemanticProperties.Hint="Löscht alle eigenen Leads, Verläufe und Fotos von diesem Gerät." />
+                    <Label
+                        Text="{Binding DeleteOwnDataStatusText}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Button Text="Abmelden" BackgroundColor="#CD1719" TextColor="White" Command="{Binding LogoutCommand}" />
 
         </VerticalStackLayout>

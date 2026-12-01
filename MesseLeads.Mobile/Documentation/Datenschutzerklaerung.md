@@ -1,187 +1,199 @@
 # Datenschutzerklärung – FoxyLeads
 
-> **Vor Veröffentlichung ausfüllen.** Alle mit `[...]` markierten Stellen enthalten
-> Angaben, die aus dem Quellcode nicht ableitbar sind: vollständige Firmenanschrift,
-> Kontaktdaten, Datenschutzbeauftragte(r), Löschfristen und die Bestätigung der
-> zuständigen Aufsichtsbehörde. Bitte vor dem Hosten juristisch prüfen lassen –
-> dieser Text ist eine fachlich vorbereitete Vorlage, keine Rechtsberatung.
+**Stand:** 9. November 2026 · **App-ID:** `de.beckheun.messeleads.mobile`
 
-**Stand:** [Datum eintragen] · **App:** FoxyLeads (iOS/iPadOS) · **App-ID:** `de.beckheun.messeleads.mobile`
+**Für Beschäftigte von Beck+Heun.** FoxyLeads unterstützt die Erfassung von Geschäftskontakten auf Messen und Veranstaltungen.
 
----
 
-## 1. Verantwortlicher
+Die Visitenkartenerkennung erfolgt auf dem Gerät. Erfasste Kontakte und Bilder werden bei der Synchronisation an den intern betriebenen Beck+Heun-Server übertragen.
 
-Verantwortlich für die Verarbeitung personenbezogener Daten in dieser App ist:
 
-Beck+Heun GmbH
-[Straße und Hausnummer]
-[PLZ und Ort]
-Deutschland
+Für Auskunft, Berichtigung und Löschanfragen: [info@beck-heun.de](mailto:info@beck-heun.de).
 
-Telefon: [Telefonnummer]
-E-Mail: [E-Mail-Adresse]
 
-**Datenschutzbeauftragte(r):** [Name bzw. Funktionsbezeichnung], [Kontaktadresse oder E-Mail]
 
-## 2. Geltungsbereich
 
-Diese Erklärung gilt für die mobile App „FoxyLeads“ für iPhone und iPad. Die App ist
-ein internes Arbeitsmittel und ausschließlich für Beschäftigte der Beck+Heun GmbH
-bestimmt. Eine Registrierung durch Dritte ist nicht möglich; Zugangsdaten werden
-ausschließlich durch die Beck+Heun GmbH vergeben.
 
-Die App dient der Erfassung von Geschäftskontakten („Leads“) auf Messen und
-Veranstaltungen sowie deren Übertragung in das interne FoxyLeads-System.
 
-## 3. Kategorien verarbeiteter Daten
+## 1. Verantwortlicher und Datenschutzkontakt
 
-### 3.1 Daten der App-Nutzenden (Beschäftigte)
 
-- Benutzername und Kennwort zur Anmeldung
-- Anzeigename und Benutzerkennung
-- Sitzungsmerkmale: Anmeldezeitpunkt, Gültigkeitsdauer der Sitzung, Kennzeichen für
-  erforderlichen Kennwortwechsel, Administrationskennzeichen
-- eine bei der Erstanmeldung erzeugte, zufällige Gerätekennung
-- die Zuordnung erfasster Leads zum erfassenden Benutzerkonto
+**Beck+Heun GmbH**
+Reinhold-Beck-Straße 2
+35794 Mengerskirchen, Deutschland
+Telefon: [+49 6476 91320](tel:+49647691320)
+E-Mail: [info@beck-heun.de](mailto:info@beck-heun.de)
 
-### 3.2 Daten der erfassten Messekontakte (Dritte)
 
-Beim Anlegen eines Leads können folgende Angaben erfasst werden:
+Unsere Datenschutzbeauftragte Stelle ist die RPA Datenschutz + Compliance GmbH, vertreten durch Henning Koch und Ilja Borchers, Hauser Gasse 19b, 35578 Wetzlar. Telefon: [+49 6441 67100-0](tel:+496441671000), E-Mail: [info@rpa-datenschutz.de](mailto:info@rpa-datenschutz.de).
 
-- Vorname, Nachname, Position
-- Firma
-- E-Mail-Adresse, Telefonnummer, Mobilnummer
-- Straße, Postleitzahl, Ort, Land
-- Website
-- Messe und Besuchstag
-- Interessensauswahl, Freitext-Notizen und Nachfass-Notizen
-- Kennzeichen, ob ein Newsletter-Bezug gewünscht wurde
 
-Die Angaben werden entweder manuell eingegeben, aus einem vom Kontakt vorgezeigten
-QR-Code bzw. einer vCard übernommen oder aus einem Visitenkartenfoto ausgelesen.
 
-### 3.3 Visitenkartenfotos
 
-Wird ein Visitenkartenfoto aufgenommen oder aus der Fotobibliothek ausgewählt,
-speichert die App das Bild zunächst lokal auf dem Gerät und überträgt es anschließend
-zusammen mit dem Lead an das FoxyLeads-System.
 
-### 3.4 Keine Nutzungsanalyse
 
-Die App enthält keine Analyse-, Werbe- oder Tracking-Komponenten. Es findet kein
-geräteübergreifendes Tracking statt und es werden keine Werbekennungen verarbeitet.
-Standortdaten werden nicht erhoben.
+## 2. Geltungsbereich und Nutzung
+
+
+Diese Erklärung gilt für die FoxyLeads-App für iPhone und iPad, die zugehörige Synchronisation und diese Informationsseite. Die App ist ein Arbeitsmittel für Beschäftigte der Beck+Heun GmbH. Benutzerkonten werden betrieblich vergeben; eine öffentliche Selbstregistrierung ist nicht vorgesehen.
+
+
+Die Hinweise betreffen sowohl die App-Nutzenden als auch die Personen, deren Kontaktdaten auf Messen und Veranstaltungen erfasst werden. Die Angabe von Kontaktdaten ist freiwillig. Ohne entsprechende Angaben kann eine gewünschte Kontaktaufnahme oder Zusendung von Informationen nicht erfolgen.
+
+
+
+
+
+
+## 3. Welche Daten verarbeitet werden
+
+
+
+### Anmeldung und Geräteverwaltung
+
+
+Benutzername und Kennwort für die Anmeldung, Anzeigename, Benutzerkennung, Sitzungs- und Berechtigungsmerkmale sowie eine zufällig erzeugte Gerätekennung, Gerätename und App-Version. Der Server speichert Kennwörter und Sitzungstoken als Hashwerte. Sitzungstoken sind grundsätzlich 30 Tage gültig.
+
+
+
+### Geschäftskontakte und Visitenkarten
+
+
+Je nach Eingabe werden Name, Firma, Position, E-Mail-Adresse, Telefon- und Mobilnummer, Postanschrift, Land, Website, Messe und Besuchstag, Interessen, gewünschte Materialien, Newsletter-Wunsch, Notizen und Nachfassinformationen verarbeitet. Ein Lead wird dem erfassenden Benutzerkonto zugeordnet.
+
+
+Die Daten werden manuell eingegeben, aus einem Kontakt-QR-Code beziehungsweise einer vCard übernommen oder aus einem aufgenommenen oder ausgewählten Visitenkartenbild erkannt. Dabei können auch das Visitenkartenbild und lokal erkannter Text gespeichert werden.
+
+
+
+### Technischer Betrieb
+
+
+Für die Kommunikation mit dem Server werden technisch erforderliche Verbindungsdaten, insbesondere IP-Adresse und Zeitpunkt der Anfrage, verarbeitet. Die App enthält keine eingebauten Werbe- oder Nutzungsanalyse-Komponenten, verwendet keine Werbekennung und erfasst keinen Gerätestandort. Ein Zugriff auf das Adressbuch des Geräts ist für die Kontakterfassung nicht vorgesehen.
+
+
+
+
+
 
 ## 4. Zwecke und Rechtsgrundlagen
 
-| Verarbeitung | Zweck | Rechtsgrundlage |
-|---|---|---|
-| Anmeldung und Sitzungsverwaltung | Zugangskontrolle, Zuordnung erfasster Leads | Art. 6 Abs. 1 lit. b und f DSGVO; für Beschäftigtendaten § 26 Abs. 1 BDSG |
-| Erfassung von Kontaktdaten der Messekontakte | Anbahnung und Abwicklung von Geschäftsbeziehungen, Nachfassen nach der Messe | Art. 6 Abs. 1 lit. b DSGVO (Vertragsanbahnung auf Wunsch der betroffenen Person) bzw. Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der Geschäftskontaktpflege) |
-| Visitenkartenfoto und Texterkennung | vollständige und fehlerfreie Übernahme der Kontaktdaten | Art. 6 Abs. 1 lit. b bzw. f DSGVO |
-| Kennzeichen „Newsletter gewünscht“ | Dokumentation einer erteilten Einwilligung für Werbe-E-Mails | Art. 6 Abs. 1 lit. a DSGVO, § 7 UWG |
-| Gerätekennung | Zuordnung von Sitzungen, Erkennung unbefugter Zugriffe | Art. 6 Abs. 1 lit. f DSGVO (Sicherheit des Systems) |
 
-Soweit die Verarbeitung auf einer Einwilligung beruht, kann diese jederzeit mit Wirkung
-für die Zukunft widerrufen werden.
 
-## 5. Berechtigungen auf dem Gerät
 
-Die App fragt folgende Berechtigungen ab und nutzt sie ausschließlich für den jeweils
-genannten Zweck:
+- **Zugangskontrolle und betriebliche Nutzung:** Verwaltung der Benutzerkonten, Absicherung des Zugangs und Zuordnung der Kontakte. Rechtsgrundlagen sind insbesondere § 26 Absatz 1 BDSG und, soweit einschlägig, Artikel 6 Absatz 1 Buchstabe f DSGVO. Das berechtigte Interesse besteht im sicheren Betrieb des betrieblichen Kontakterfassungssystems.
 
-- **Kamera** – Fotografieren von Visitenkarten und Scannen von Kontakt-QR-Codes.
-- **Fotos** – Auswahl eines bereits vorhandenen Visitenkartenbildes.
 
-Die Berechtigungen können in den iOS-Einstellungen jederzeit widerrufen werden. Die App
-ist dann in den betroffenen Funktionen eingeschränkt nutzbar.
 
-## 6. Verarbeitung durch künstliche Intelligenz – ausschließlich auf dem Gerät
+- **Bearbeitung von Messekontakten:** Aufnahme und Betreuung von Geschäftskontakten, Bearbeitung von Anfragen und gewünschte Kontaktaufnahme. Rechtsgrundlagen sind Artikel 6 Absatz 1 Buchstabe b DSGVO bei vorvertraglichen Maßnahmen auf Wunsch der betroffenen Person und Artikel 6 Absatz 1 Buchstabe f DSGVO für die berechtigte Geschäftskontaktpflege.
 
-Zur Auswertung von Visitenkartentexten nutzt die App ein Sprachmodell, das vollständig
-in der App enthalten ist und **ausschließlich lokal auf dem Gerät** ausgeführt wird. Es
-besteht dabei keine Verbindung zu externen KI-Diensten. Visitenkartentexte werden zu
-diesem Zweck **nicht** an Dritte, insbesondere nicht an Anbieter von KI-Diensten,
-übermittelt.
 
-Eine automatisierte Entscheidungsfindung im Sinne des Art. 22 DSGVO findet nicht statt;
-alle erkannten Angaben werden den Nutzenden vor dem Speichern zur Prüfung und Korrektur
-angezeigt.
 
-## 7. Speicherung und Übermittlung
+- **Visitenkartenerkennung:** Unterstützung bei der Übernahme übergebener Kontaktdaten auf den vorgenannten Rechtsgrundlagen. Erkannte Angaben können vor dem Speichern geprüft und korrigiert werden.
 
-**Auf dem Gerät:** Leads und Bilder werden zunächst in einer lokalen Datenbank und im
-geschützten Dateibereich der App gespeichert, damit auch ohne Netzverbindung gearbeitet
-werden kann. Zugangs- und Sitzungsmerkmale werden im Schlüsselbund des Betriebssystems
-(iOS Keychain) abgelegt. Andere Apps haben auf diese Daten keinen Zugriff.
 
-Je nach Konfiguration des Geräts können lokal gespeicherte App-Daten in die
-Gerätesicherung des Betriebssystems einbezogen werden. [Diesen Absatz an die tatsächliche
-Backup-Konfiguration und die betrieblichen Vorgaben zur MDM-Verwaltung anpassen.]
 
-**Übertragung:** Die Übertragung an das FoxyLeads-System der Beck+Heun GmbH erfolgt
-ausschließlich über eine mit TLS verschlüsselte Verbindung (TLS 1.2 mit Forward Secrecy).
-Der Server wird [im Rechenzentrum … / in den eigenen Räumlichkeiten der Beck+Heun GmbH]
-in Deutschland betrieben.
+- **E-Mail-Kommunikation:** Bearbeitung von Anfragen und Versand gewünschter Informationen auf Grundlage von Artikel 6 Absatz 1 Buchstabe b beziehungsweise f DSGVO, soweit deren Voraussetzungen vorliegen. Für einwilligungsbedürftige Newsletter oder andere Werbung ist die Einwilligung nach Artikel 6 Absatz 1 Buchstabe a DSGVO maßgeblich; die Anforderungen des § 7 UWG bleiben zu beachten.
 
-## 8. Empfänger
 
-Eine Weitergabe der erfassten Daten an Dritte zu eigenen Zwecken der Empfänger findet
-nicht statt. Empfänger sind ausschließlich:
 
-- die für die Betreuung der Geschäftskontakte zuständigen Stellen innerhalb der
-  Beck+Heun GmbH,
-- [Auftragsverarbeiter für Hosting bzw. Wartung, sofern eingesetzt – mit Verweis auf den
-  Vertrag nach Art. 28 DSGVO].
+Eine erteilte Einwilligung kann jederzeit mit Wirkung für die Zukunft widerrufen werden, zum Beispiel per E-Mail an [info@beck-heun.de](mailto:info@beck-heun.de). Eine automatisierte Entscheidungsfindung mit rechtlicher oder vergleichbar erheblicher Wirkung findet durch die Visitenkartenerkennung nicht statt.
 
-Die Bereitstellung der App erfolgt über Apple. Beim Bezug und bei der Aktualisierung der
-App verarbeitet Apple Daten in eigener Verantwortung; siehe die Datenschutzerklärung von
-Apple.
 
-## 9. Übermittlung in Drittländer
 
-Eine Übermittlung personenbezogener Daten aus der App in Länder außerhalb der
-Europäischen Union oder des Europäischen Wirtschaftsraums findet nicht statt.
 
-## 10. Speicherdauer
 
-- Lokale Daten auf dem Gerät werden nach erfolgreicher Übertragung an das
-  FoxyLeads-System [Frist eintragen] gelöscht.
-- Im FoxyLeads-System werden Lead-Daten für [Frist eintragen] gespeichert und
-  anschließend gelöscht, sofern keine gesetzlichen Aufbewahrungspflichten oder eine
-  fortbestehende Geschäftsbeziehung entgegenstehen.
-- Sitzungsmerkmale werden mit dem Abmelden bzw. mit Ablauf der Sitzung gelöscht.
 
-## 11. Rechte der betroffenen Personen
+## 5. Kamera, Fotos und lokale Erkennung
 
-Betroffene Personen haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung
-(Art. 16 DSGVO), Löschung (Art. 17 DSGVO), Einschränkung der Verarbeitung
-(Art. 18 DSGVO), Datenübertragbarkeit (Art. 20 DSGVO) sowie ein Widerspruchsrecht gegen
-Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (Art. 21 DSGVO).
 
-Zur Ausübung dieser Rechte genügt eine Nachricht an [E-Mail-Adresse].
+Die Kamera wird zum Fotografieren von Visitenkarten und zum Scannen von Kontakt-QR-Codes verwendet. Die Fotoauswahl dient dem Import eines vorhandenen Visitenkartenbildes. Die entsprechenden Geräteberechtigungen können in den iOS-Einstellungen geändert werden; die jeweilige Funktion steht dann möglicherweise nur eingeschränkt zur Verfügung.
 
-**Löschung des Benutzerkontos:** Benutzerkonten für diese App werden ausschließlich
-betrieblich vergeben und verwaltet. Eine Löschung des Kontos erfolgt auf Anfrage an
-[E-Mail-Adresse oder zuständige interne Stelle].
 
-## 12. Beschwerderecht
+Die Texterkennung mit Apple Vision und die Aufbereitung mit dem in der App enthaltenen Qwen-Sprachmodell erfolgen lokal auf dem Gerät. Für diese Erkennung sendet die App keine Visitenkartentexte oder Bilder an externe KI-Dienste. Die anschließende Synchronisation mit dem Beck+Heun-Server ist eine davon getrennte Übertragung.
 
-Es besteht das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren. Für die
-Beck+Heun GmbH zuständig ist [zu bestätigen: Der Hessische Beauftragte für Datenschutz
-und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden].
 
-## 13. Hinweise für erfasste Messekontakte
 
-Werden Kontaktdaten nicht bei der betroffenen Person selbst, sondern aus einer
-übergebenen Visitenkarte erhoben, informieren wir gemäß Art. 13 und 14 DSGVO über die
-Verarbeitung. Die Erfassung erfolgt auf Grundlage der bei einem Messegespräch übergebenen
-Visitenkarte bzw. der ausdrücklich erklärten Bereitschaft zur Kontaktaufnahme. Eine
-Verpflichtung zur Angabe von Daten besteht nicht; ohne Angaben ist eine Kontaktaufnahme
-nach der Messe jedoch nicht möglich.
 
-## 14. Änderungen dieser Erklärung
 
-Diese Erklärung wird angepasst, wenn Änderungen an der App oder der Datenverarbeitung
-dies erfordern. Es gilt jeweils die auf dieser Seite veröffentlichte Fassung.
+
+## 6. Speicherung und Synchronisation
+
+
+Leads, Stammdaten und zugehörige Informationen werden lokal in der App gespeichert, damit nach der ersten Anmeldung und Einrichtung auch ohne Netzverbindung gearbeitet werden kann. Sitzungsdaten und die Gerätekennung werden im iOS-Schlüsselbund gespeichert.
+
+
+Die App überträgt Leads und zugehörige Bilder über HTTPS an das FoxyLeads-System der Beck+Heun GmbH. Der Server wird intern bei Beck+Heun betrieben. Externe Hosting- oder Wartungsdienstleister haben nach der betrieblichen Auskunft keinen Zugriff auf diesen Server.
+
+
+Eine bestätigte Bildübertragung führt zur Löschung der zugehörigen lokalen Bilddatei durch die App. Der lokale Datensatz einschließlich vorhandener Erkennungsergebnisse kann bestehen bleiben. Lokale Lead-Daten bleiben auch nach einer Synchronisation und nach dem Abmelden gespeichert. Eine lokale Löschung über die App bewirkt keine automatische Löschung der bereits übertragenen Serverkopie.
+
+
+Je nach Geräteeinstellungen können App-Daten Bestandteil einer Gerätesicherung sein. Für Sicherungen und die Wiederherstellung gelten zusätzlich die Einstellungen und Bedingungen des jeweiligen Betriebssystem- beziehungsweise Sicherungsanbieters.
+
+
+
+
+
+
+## 7. Empfänger und E-Mail-Versand
+
+
+Auf dem FoxyLeads-Server stehen die Daten den zur jeweiligen Aufgabe berechtigten Stellen innerhalb der Beck+Heun GmbH zur Verfügung. Sie werden nicht für Werbetracking an Datenhändler oder Werbenetzwerke übermittelt.
+
+
+Der automatische Versand von E-Mails aus dem Backend erfolgt über Microsoft 365 und Microsoft Graph. Dabei werden die für die jeweilige Nachricht erforderliche Empfängeradresse und Nachrichteninhalte, gegebenenfalls einschließlich Name und angeforderter Informationen, durch Microsoft verarbeitet und an den jeweiligen E-Mail-Empfänger übermittelt.
+
+
+Der interne Serverbetrieb schließt diese Verarbeitung beim E-Mail-Versand nicht aus. Für Microsoft 365 sind die mit Microsoft vereinbarten Datenschutz- und Vertragsregelungen sowie die tatsächlichen Mandanten- und Übermittlungseinstellungen maßgeblich. Auskunft zu den eingesetzten Vertragsgrundlagen und etwaigen Übermittlungen in Drittländer erhalten Sie über unseren Datenschutzkontakt.
+
+
+Apple stellt die App über den App Store beziehungsweise TestFlight bereit und verarbeitet dabei Daten in eigener Verantwortung. Informationen zu den Anbietern finden Sie in den [Datenschutzhinweisen von Microsoft](https://www.microsoft.com/de-de/privacy/privacystatement) und der [Datenschutzerklärung von Apple](https://www.apple.com/de/legal/privacy/).
+
+
+
+
+
+
+## 8. Speicherdauer und Löschung
+
+
+Für lokale Lead-Daten sowie Lead-Daten und Bilder auf dem Server ist derzeit keine automatische zeitgesteuerte Löschung eingerichtet. Die Daten bleiben bis zu einer manuellen Löschung gespeichert. Die Löschung lokaler Bilddateien nach bestätigtem Upload ist unter Ziffer 6 beschrieben.
+
+
+Die zulässige Speicherdauer richtet sich nach dem jeweiligen Verarbeitungszweck, gegebenenfalls einer fortbestehenden Geschäftsbeziehung und gesetzlichen Aufbewahrungspflichten. Entfällt der Zweck und besteht keine anderweitige Rechtsgrundlage oder Aufbewahrungspflicht, sind die betroffenen Daten zu löschen.
+
+
+Beim Abmelden entfernt die App die gespeicherten Anmeldedaten der Sitzung. Ein abgelaufener Sitzungstoken berechtigt nicht mehr zum Serverzugriff. Abmelden und Ablauf der Sitzung löschen keine Lead-Daten oder serverseitigen Benutzer- und Geräteinformationen.
+
+
+Für Löschanfragen zu Kontakten, Bildern oder dem betrieblichen Benutzerkonto wenden Sie sich an [info@beck-heun.de](mailto:info@beck-heun.de). Bitte geben Sie an, welche Daten beziehungsweise welches Benutzerkonto betroffen sind. Eine Löschung kann eingeschränkt sein, soweit gesetzliche Aufbewahrungspflichten oder andere gesetzliche Ausnahmen bestehen.
+
+
+
+
+
+
+## 9. Ihre Rechte
+
+
+Nach Maßgabe der gesetzlichen Voraussetzungen haben Sie das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit nach Artikel 15 bis 20 DSGVO.
+
+
+**Widerspruch:** Soweit die Verarbeitung auf Artikel 6 Absatz 1 Buchstabe f DSGVO beruht, können Sie aus Gründen, die sich aus Ihrer besonderen Situation ergeben, Widerspruch einlegen. Gegen eine Verarbeitung für Direktwerbung können Sie jederzeit Widerspruch einlegen.
+
+
+Zur Ausübung Ihrer Rechte erreichen Sie uns unter [info@beck-heun.de](mailto:info@beck-heun.de) oder über die unter Ziffer 1 genannte Datenschutzbeauftragte Stelle.
+
+
+
+
+
+
+## 10. Beschwerderecht und weitere Hinweise
+
+
+Sie können sich bei einer Datenschutzaufsichtsbehörde beschweren. Für Beck+Heun ist insbesondere der [Hessische Beauftragte für Datenschutz und Informationsfreiheit](https://datenschutz.hessen.de/), Postfach 3163, 65021 Wiesbaden, erreichbar unter [poststelle@datenschutz.hessen.de](mailto:poststelle@datenschutz.hessen.de), zuständig.
+
+
+Für die Unternehmenswebsite gelten zusätzlich die dort veröffentlichten [Datenschutzhinweise von Beck+Heun](https://www.beck-heun.de/datenschutz/). Diese Erklärung für FoxyLeads wird bei Änderungen der App oder der zugehörigen Datenverarbeitung angepasst.

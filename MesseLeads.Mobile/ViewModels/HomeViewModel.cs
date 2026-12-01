@@ -35,6 +35,12 @@ public partial class HomeViewModel : BaseViewModel
     private string tradeFairHeaderText = "FoxyLeads · Messe auswählen";
 
     [ObservableProperty]
+    private bool showForeignPendingWarning;
+
+    [ObservableProperty]
+    private string foreignPendingText = "";
+
+    [ObservableProperty]
     private bool showSaveBanner;
 
     [ObservableProperty]
@@ -90,6 +96,15 @@ public partial class HomeViewModel : BaseViewModel
         SyncStatusText = pendingUploads == 0
             ? "Synchronisiert"
             : "Uploads offen";
+
+        // Offene Leads eines Kollegen kann niemand ausser ihm selbst hochladen.
+        // Ohne diesen Hinweis laegen sie unsichtbar auf dem Geraet.
+        var foreignPending = await _localLeadService.CountForeignPendingAsync();
+
+        ShowForeignPendingWarning = foreignPending > 0;
+        ForeignPendingText = foreignPending == 1
+            ? "1 Lead eines anderen Benutzers wartet noch auf den Upload. Er geht erst raus, wenn sich dieser Benutzer hier wieder anmeldet."
+            : $"{foreignPending} Leads eines anderen Benutzers warten noch auf den Upload. Sie gehen erst raus, wenn sich dieser Benutzer hier wieder anmeldet.";
 
         var lastSync = await _authSessionService.GetValueAsync("last_sync_utc");
 

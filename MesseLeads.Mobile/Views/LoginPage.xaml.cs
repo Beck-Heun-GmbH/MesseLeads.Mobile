@@ -16,10 +16,23 @@ public partial class LoginPage : ContentPage
         AppStartupService startupService)
     {
         InitializeComponent();
+        VersionLabel.Text = $"Version {AppInfo.VersionString} ({AppInfo.BuildString})";
         _authClient = authClient;
         _sessionService = sessionService;
         _navigationService = navigationService;
         _startupService = startupService;
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+
+        // Wurde die Sitzung unterwegs vom Server abgelehnt, soll hier der Grund
+        // stehen und nicht nur eine kommentarlos zurueckgesetzte Anmeldemaske.
+        if (SessionExpiredNotice.Consume())
+        {
+            ShowError("Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.");
+        }
     }
 
     private async void OnLoginClicked(object? sender, EventArgs e)
@@ -65,6 +78,11 @@ public partial class LoginPage : ContentPage
         {
             SetLoading(false);
         }
+    }
+
+    private async void OnPrivacyPolicyClicked(object? sender, EventArgs e)
+    {
+        await PrivacyPolicyLauncher.OpenAsync(this);
     }
 
     private void SetLoading(bool isLoading)

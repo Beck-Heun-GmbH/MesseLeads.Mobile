@@ -3,17 +3,34 @@ using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
 
+/// <summary>
+/// Zugriff auf die lokal gespeicherten Leads.
+/// </summary>
+/// <remarks>
+/// Saemtliche lesenden Abfragen sind auf den angemeldeten Benutzer begrenzt
+/// (<c>AuthSessionService.GetOwnerKeyAsync</c>). Auf einem Standgeraet, das
+/// mehrere Mitarbeiter nacheinander nutzen, sieht damit niemand die Leads
+/// eines Kollegen - und vor allem laedt niemand sie unter seinem eigenen Token
+/// hoch, was sie dem falschen Besitzer zuordnen wuerde.
+///
+/// Wichtig: Das ist eine Abgrenzung, keine Loeschung. Die Daten liegen
+/// weiterhin in derselben Datenbank. Wer Lesezugriff auf das Dateisystem des
+/// Geraets hat, kommt an alles heran.
+/// </remarks>
 public sealed class LocalLeadService
 {
     private readonly LocalDatabaseService _databaseService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
+    private readonly AuthSessionService _authSessionService;
 
     public LocalLeadService(
         LocalDatabaseService databaseService,
-        TradeFairSelectionService tradeFairSelectionService)
+        TradeFairSelectionService tradeFairSelectionService,
+        AuthSessionService authSessionService)
     {
         _databaseService = databaseService;
         _tradeFairSelectionService = tradeFairSelectionService;
+        _authSessionService = authSessionService;
     }
 
     public async Task<LocalLead> CreateDraftAsync()
@@ -28,6 +45,7 @@ public sealed class LocalLeadService
             CreatedUtc = DateTime.UtcNow,
             UpdatedUtc = DateTime.UtcNow,
             OwnerUser = displayName,
+            OwnerKey = await _authSessionService.GetOwnerKeyAsync(),
             TradeFairKey = tradeFair?.Key,
             TradeFair = tradeFair?.Label
         };
@@ -40,39 +58,70 @@ public sealed class LocalLeadService
 
     public async Task<List<LocalLead>> GetAllAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return [];
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
+            .Where(x => x.OwnerKey == ownerKey)
             .OrderByDescending(x => x.UpdatedUtc)
             .ToListAsync();
     }
 
     public async Task<List<LocalLead>> GetDraftsAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return [];
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "Draft" || x.SyncStatus == "PendingUpload")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "Draft" || x.SyncStatus == "PendingUpload"))
             .OrderByDescending(x => x.UpdatedUtc)
             .ToListAsync();
     }
 
     public async Task<List<LocalLead>> GetHistoryAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return [];
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "Synced" || x.SyncStatus == "PendingUpdate")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "Synced" || x.SyncStatus == "PendingUpdate"))
             .OrderByDescending(x => x.UpdatedUtc)
             .ToListAsync();
     }
 
     public async Task<LocalLead?> GetAsync(Guid localId)
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return null;
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .FirstOrDefaultAsync(x => x.LocalId == localId);
+            .FirstOrDefaultAsync(x => x.LocalId == localId && x.OwnerKey == ownerKey);
     }
 
     public async Task SaveAsync(LocalLead lead)
@@ -98,11 +147,7 @@ public sealed class LocalLeadService
 
         foreach (var image in images)
         {
-            if (!string.IsNullOrWhiteSpace(image.LocalFilePath) && File.Exists(image.LocalFilePath))
-            {
-                File.Delete(image.LocalFilePath);
-            }
-
+            DeleteImageFile(image.LocalFilePath);
             await db.DeleteAsync(image);
         }
 
@@ -111,10 +156,18 @@ public sealed class LocalLeadService
 
     public async Task<List<LocalLead>> GetPendingSyncAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return [];
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "PendingUpload" || x.SyncStatus == "PendingUpdate")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "PendingUpload" || x.SyncStatus == "PendingUpdate"))
             .OrderBy(x => x.UpdatedUtc)
             .ToListAsync();
     }
@@ -143,34 +196,200 @@ public sealed class LocalLeadService
 
     public async Task<int> CountDraftsAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "Draft" || x.SyncStatus == "PendingUpload")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "Draft" || x.SyncStatus == "PendingUpload"))
             .CountAsync();
     }
 
     public async Task<int> CountHistoryAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "Synced" || x.SyncStatus == "PendingUpdate")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "Synced" || x.SyncStatus == "PendingUpdate"))
             .CountAsync();
     }
 
     public async Task<int> CountPendingUploadsAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
         var db = await _databaseService.GetDatabaseAsync();
 
         var pendingLeads = await db.Table<LocalLead>()
-            .Where(x => x.SyncStatus == "PendingUpload" || x.SyncStatus == "PendingUpdate")
+            .Where(x => x.OwnerKey == ownerKey &&
+                        (x.SyncStatus == "PendingUpload" || x.SyncStatus == "PendingUpdate"))
             .CountAsync();
 
-        var pendingImages = await db.Table<LocalLeadImage>()
-            .Where(x => x.SyncStatus == "Pending")
-            .CountAsync();
+        // Bilder haengen am Lead, nicht am Benutzer - deshalb ueber den Join.
+        var pendingImages = await db.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM LocalLeadImage AS i
+            INNER JOIN LocalLead AS l ON l.LocalId = i.LeadLocalId
+            WHERE i.SyncStatus = 'Pending' AND l.OwnerKey = ?
+            """,
+            ownerKey);
 
         return pendingLeads + pendingImages;
+    }
+
+    /// <summary>
+    /// Zahl der offenen Leads, die einem anderen Benutzer gehoeren.
+    /// </summary>
+    /// <remarks>
+    /// Die kann niemand ausser ihrem Besitzer hochladen, weil dafuer dessen
+    /// Token noetig ist. Ohne Hinweis lagen sie unsichtbar auf dem Geraet und
+    /// gingen beim naechsten Zuruecksetzen verloren.
+    /// </remarks>
+    public async Task<int> CountForeignPendingAsync()
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        return await db.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM LocalLead
+            WHERE (SyncStatus = 'PendingUpload' OR SyncStatus = 'PendingUpdate')
+              AND (OwnerKey IS NULL OR OwnerKey <> ?)
+            """,
+            ownerKey);
+    }
+
+    /// <summary>
+    /// Ordnet Leads ohne Besitzer dem angemeldeten Benutzer zu.
+    /// </summary>
+    /// <remarks>
+    /// Einmalige Nachwirkung der Einfuehrung von <c>OwnerKey</c>: Alles, was
+    /// vor dem Update angelegt wurde, hat keinen Besitzer. Wuerde es
+    /// unzugeordnet bleiben, waere es fuer jeden unsichtbar und der Benutzer
+    /// stuende vor einer leeren Entwurfsliste. Es dem ersten Benutzer
+    /// zuzuschlagen, der sich nach dem Update anmeldet, trifft den Regelfall:
+    /// Auf dem Geraet war bisher genau einer unterwegs.
+    /// </remarks>
+    public async Task<int> ClaimUnassignedLeadsAsync()
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        return await db.ExecuteAsync(
+            "UPDATE LocalLead SET OwnerKey = ? WHERE OwnerKey IS NULL",
+            ownerKey);
+    }
+
+    /// <summary>
+    /// Loescht Leads, Fotos und Sync-Verlauf des angemeldeten Benutzers.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst nur die eigenen Daten: Auf einem geteilten Geraet sollen die
+    /// Leads eines Kollegen eine Aufraeumaktion ueberstehen - er kann sie
+    /// sonst nicht mehr hochladen, weil dafuer sein Token noetig ist.
+    ///
+    /// Das blosse Abmelden loescht weiterhin nichts, damit beim Zurueckwechseln
+    /// alles wieder da ist.
+    /// </remarks>
+    /// <returns>Zahl der geloeschten Leads.</returns>
+    public async Task<int> DeleteOwnDataAsync()
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        // Die Dateien zuerst, solange die Datenbank noch sagt, welche dazu
+        // gehoeren - danach waeren sie nicht mehr zuzuordnen.
+        var ownLeadIds = (await db.Table<LocalLead>()
+                .Where(x => x.OwnerKey == ownerKey)
+                .ToListAsync())
+            .Select(x => x.LocalId)
+            .ToHashSet();
+
+        if (ownLeadIds.Count > 0)
+        {
+            var images = await db.Table<LocalLeadImage>().ToListAsync();
+
+            foreach (var image in images.Where(x => ownLeadIds.Contains(x.LeadLocalId)))
+            {
+                DeleteImageFile(image.LocalFilePath);
+            }
+        }
+
+        await db.ExecuteAsync(
+            """
+            DELETE FROM LocalLeadImage
+            WHERE LeadLocalId IN (SELECT LocalId FROM LocalLead WHERE OwnerKey = ?)
+            """,
+            ownerKey);
+
+        var deletedLeads = await db.ExecuteAsync(
+            "DELETE FROM LocalLead WHERE OwnerKey = ?",
+            ownerKey);
+
+        await db.ExecuteAsync(
+            "DELETE FROM LocalSyncHistory WHERE OwnerKey = ?",
+            ownerKey);
+
+        return deletedLeads;
+    }
+
+    private static void DeleteImageFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception)
+        {
+            // Eine gesperrte oder bereits entfernte Datei darf das Loeschen des
+            // Datensatzes nicht aufhalten - sonst bleibt eine Karteileiche zurueck.
+        }
     }
 }

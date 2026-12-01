@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
@@ -35,7 +35,7 @@
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationVersion>2</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -98,33 +98,65 @@
 	  <CodesignEntitlements>Platforms\iOS\Entitlements.Device.plist</CodesignEntitlements>
 	</PropertyGroup>
 
-	<!-- App-Store-Signatur, ausschliesslich fuer Release. Debug-Geraetebuilds
-	     brauchen ein Development-Profil; wuerden die Werte hier ohne
-	     Configuration-Bedingung stehen, scheitert jede Geraeteinstallation mit
-	     "ApplicationVerificationFailed", weil ein App-Store-Profil keine
-	     Geraeteliste enthaelt.
+	<!-- Signatur fuer Geraetebuilds im Release.
 	
-	     IPA erzeugen (Build laeuft ueber Pair to Mac auf dem Mac):
-	       dotnet publish MesseLeads.Mobile.csproj -f net10.0-ios -c Release
+	     Signaturidentitaet ist immer das Distribution-Zertifikat; das Profil
+	     entscheidet, wohin die App darf. Standard ist bewusst Ad-hoc, denn das
+	     ist der haeufige Fall: auf ein registriertes Geraet spielen. Das
+	     App-Store-Profil kommt nur mit -p:StoreBuild=true zum Zug.
+	
+	     Frueher war es umgekehrt, und das war in der taeglichen Arbeit
+	     unbrauchbar: Ein App-Store-Profil enthaelt keine Geraeteliste und traegt
+	     das TestFlight-Entitlement. Jede Installation auf dem eigenen iPad
+	     scheiterte mit "ApplicationVerificationFailed" beziehungsweise
+	     "Attempted to install a Beta profile without the proper entitlement" -
+	     auch dann, wenn vorher von Hand ein Ad-hoc-Paket gebaut worden war, weil
+	     Visual Studio beim Starten selbst baut und dabei neu signiert.
+	
+	     Wird -p:StoreBuild=true beim Store-Upload vergessen, weist App Store
+	     Connect die IPA ab. Das faellt sofort auf - anders als eine still falsch
+	     signierte Auslieferung.
+	
+	     IPA fuer den Store (Build laeuft ueber Pair to Mac auf dem Mac):
+	       dotnet publish MesseLeads.Mobile.csproj -f net10.0-ios -r ios-arm64 -c Release -p:StoreBuild=true
 	
 	     Alternativ ein .xcarchive fuer den Xcode Organizer. ArchiveOnBuild
 	     gehoert an "dotnet build", nicht an "dotnet publish":
-	       dotnet build MesseLeads.Mobile.csproj -f net10.0-ios -c Release -p:ArchiveOnBuild=true
+	       dotnet build MesseLeads.Mobile.csproj -f net10.0-ios -r ios-arm64 -c Release -p:ArchiveOnBuild=true -p:StoreBuild=true
+	
+	     IPA zum Vorfuehren auf registrierten Geraeten - ohne Zusatz, Ad-hoc ist
+	     der Standard:
+	       dotnet publish MesseLeads.Mobile.csproj -f net10.0-ios -r ios-arm64 -c Release
+	
+	     Das -r ios-arm64 ist auf Entwicklerrechnern noetig: Steht in der
+	     .csproj.user ein Simulator-RuntimeIdentifier, haelt die Weiche oben
+	     den Lauf sonst fuer einen Simulatorbuild und signiert gar nicht.
 	
 	     Den exakten CodesignKey liefert "security find-identity -v -p codesigning". -->
 	<PropertyGroup Condition="'$(_IstGeraeteBuild)' == 'true' And '$(Configuration)'=='Release'">
 		<ProvisioningType>manual</ProvisioningType>
 		<CodesignKey>Apple Distribution: Patrick Walther (D2B9G6QAYH)</CodesignKey>
+	</PropertyGroup>
+
+	<!-- Store-Profil nur auf ausdrueckliche Anforderung. -->
+	<PropertyGroup Condition="'$(_IstGeraeteBuild)' == 'true' And '$(Configuration)'=='Release' And '$(StoreBuild)'=='true'">
 		<CodesignProvision>MesseLeads AppStore</CodesignProvision>
 	</PropertyGroup>
 
-	<!-- Ad-Hoc-Build zum Vorfuehren auf registrierten Geraeten. Nicht ueber die
-	     VS-Eigenschaftenseite umstellen: VS schreibt das Profil dann in eine
-	     PropertyGroup ohne Configuration-Bedingung und ueberschreibt damit still
-	     das App-Store-Profil. Stattdessen beim Aufruf uebergeben, Kommandozeilen-
-	     Properties gewinnen ohnehin gegen die Projektdatei:
+	<!-- Standard fuer Geraetebuilds: Ad-hoc. Nur damit laesst sich die App auf
+	     registrierten Geraeten installieren - auch aus Visual Studio heraus, das
+	     beim Starten selbst baut und dabei neu signiert. -->
+	<PropertyGroup Condition="'$(_IstGeraeteBuild)' == 'true' And '$(Configuration)'=='Release' And '$(StoreBuild)'!='true'">
+		<CodesignProvision>FoxyLeads AdHoc</CodesignProvision>
+	</PropertyGroup>
+
+	<!-- Das Profil nicht ueber die VS-Eigenschaftenseite umstellen: VS schreibt
+	     es dann in eine PropertyGroup ohne Configuration-Bedingung und haengt
+	     damit an jedem Build, auch am Store-Build. Die Bedingungen oben waeren
+	     wirkungslos. Zum Abweichen vom Standard beim Aufruf uebergeben,
+	     Kommandozeilen-Properties gewinnen ohnehin gegen die Projektdatei:
 	
-	       dotnet build MesseLeads.Mobile.csproj -f net10.0-ios -c Release "-p:CodesignProvision=FoxyLeads AdHoc"
+	       dotnet build MesseLeads.Mobile.csproj -f net10.0-ios -c Release "-p:CodesignProvision=Anderes Profil"
 	-->
 
 	<PropertyGroup Condition="'$(TargetFramework)'=='net10.0-ios' and '$(Configuration)'=='Debug'">

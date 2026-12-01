@@ -2,12 +2,7 @@
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.CropImageStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:converters="clr-namespace:MesseLeads.Mobile.Converters">
-
-    <ContentView.Resources>
-        <converters:CropOverlayBoundsConverter x:Key="CropOverlayBoundsConverter" />
-    </ContentView.Resources>
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
     <VerticalStackLayout Spacing="16">
 
@@ -40,105 +35,72 @@
                     BackgroundColor="#111111"
                     StrokeShape="RoundRectangle 18">
 
-                    <AbsoluteLayout IsClippedToBounds="True">
-                        <Image
-                            Source="{Binding CropImagePath}"
-                            Aspect="AspectFit"
-                            AbsoluteLayout.LayoutBounds="0,0,1,1"
-                            AbsoluteLayout.LayoutFlags="All" />
+                    <!--
+                        CropSurface wird im Code-behind exakt auf die Flaeche
+                        des dargestellten Fotos gesetzt. Nur dann meinen die
+                        Anteile, mit denen hier gezogen wird, dasselbe wie die
+                        Anteile, mit denen CropAsync spaeter schneidet.
 
-                        <BoxView
-                            Color="#99000000"
-                            InputTransparent="True"
-                            AbsoluteLayout.LayoutFlags="All">
-                            <AbsoluteLayout.LayoutBounds>
-                                <MultiBinding Converter="{StaticResource CropOverlayBoundsConverter}" ConverterParameter="Top">
-                                    <Binding Path="CropLeft" />
-                                    <Binding Path="CropTop" />
-                                    <Binding Path="CropRight" />
-                                    <Binding Path="CropBottom" />
-                                </MultiBinding>
-                            </AbsoluteLayout.LayoutBounds>
-                        </BoxView>
+                        Rahmen und Griffe positioniert ebenfalls das
+                        Code-behind - in Pixeln, passend zur jeweiligen Groesse
+                        der Flaeche.
+                    -->
+                    <Grid x:Name="CropViewport">
+                        <AbsoluteLayout
+                            x:Name="CropSurface"
+                            IsClippedToBounds="False"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center">
 
-                        <BoxView
-                            Color="#99000000"
-                            InputTransparent="True"
-                            AbsoluteLayout.LayoutFlags="All">
-                            <AbsoluteLayout.LayoutBounds>
-                                <MultiBinding Converter="{StaticResource CropOverlayBoundsConverter}" ConverterParameter="Bottom">
-                                    <Binding Path="CropLeft" />
-                                    <Binding Path="CropTop" />
-                                    <Binding Path="CropRight" />
-                                    <Binding Path="CropBottom" />
-                                </MultiBinding>
-                            </AbsoluteLayout.LayoutBounds>
-                        </BoxView>
+                            <Image
+                                Source="{Binding CropImagePath}"
+                                Aspect="AspectFit"
+                                AbsoluteLayout.LayoutBounds="0,0,1,1"
+                                AbsoluteLayout.LayoutFlags="All" />
 
-                        <BoxView
-                            Color="#99000000"
-                            InputTransparent="True"
-                            AbsoluteLayout.LayoutFlags="All">
-                            <AbsoluteLayout.LayoutBounds>
-                                <MultiBinding Converter="{StaticResource CropOverlayBoundsConverter}" ConverterParameter="Left">
-                                    <Binding Path="CropLeft" />
-                                    <Binding Path="CropTop" />
-                                    <Binding Path="CropRight" />
-                                    <Binding Path="CropBottom" />
-                                </MultiBinding>
-                            </AbsoluteLayout.LayoutBounds>
-                        </BoxView>
+                            <!-- Auswahlrahmen, rein zur Anzeige -->
+                            <Border
+                                x:Name="CropFrame"
+                                Stroke="#E3000F"
+                                StrokeThickness="3"
+                                BackgroundColor="Transparent"
+                                InputTransparent="True"
+                                StrokeShape="Rectangle" />
 
-                        <BoxView
-                            Color="#99000000"
-                            InputTransparent="True"
-                            AbsoluteLayout.LayoutFlags="All">
-                            <AbsoluteLayout.LayoutBounds>
-                                <MultiBinding Converter="{StaticResource CropOverlayBoundsConverter}" ConverterParameter="Right">
-                                    <Binding Path="CropLeft" />
-                                    <Binding Path="CropTop" />
-                                    <Binding Path="CropRight" />
-                                    <Binding Path="CropBottom" />
-                                </MultiBinding>
-                            </AbsoluteLayout.LayoutBounds>
-                        </BoxView>
+                            <!-- Flaeche im Rahmen: verschiebt die ganze Auswahl -->
+                            <BoxView x:Name="MoveArea" Color="Transparent">
+                                <BoxView.GestureRecognizers>
+                                    <PanGestureRecognizer PanUpdated="OnMovePanUpdated" />
+                                </BoxView.GestureRecognizers>
+                            </BoxView>
 
-                        <Border
-                            Stroke="#FFFFFF"
-                            StrokeThickness="2"
-                            BackgroundColor="#22FFFFFF"
-                            InputTransparent="True"
-                            AbsoluteLayout.LayoutFlags="All">
-                            <AbsoluteLayout.LayoutBounds>
-                                <MultiBinding Converter="{StaticResource CropOverlayBoundsConverter}">
-                                    <Binding Path="CropLeft" />
-                                    <Binding Path="CropTop" />
-                                    <Binding Path="CropRight" />
-                                    <Binding Path="CropBottom" />
-                                </MultiBinding>
-                            </AbsoluteLayout.LayoutBounds>
-                        </Border>
-                    </AbsoluteLayout>
+                            <!-- Ecken: ziehen den jeweiligen Rand -->
+                            <BoxView x:Name="HandleTopLeft" Color="#E3000F" CornerRadius="6">
+                                <BoxView.GestureRecognizers>
+                                    <PanGestureRecognizer PanUpdated="OnTopLeftPanUpdated" />
+                                </BoxView.GestureRecognizers>
+                            </BoxView>
+
+                            <BoxView x:Name="HandleTopRight" Color="#E3000F" CornerRadius="6">
+                                <BoxView.GestureRecognizers>
+                                    <PanGestureRecognizer PanUpdated="OnTopRightPanUpdated" />
+                                </BoxView.GestureRecognizers>
+                            </BoxView>
+
+                            <BoxView x:Name="HandleBottomLeft" Color="#E3000F" CornerRadius="6">
+                                <BoxView.GestureRecognizers>
+                                    <PanGestureRecognizer PanUpdated="OnBottomLeftPanUpdated" />
+                                </BoxView.GestureRecognizers>
+                            </BoxView>
+
+                            <BoxView x:Name="HandleBottomRight" Color="#E3000F" CornerRadius="6">
+                                <BoxView.GestureRecognizers>
+                                    <PanGestureRecognizer PanUpdated="OnBottomRightPanUpdated" />
+                                </BoxView.GestureRecognizers>
+                            </BoxView>
+                        </AbsoluteLayout>
+                    </Grid>
                 </Border>
-
-                <Grid
-                    ColumnDefinitions="Auto,*"
-                    RowDefinitions="Auto,Auto,Auto,Auto"
-                    ColumnSpacing="12"
-                    RowSpacing="10">
-
-                    <Label Grid.Row="0" Grid.Column="0" Text="Links" VerticalOptions="Center" />
-                    <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="0.9" Value="{Binding CropLeft}" />
-
-                    <Label Grid.Row="1" Grid.Column="0" Text="Oben" VerticalOptions="Center" />
-                    <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="0.9" Value="{Binding CropTop}" />
-
-                    <Label Grid.Row="2" Grid.Column="0" Text="Rechts" VerticalOptions="Center" />
-                    <Slider Grid.Row="2" Grid.Column="1" Minimum="0.1" Maximum="1" Value="{Binding CropRight}" />
-
-                    <Label Grid.Row="3" Grid.Column="0" Text="Unten" VerticalOptions="Center" />
-                    <Slider Grid.Row="3" Grid.Column="1" Minimum="0.1" Maximum="1" Value="{Binding CropBottom}" />
-                </Grid>
 
                 <Label
                     Text="{Binding CropSelectionText}"
