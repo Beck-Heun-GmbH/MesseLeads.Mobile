@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.BusinessCardAnalysisStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -19,7 +19,8 @@
             <Grid
                 WidthRequest="104"
                 HeightRequest="104"
-                HorizontalOptions="Center">
+                HorizontalOptions="Center"
+                IsVisible="{Binding IsBusinessCardAnalysisIdle, Converter={StaticResource InvertedBoolConverter}}">
 
                 <Ellipse
                     Fill="{AppThemeBinding Light=#EEF6F1, Dark=#24322D}"
@@ -41,6 +42,7 @@
 
                 <Label
                     Text="Foto wird ausgelesen"
+                    IsVisible="{Binding IsBusinessCardAnalysisIdle, Converter={StaticResource InvertedBoolConverter}}"
                     FontSize="{OnIdiom Phone=24, Tablet=30, Desktop=30}"
                     FontAttributes="Bold"
                     HorizontalTextAlignment="Center"
@@ -48,6 +50,23 @@
 
                 <Label
                     Text="Apple Vision erkennt den Text. Anschließend ordnet Qwen die Daten den Kontaktfeldern zu."
+                    IsVisible="{Binding IsBusinessCardAnalysisIdle, Converter={StaticResource InvertedBoolConverter}}"
+                    FontSize="15"
+                    LineBreakMode="WordWrap"
+                    HorizontalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light=#5F6D67, Dark=#B9C5BF}" />
+
+                <Label
+                    Text="Analyse des Fotos"
+                    IsVisible="{Binding IsBusinessCardAnalysisIdle}"
+                    FontSize="{OnIdiom Phone=24, Tablet=30, Desktop=30}"
+                    FontAttributes="Bold"
+                    HorizontalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                <Label
+                    Text="Die Analyse läuft gerade nicht. Du kannst sie wiederholen, den Ausschnitt ändern, ein neues Foto aufnehmen oder mit den Kontaktdaten weitermachen."
+                    IsVisible="{Binding IsBusinessCardAnalysisIdle}"
                     FontSize="15"
                     LineBreakMode="WordWrap"
                     HorizontalTextAlignment="Center"
@@ -72,9 +91,35 @@
 
             <Label
                 Text="Du wirst automatisch zu den Kontaktdaten weitergeleitet."
+                IsVisible="{Binding IsBusinessCardAnalysisIdle, Converter={StaticResource InvertedBoolConverter}}"
                 FontSize="13"
                 HorizontalTextAlignment="Center"
                 TextColor="{AppThemeBinding Light=#7A8781, Dark=#A8B4AF}" />
+
+            <VerticalStackLayout
+                Spacing="12"
+                IsVisible="{Binding IsBusinessCardAnalysisIdle}">
+
+                <Button
+                    Text="Analyse wiederholen"
+                    Command="{Binding AnalyzeBusinessCardPhotoCommand}" />
+
+                <Button
+                    Text="Foto neu zuschneiden"
+                    Command="{Binding GoToCropImageStepCommand}"
+                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                    BorderWidth="1" />
+
+                <Button
+                    Text="Neues Foto aufnehmen"
+                    Command="{Binding GoToBusinessCardPhotoStepCommand}"
+                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                    BorderWidth="1" />
+            </VerticalStackLayout>
 
         </VerticalStackLayout>
     </Border>

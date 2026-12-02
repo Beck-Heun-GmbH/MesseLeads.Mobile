@@ -17,6 +17,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private readonly ILocalVisionService _visionService;
     private readonly LeadSyncService _leadSyncService;
     private readonly VCardParserService _vCardParserService;
+    private readonly IBarcodeImageService _barcodeImageService;
     private readonly LocalAiDiagnosticsService _aiDiagnosticsService;
     private readonly AuthSessionService _authSessionService;
 
@@ -44,6 +45,15 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private bool showBusinessCardStep;
     [ObservableProperty] private bool showCropImageStep;
     [ObservableProperty] private bool showBusinessCardAnalysisStep;
+
+    /// <summary>
+    /// Wahr, wenn der Analyseschritt sichtbar ist, aber gerade nichts analysiert wird.
+    /// </summary>
+    /// <remarks>
+    /// Der Schritt zeigt sonst nur einen Fortschritt ohne Bedienelemente. Steht die
+    /// Analyse still, braucht der Benutzer dort Auswege statt eines toten Bildschirms.
+    /// </remarks>
+    [ObservableProperty] private bool isBusinessCardAnalysisIdle;
     [ObservableProperty] private bool showOcrStep;
     [ObservableProperty] private bool showContactStep;
     [ObservableProperty] private bool showAddressStep;
@@ -184,6 +194,60 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty]
     private bool qrScanCompleted;
 
+    /// <summary>Taschenlampe. Am Stand ist das Licht selten auf der Seite des Scanners.</summary>
+    [ObservableProperty]
+    private bool isQrTorchOn;
+
+    /// <summary>Falsch auf Geraeten ohne Kameraleuchte - praktisch jedem iPad.</summary>
+    [ObservableProperty]
+    private bool canUseQrTorch;
+
+    /// <summary>
+    /// Vergroesserung der Kamera, <b>normiert von 0 bis 1</b> - kein Faktor.
+    /// ZXing rechnet den Wert selbst auf den Bereich zwischen einfacher und
+    /// maximaler Vergroesserung des Geraets um (hoechstens fuenffach). Ein hier
+    /// eingetragenes "1f" hiesse deshalb nicht "einfach", sondern Anschlag.
+    /// </summary>
+    [ObservableProperty]
+    private float qrZoomFactor;
+
+    [ObservableProperty]
+    private string qrZoomText = "1x";
+
+    /// <summary>Falsch, wenn das Geraet gar keine nutzbare Kamera hat.</summary>
+    [ObservableProperty]
+    private bool isQrCameraAvailable = true;
+
+    /// <summary>Steuert den Hinweis samt Sprung in die Systemeinstellungen.</summary>
+    [ObservableProperty]
+    private bool isQrPermissionDenied;
+
+    [ObservableProperty]
+    private bool canImportQrFromImage;
+
+    [ObservableProperty]
+    private bool isQrImageImportRunning;
+
+    /// <summary>
+    /// Wahr, sobald der Scanner von der schnellen auf die gruendliche Suche
+    /// umgeschaltet hat.
+    /// </summary>
+    [ObservableProperty]
+    private bool isQrThoroughSearchActive;
+
+    /// <summary>
+    /// Wahr, wenn ein Code gelesen wurde, aber kein bekanntes Kontaktformat
+    /// enthielt. Dann ist der Rohinhalt alles, was von dem Scan bleibt.
+    /// </summary>
+    [ObservableProperty]
+    private bool hasUnreadableQrContent;
+
+    /// <summary>
+    /// Wahr, wenn der Benutzer den Scanschritt bewusst ohne Code verlassen hat.
+    /// </summary>
+    [ObservableProperty]
+    private bool qrScanSkipped;
+
     public LocalLead? Lead { get; private set; }
 
     public LeadWizardViewModel(
@@ -195,6 +259,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         ILocalVisionService visionService,
         LeadSyncService leadSyncService,
         VCardParserService vCardParserService,
+        IBarcodeImageService barcodeImageService,
         LocalAiDiagnosticsService aiDiagnosticsService,
         AuthSessionService authSessionService)
     {
@@ -209,8 +274,12 @@ public partial class LeadWizardViewModel : BaseViewModel
         UpdateStep();
         _leadSyncService = leadSyncService;
         _vCardParserService = vCardParserService;
+        _barcodeImageService = barcodeImageService;
         _aiDiagnosticsService = aiDiagnosticsService;
         _authSessionService = authSessionService;
+
+        CanImportQrFromImage = barcodeImageService.IsSupported;
+        CanUseQrTorch = CameraCapabilities.HasTorch;
     }
 
     partial void OnCropLeftChanged(double value)
@@ -493,6 +562,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         IsQrScannerActive = false;
+        HasUnreadableQrContent = false;
         QrStatusText = "QR-Code erkannt. Kontaktdaten werden übernommen...";
 
         try
@@ -502,7 +572,11 @@ public partial class LeadWizardViewModel : BaseViewModel
 
             if (!parsed.HasContactData)
             {
-                QrStatusText = "Der QR-Code enthält keine unterstützten Kontaktdaten.";
+                // Der Code wurde gelesen, nur nicht gedeutet. Statt den Scan zu
+                // verwerfen, bekommt der Benutzer den Inhalt zu sehen und kann
+                // ihn in die Notizen uebernehmen.
+                HasUnreadableQrContent = true;
+                QrStatusText = "Der Code wurde gelesen, enthält aber kein bekanntes Kontaktformat.";
                 IsQrScannerActive = true;
                 return;
             }
@@ -522,6 +596,8 @@ public partial class LeadWizardViewModel : BaseViewModel
 
             QrScanCompleted = true;
             QrStatusText = "Kontaktdaten wurden erfolgreich übernommen.";
+            TurnOffQrCameraAids();
+            SignalSuccessfulScan();
 
             await SaveAsync();
 
@@ -542,26 +618,322 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
     }
 
+    /// <summary>
+    /// Meldet, ob das Geraet ueberhaupt eine Kamera zum Scannen hat. Ohne diese
+    /// Pruefung baut der Assistent eine Kameraansicht auf, die nie ein Bild
+    /// liefert.
+    /// </summary>
+    public void SetQrScanSupport(bool supported)
+    {
+        IsQrCameraAvailable = supported;
+
+        if (supported)
+        {
+            return;
+        }
+
+        IsQrScannerActive = false;
+        QrStatusText = "Auf diesem Gerät steht keine Kamera für den Scan bereit.";
+    }
+
     public void SetQrPermissionState(bool granted)
     {
+        IsQrPermissionDenied = !granted;
+
         if (QrScanCompleted)
         {
             IsQrScannerActive = false;
             return;
         }
 
-        IsQrScannerActive = granted && ShowQrScanStep;
-        QrStatusText = granted
-            ? "Halte den QR-Code vollständig in den markierten Bereich."
-            : "Für den QR-Scan wird der Kamerazugriff benötigt.";
+        IsQrScannerActive = granted && ShowQrScanStep && IsQrCameraAvailable;
+
+        if (!granted)
+        {
+            QrStatusText = "Für den QR-Scan wird der Kamerazugriff benötigt.";
+            return;
+        }
+
+        if (IsQrCameraAvailable)
+        {
+            QrStatusText = "Halte den QR-Code ruhig und formatfüllend vor die Kamera.";
+        }
+    }
+
+    /// <summary>
+    /// Der Scanner beginnt schnell und schaltet erst nach einigen Sekunden ohne
+    /// Treffer auf die gruendliche Suche um. Diese Methode haelt nur den
+    /// Hinweistext dazu aktuell.
+    /// </summary>
+    public void SetQrThoroughSearch(bool active)
+    {
+        if (IsQrThoroughSearchActive == active)
+        {
+            return;
+        }
+
+        IsQrThoroughSearchActive = active;
+
+        if (active && !QrScanCompleted)
+        {
+            QrStatusText = "Gründliche Suche läuft. Licht einschalten oder näher herangehen hilft jetzt.";
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleQrTorch() => IsQrTorchOn = !IsQrTorchOn;
+
+    /// <summary>
+    /// Die drei Zoomstufen als normierte Werte. Bei der ueblichen Obergrenze
+    /// von fuenffach entsprechen sie einfacher, zweifacher und dreifacher
+    /// Vergroesserung; liegt die Obergrenze des Geraets darunter, sind die
+    /// Beschriftungen entsprechend grosszuegig.
+    /// </summary>
+    private static readonly float[] QrZoomSteps = [0f, 0.25f, 0.5f];
+
+    private static readonly string[] QrZoomLabels = ["1x", "2x", "3x"];
+
+    private int _qrZoomStep;
+
+    /// <summary>
+    /// Schaltet die Vergroesserung in festen Stufen weiter. Ein Schieberegler
+    /// waere im Kamerabild schwer zu treffen; drei Stufen reichen, um einen
+    /// Ausweis hinter Glas oder am Lanyard heranzuholen.
+    /// </summary>
+    [RelayCommand]
+    private void CycleQrZoom()
+    {
+        _qrZoomStep = (_qrZoomStep + 1) % QrZoomSteps.Length;
+        QrZoomFactor = QrZoomSteps[_qrZoomStep];
+        QrZoomText = QrZoomLabels[_qrZoomStep];
+    }
+
+    private void ResetQrZoom()
+    {
+        _qrZoomStep = 0;
+        QrZoomFactor = QrZoomSteps[0];
+        QrZoomText = QrZoomLabels[0];
+    }
+
+    [RelayCommand]
+    private void OpenAppSettings()
+    {
+        try
+        {
+            AppInfo.Current.ShowSettingsUI();
+        }
+        catch (Exception ex)
+        {
+            QrStatusText = "Die Einstellungen konnten nicht geöffnet werden: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private Task ScanQrFromPhotoAsync() => ImportQrFromImageAsync(fromGallery: false);
+
+    [RelayCommand]
+    private Task ScanQrFromGalleryAsync() => ImportQrFromImageAsync(fromGallery: true);
+
+    /// <summary>
+    /// Rueckfalloption fuer Codes, die im Live-Bild nicht zu fassen sind. Das
+    /// Standbild wird in voller Aufloesung und mit gruendlicher Suche
+    /// ausgewertet, was deutlich mehr Zeit haben darf als ein Kamerabild.
+    /// </summary>
+    private async Task ImportQrFromImageAsync(bool fromGallery)
+    {
+        if (IsQrImageImportRunning || QrScanCompleted)
+        {
+            return;
+        }
+
+        IsQrImageImportRunning = true;
+        IsQrScannerActive = false;
+        string? importedPath = null;
+
+        try
+        {
+            if (!fromGallery && !MediaPicker.Default.IsCaptureSupported)
+            {
+                QrStatusText = "Dieses Gerät kann kein Foto aufnehmen.";
+                return;
+            }
+
+            FileResult? photo;
+
+            if (fromGallery)
+            {
+                var photos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions
+                {
+                    Title = "Bild mit QR-Code auswählen"
+                });
+
+                photo = photos?.FirstOrDefault();
+            }
+            else
+            {
+                photo = await MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
+                {
+                    Title = "QR-Code fotografieren"
+                });
+            }
+
+            if (photo is null)
+            {
+                QrStatusText = "Es wurde kein Bild ausgewählt.";
+                return;
+            }
+
+            QrStatusText = "Das Bild wird nach einem Code durchsucht...";
+
+            importedPath = await CopyToCacheAsync(photo);
+            var value = await _barcodeImageService.ReadFirstBarcodeAsync(importedPath);
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                QrStatusText = "Auf dem Bild war kein lesbarer Code. Näher heran und den Code formatfüllend aufnehmen.";
+                return;
+            }
+
+            await AcceptQrCodeAsync(value);
+        }
+        catch (Exception ex)
+        {
+            QrStatusText = "Das Bild konnte nicht gelesen werden: " + ex.Message;
+        }
+        finally
+        {
+            DeleteImportedImage(importedPath);
+            IsQrImageImportRunning = false;
+
+            if (!QrScanCompleted)
+            {
+                IsQrScannerActive = ShowQrScanStep && IsQrCameraAvailable && !IsQrPermissionDenied;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Legt eine unveraenderte Kopie im Cache ab. Die Bildoptimierung des
+    /// Visitenkartenpfads waere hier schaedlich: ein dichter vCard-Code
+    /// uebersteht das Herunterrechnen nicht.
+    /// </summary>
+    private static async Task<string> CopyToCacheAsync(FileResult photo)
+    {
+        var extension = Path.GetExtension(photo.FileName);
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            extension = ".jpg";
+        }
+
+        var targetPath = Path.Combine(
+            FileSystem.CacheDirectory,
+            $"qr-import-{Guid.NewGuid():N}{extension}");
+
+        await using var sourceStream = await photo.OpenReadAsync();
+        await using var targetStream = File.Create(targetPath);
+        await sourceStream.CopyToAsync(targetStream);
+
+        return targetPath;
+    }
+
+    private static void DeleteImportedImage(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Die Kopie liegt im Cache und wird spaetestens vom System geraeumt.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Der Treffer wechselt den Schritt. Ohne spuerbare Rueckmeldung ist am
+    /// Stand nicht zu erkennen, ob der Scan gerade gegriffen hat.
+    /// </summary>
+    private static void SignalSuccessfulScan()
+    {
+        try
+        {
+            HapticFeedback.Default.Perform(HapticFeedbackType.Click);
+        }
+        catch (FeatureNotSupportedException)
+        {
+        }
+        catch (Exception)
+        {
+            // Haptik ist eine Zugabe und darf den Scan nie scheitern lassen.
+        }
+    }
+
+    private void TurnOffQrCameraAids()
+    {
+        IsQrTorchOn = false;
+        IsQrThoroughSearchActive = false;
+    }
+
+    private void ResetQrScanState()
+    {
+        QrScanCompleted = false;
+        QrScanSkipped = false;
+        HasUnreadableQrContent = false;
+        QrRawContent = string.Empty;
+        QrStatusText = "Kamera wird vorbereitet...";
+        ResetQrZoom();
+        TurnOffQrCameraAids();
+    }
+
+    /// <summary>
+    /// Ausstieg aus dem Scanschritt ohne Code - fuer Ausweise, die sich partout
+    /// nicht lesen lassen, und fuer Geraete ohne Kamerafreigabe. Springt direkt
+    /// zu den Kontaktdaten, damit die Pruefseite keinen Erfolg meldet, den es
+    /// nicht gab.
+    /// </summary>
+    [RelayCommand]
+    private async Task ContinueWithoutQrScanAsync()
+    {
+        QrScanSkipped = true;
+        IsQrScannerActive = false;
+        TurnOffQrCameraAids();
+
+        await SaveAsync();
+        await MoveStepAsync(1);
+    }
+
+    /// <summary>
+    /// Nimmt den Rohinhalt eines nicht deutbaren Codes in die Notizen. Eine
+    /// Zeile zum Nacharbeiten ist mehr wert als ein verworfener Scan.
+    /// </summary>
+    [RelayCommand]
+    private async Task KeepRawQrContentAsync()
+    {
+        var rawContent = QrRawContent?.Trim();
+
+        if (!string.IsNullOrEmpty(rawContent) &&
+            (Notes is null || !Notes.Contains(rawContent, StringComparison.Ordinal)))
+        {
+            Notes = string.IsNullOrWhiteSpace(Notes)
+                ? rawContent
+                : Notes.TrimEnd() + Environment.NewLine + Environment.NewLine + rawContent;
+        }
+
+        HasUnreadableQrContent = false;
+        await ContinueWithoutQrScanAsync();
     }
 
     [RelayCommand]
     private void RestartQrScan()
     {
-        QrScanCompleted = false;
-        QrRawContent = string.Empty;
-        QrStatusText = "Kamera wird vorbereitet...";
+        ResetQrScanState();
 
         if (_steps.Count > 0 &&
             StepIndex > 0 &&
@@ -954,16 +1326,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         await LoadImagesAsync(updateStatusText: false);
         ResetCropSelection();
 
-        CropImagePath = image.LocalFilePath;
-        CropImageAspectRatio = await LocalLeadImageService.GetAspectRatioAsync(image.LocalFilePath) ?? 0d;
-
-        // Ohne Seitenverhaeltnis kann die Ansicht ihre Auswahlflaeche nicht auf
-        // das Foto legen; der Ausschnitt liegt dann daneben. Das soll der
-        // Benutzer sehen und nicht als schlechtes Zuschneiden erleben.
-        CropStatusText = CropImageAspectRatio > 0d
-            ? "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt."
-            : "Die Bildmaße konnten nicht gelesen werden – der Rahmen trifft den Ausschnitt deshalb nur ungefähr. " +
-              "Nimm im Zweifel „Original analysieren“.";
+        await LoadCropImageAsync(image);
         ImageStatusText = "Foto aufgenommen. Optional zuschneiden.";
 
         var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
@@ -975,6 +1338,86 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         StepIndex = cropIndex;
         UpdateStep();
+    }
+
+    private async Task LoadCropImageAsync(LocalLeadImage image)
+    {
+        CropImagePath = image.LocalFilePath;
+        CropImageAspectRatio = await LocalLeadImageService.GetAspectRatioAsync(image.LocalFilePath) ?? 0d;
+
+        // Ohne Seitenverhaeltnis kann die Ansicht ihre Auswahlflaeche nicht auf
+        // das Foto legen; der Ausschnitt liegt dann daneben. Das soll der
+        // Benutzer sehen und nicht als schlechtes Zuschneiden erleben.
+        CropStatusText = CropImageAspectRatio > 0d
+            ? "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt."
+            : "Die Bildmaße konnten nicht gelesen werden – der Rahmen trifft den Ausschnitt deshalb nur ungefähr. " +
+              "Nimm im Zweifel „Original analysieren“.";
+    }
+
+    /// <summary>
+    /// Stellt sicher, dass der Zuschnittschritt ein Foto zeigt.
+    /// </summary>
+    /// <remarks>
+    /// Der Schritt wird nicht mehr nur direkt nach der Aufnahme erreicht,
+    /// sondern auch beim Zurueckgehen aus den Kontaktdaten. Ohne geladenes Bild
+    /// waere er dann genauso leer wie zuvor die Analyseanzeige.
+    /// </remarks>
+    private async Task EnsureCropImageLoadedAsync()
+    {
+        if (Lead is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(CropImagePath) && File.Exists(CropImagePath))
+        {
+            return;
+        }
+
+        var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
+
+        if (image is null ||
+            string.IsNullOrWhiteSpace(image.LocalFilePath) ||
+            !File.Exists(image.LocalFilePath))
+        {
+            // Ohne Foto gibt es nichts zuzuschneiden. Dann gehoert der Benutzer
+            // auf die Aufnahme und nicht vor einen leeren Rahmen.
+            CropImagePath = "";
+            CropImageAspectRatio = 0d;
+            MoveToBusinessCardPhotoStep();
+            return;
+        }
+
+        ResetCropSelection();
+        await LoadCropImageAsync(image);
+    }
+
+    /// <summary>
+    /// Bringt den Benutzer vom Analyseschritt zurueck auf den Zuschnitt.
+    /// </summary>
+    [RelayCommand]
+    private async Task GoToCropImageStepAsync()
+    {
+        var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
+
+        if (cropIndex < 0)
+        {
+            MoveToBusinessCardPhotoStep();
+            return;
+        }
+
+        StepIndex = cropIndex;
+        UpdateStep();
+        await EnsureCurrentStepDataLoadedAsync();
+    }
+
+    /// <summary>
+    /// Verwirft das aktuelle Foto nicht, startet aber die Aufnahme erneut.
+    /// </summary>
+    [RelayCommand]
+    private void GoToBusinessCardPhotoStep()
+    {
+        MoveToBusinessCardPhotoStep();
     }
 
     private async Task ContinueWithBusinessCardImageAsync()
@@ -1117,27 +1560,62 @@ public partial class LeadWizardViewModel : BaseViewModel
     private async Task NextAsync()
     {
         await SaveAsync();
-
-        if (StepIndex < _steps.Count - 1)
-        {
-            StepIndex++;
-            UpdateStep();
-            await EnsureCurrentStepDataLoadedAsync();
-        }
+        await MoveStepAsync(1);
     }
 
     [RelayCommand]
     private async Task PreviousAsync()
     {
         await SaveAsync();
-
-        if (StepIndex > 0)
-        {
-            StepIndex--;
-            UpdateStep();
-            await EnsureCurrentStepDataLoadedAsync();
-        }
+        await MoveStepAsync(-1);
     }
+
+    /// <summary>
+    /// Geht einen Schritt vor oder zurueck und ueberspringt dabei reine
+    /// Fortschrittsschritte.
+    /// </summary>
+    /// <remarks>
+    /// Der Analyseschritt zeigt nur, wie weit die Auswertung ist, und hat selbst
+    /// keine Bedienelemente. Wer aus den Kontaktdaten zurueckging, landete auf
+    /// dieser stehenden Anzeige und kam weder vor noch zurueck. Zurueck gehoert
+    /// deshalb auf den Zuschnitt, wo sich Ausschnitt, Analyse und neues Foto
+    /// erneut anstossen lassen.
+    /// </remarks>
+    private async Task MoveStepAsync(int direction)
+    {
+        var index = StepIndex + direction;
+
+        while (index >= 0 && index < _steps.Count && ShouldSkipStep(_steps[index].Kind))
+        {
+            index += direction;
+        }
+
+        if (index < 0 || index >= _steps.Count || index == StepIndex)
+        {
+            return;
+        }
+
+        StepIndex = index;
+        UpdateStep();
+        await EnsureCurrentStepDataLoadedAsync();
+    }
+
+    private static bool IsProgressOnlyStep(LeadWizardStepKind kind)
+    {
+        return kind == LeadWizardStepKind.BusinessCardAnalysis;
+    }
+
+    /// <summary>
+    /// Schritte, die beim Blaettern uebersprungen werden.
+    /// </summary>
+    /// <remarks>
+    /// Die QR-Pruefseite meldet "QR-Code erfolgreich gelesen". Ohne gelesenen
+    /// Code stand dort ein gruener Haken ueber lauter Strichen - in beide
+    /// Richtungen, denn aus den Kontaktdaten fuehrte Zurueck ebenfalls dorthin.
+    /// </remarks>
+    private bool ShouldSkipStep(LeadWizardStepKind kind) =>
+        IsProgressOnlyStep(kind) ||
+        (kind == LeadWizardStepKind.QrReview && !QrScanCompleted);
 
     [RelayCommand]
     private async Task FinishAsync()
@@ -1342,6 +1820,11 @@ public partial class LeadWizardViewModel : BaseViewModel
         if (RequiresLookupItems(kind))
         {
             await EnsureLookupItemsLoadedAsync();
+        }
+
+        if (kind == LeadWizardStepKind.CropImage)
+        {
+            await EnsureCropImageLoadedAsync();
         }
 
         if (kind == LeadWizardStepKind.AnalyzeImage)
@@ -1679,7 +2162,25 @@ public partial class LeadWizardViewModel : BaseViewModel
         ShowSummaryStep = currentStep.Kind == LeadWizardStepKind.Summary;
         ShowQrScanStep = currentStep.Kind == LeadWizardStepKind.QrScan;
         ShowQrReviewStep = currentStep.Kind == LeadWizardStepKind.QrReview;
-        IsQrScannerActive = ShowQrScanStep && !QrScanCompleted;
+
+        if (ShowQrScanStep && QrScanCompleted)
+        {
+            // Wer zum Scanschritt zurueckblaettert, will einen weiteren Code
+            // lesen. Ohne dieses Zuruecksetzen stand hier ein schwarzes
+            // Kamerabild unter der Meldung "Kontaktdaten wurden erfolgreich
+            // uebernommen". Die bereits uebernommenen Felder bleiben erhalten
+            // und werden von einem neuen Scan nur dort ueberschrieben, wo er
+            // selbst etwas liefert.
+            ResetQrScanState();
+        }
+
+        IsQrScannerActive = ShowQrScanStep && !QrScanCompleted && IsQrCameraAvailable;
+
+        if (!ShowQrScanStep)
+        {
+            // Sonst brennt die Taschenlampe nach dem Scan weiter.
+            TurnOffQrCameraAids();
+        }
         ShowCameraPhotoAction = currentStep.Kind == LeadWizardStepKind.BusinessCardPhoto &&
             _startMode != LeadStartMode.Gallery;
         ShowGalleryPhotoAction = currentStep.Kind == LeadWizardStepKind.BusinessCardPhoto &&
@@ -1687,8 +2188,30 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         var isAutomaticAnalysisStep = currentStep.Kind == LeadWizardStepKind.BusinessCardAnalysis;
         var isCropStep = currentStep.Kind == LeadWizardStepKind.CropImage;
-        CanGoPrevious = StepIndex > 0 && !IsAnalyzingBusinessCard && !isAutomaticAnalysisStep;
-        CanGoNext = StepIndex < _steps.Count - 1 && !IsAnalyzingBusinessCard && !isAutomaticAnalysisStep && !isCropStep;
+
+        // Laeuft die Analyse, sperren die Schaltflaechen den Benutzer bewusst
+        // aus. Steht sie still, darf dieser Schritt ihn nicht festhalten.
+        IsBusinessCardAnalysisIdle = isAutomaticAnalysisStep && !IsAnalyzingBusinessCard;
+
+        if (IsBusinessCardAnalysisIdle)
+        {
+            // Kopfzeile und Inhalt duerfen sich nicht widersprechen: laeuft
+            // nichts, ist "Foto wird analysiert" schlicht falsch.
+            StepTitle = "Foto-Analyse";
+            StepDescription = "Die Analyse läuft gerade nicht.";
+        }
+
+        // Vor dem Scan fuehrte "Weiter" auf die Pruefseite mit Erfolgsmeldung
+        // und leeren Feldern. Wer nicht scannen kann oder will, nimmt den
+        // ausdruecklichen Ausstieg im Scanschritt.
+        var isQrScanStepWithoutResult =
+            currentStep.Kind == LeadWizardStepKind.QrScan && !QrScanCompleted && !QrScanSkipped;
+
+        CanGoPrevious = StepIndex > 0 && !IsAnalyzingBusinessCard;
+        CanGoNext = StepIndex < _steps.Count - 1 &&
+            !IsAnalyzingBusinessCard &&
+            !isCropStep &&
+            !isQrScanStepWithoutResult;
         CanFinish = StepIndex == _steps.Count - 1 && !IsAnalyzingBusinessCard;
         UpdateLookupDownloadPrompt();
     }

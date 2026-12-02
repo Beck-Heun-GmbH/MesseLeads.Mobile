@@ -103,6 +103,14 @@ public static class MauiProgram
 #else
         builder.Services.AddSingleton<ILocalVisionService, LocalVisionService>();
 #endif
+#if ANDROID
+        builder.Services.AddSingleton<IBarcodeImageService, ZXingBarcodeImageService>();
+#elif IOS || MACCATALYST
+        builder.Services.AddSingleton<IBarcodeImageService, AppleVisionBarcodeService>();
+#else
+        builder.Services.AddSingleton<IBarcodeImageService, UnavailableBarcodeImageService>();
+#endif
+
         builder.Services.AddSingleton<AuthSessionService>();
         builder.Services.AddSingleton<AppStartupService>();
 

@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>MesseLeads.Mobile.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Der Parser haengt an keiner MAUI-API. Statt das App-Projekt mit seinen
+    Plattform-Zielframeworks (android, ios, maccatalyst, windows) zu
+    referenzieren - was auf einem Rechner ohne die passenden Workloads nicht
+    baut - werden die beiden benoetigten Dateien direkt mitkompiliert.
+  -->
+  <ItemGroup>
+    <Compile Include="..\MesseLeads.Mobile\Services\VCardParserService.cs" Link="Services\VCardParserService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\QrContactData.cs" Link="Models\QrContactData.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
