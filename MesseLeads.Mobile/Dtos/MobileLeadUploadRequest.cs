@@ -21,6 +21,7 @@ public sealed class MobileLeadUploadRequest
     public string? TradeFairKey { get; set; }
     public string? TradeFair { get; set; }
     public string? VisitDay { get; set; }
+    public int? VisitDayNumber { get; set; }
     public string? OwnerUser { get; set; }
     public bool WantsNewsletter { get; set; }
     public string? Notes { get; set; }

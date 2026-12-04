@@ -47,7 +47,10 @@ public sealed class LocalLeadService
             OwnerUser = displayName,
             OwnerKey = await _authSessionService.GetOwnerKeyAsync(),
             TradeFairKey = tradeFair?.Key,
-            TradeFair = tradeFair?.Label
+            TradeFair = tradeFair?.Label,
+            // Der Messetag haengt am Kalendertag der Erfassung, nicht an UTC:
+            // ein Lead vom spaeten Abend gehoert zum laufenden Messetag.
+            VisitDayNumber = tradeFair?.VisitDayNumber(DateOnly.FromDateTime(DateTime.Now))
         };
 
         var db = await _databaseService.GetDatabaseAsync();

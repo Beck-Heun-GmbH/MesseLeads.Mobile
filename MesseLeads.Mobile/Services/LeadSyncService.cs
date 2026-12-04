@@ -632,6 +632,20 @@ public sealed class LeadSyncService
             : lead.TradeFair;
         var selections = DeserializeSelections(lead.SelectionsJson);
 
+        // Leads aus der Zeit vor dem Messezeitraum - oder von einer Messe, deren
+        // Zeitraum erst spaeter gepflegt wurde - haben noch keinen Messetag.
+        // Dann aus dem Erfassungsdatum nachrechnen, aber nur, wenn der Lead
+        // auch wirklich zur gerade gewaehlten Messe gehoert.
+        var visitDayNumber = lead.VisitDayNumber;
+
+        if (visitDayNumber is null &&
+            selectedTradeFair is not null &&
+            selectedTradeFair.Key == tradeFairKey)
+        {
+            var createdLocal = DateTime.SpecifyKind(lead.CreatedUtc, DateTimeKind.Utc).ToLocalTime();
+            visitDayNumber = selectedTradeFair.VisitDayNumber(DateOnly.FromDateTime(createdLocal));
+        }
+
         return new MobileLeadUploadRequest
         {
             MobileLocalId = lead.LocalId,
@@ -653,6 +667,7 @@ public sealed class LeadSyncService
             TradeFairKey = tradeFairKey,
             TradeFair = tradeFairLabel,
             VisitDay = lead.VisitDay,
+            VisitDayNumber = visitDayNumber,
             OwnerUser = lead.OwnerUser,
             WantsNewsletter = lead.WantsNewsletter,
             Notes = lead.Notes,

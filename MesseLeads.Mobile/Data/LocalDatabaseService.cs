@@ -30,6 +30,7 @@ public sealed class LocalDatabaseService
         await EnsureColumnAsync(_database, "LocalLead", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLead", "OwnerKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLead", "NextRetryUtc", "INTEGER");
+        await EnsureColumnAsync(_database, "LocalLead", "VisitDayNumber", "INTEGER");
         await EnsureColumnAsync(_database, "LocalSyncHistory", "OwnerKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "FieldType", "INTEGER");
@@ -41,6 +42,8 @@ public sealed class LocalDatabaseService
         await EnsureColumnAsync(_database, "LocalLookupItem", "OptionsEn", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "OptionAEn", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "OptionBEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "StartDate", "INTEGER");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "EndDate", "INTEGER");
         await EnsureColumnAsync(_database, "LocalLookupGroup", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupGroup", "IsSingleSelection", "INTEGER");
         await EnsureColumnAsync(_database, "LocalLookupGroup", "LabelEn", "TEXT");

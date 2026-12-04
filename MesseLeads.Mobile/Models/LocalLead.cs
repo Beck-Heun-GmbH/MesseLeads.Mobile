@@ -63,6 +63,14 @@ public sealed class LocalLead
 
     public string? VisitDay { get; set; }
 
+    /// <summary>
+    /// Der wievielte Tag der Messe das Erfassungsdatum war - 1 = erster
+    /// Messetag. Wird beim Anlegen aus dem Zeitraum der gewaehlten Messe
+    /// bestimmt; null, wenn kein Zeitraum gepflegt ist oder der Lead
+    /// ausserhalb der Messe entstand.
+    /// </summary>
+    public int? VisitDayNumber { get; set; }
+
     public string? OwnerUser { get; set; }
 
     /// <summary>

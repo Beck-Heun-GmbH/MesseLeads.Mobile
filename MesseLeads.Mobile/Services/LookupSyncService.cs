@@ -69,6 +69,8 @@ public sealed class LookupSyncService
                     Label = item.Label,
                     LabelEn = item.LabelEn,
                     SortOrder = item.SortOrder,
+                    StartDate = LocalLookupItem.ToStoredDate(item.StartDate),
+                    EndDate = LocalLookupItem.ToStoredDate(item.EndDate),
                     Description = item.Description,
                     DescriptionEn = item.DescriptionEn,
                     FieldType = item.FieldType,

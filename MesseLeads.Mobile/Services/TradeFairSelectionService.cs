@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Globalization;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Dtos;
@@ -12,6 +13,8 @@ public sealed class TradeFairSelectionService
     private const string SelectedTradeFairKey = "selected_trade_fair_key";
     private const string SelectedTradeFairLabel = "selected_trade_fair_label";
     private const string SelectedTradeFairLabelEn = "selected_trade_fair_label_en";
+    private const string SelectedTradeFairStartDate = "selected_trade_fair_start_date";
+    private const string SelectedTradeFairEndDate = "selected_trade_fair_end_date";
     private const string TradeFairGroup = "TradeFair";
 
     private readonly HttpClient _client;
@@ -42,12 +45,36 @@ public sealed class TradeFairSelectionService
             return null;
         }
 
-        return new TradeFairSelection
+        var selection = new TradeFairSelection
         {
             Key = key,
             Label = label,
-            LabelEn = await SecureStorage.GetAsync(SelectedTradeFairLabelEn)
+            LabelEn = await SecureStorage.GetAsync(SelectedTradeFairLabelEn),
+            StartDate = ParseDate(await SecureStorage.GetAsync(SelectedTradeFairStartDate)),
+            EndDate = ParseDate(await SecureStorage.GetAsync(SelectedTradeFairEndDate))
         };
+
+        // Der Zeitraum kann am Server nachgetragen worden sein, nachdem die
+        // Messe hier gewaehlt wurde. Die Stammdaten sind daher massgeblich,
+        // der gemerkte Wert nur Rueckfall, solange nichts abgeglichen wurde.
+        var stored = await FindLocalAsync(key);
+
+        if (stored?.StartDate is not null)
+        {
+            selection.StartDate = LocalLookupItem.ToDateOnly(stored.StartDate);
+            selection.EndDate = LocalLookupItem.ToDateOnly(stored.EndDate);
+        }
+
+        return selection;
+    }
+
+    private async Task<LocalLookupItem?> FindLocalAsync(string key)
+    {
+        var db = await _database.GetDatabaseAsync();
+
+        return await db.Table<LocalLookupItem>()
+            .Where(x => x.Group == TradeFairGroup && x.Key == key)
+            .FirstOrDefaultAsync();
     }
 
     public async Task SaveSelectionAsync(TradeFairSelection selection)
@@ -65,7 +92,18 @@ public sealed class TradeFairSelectionService
         // Leer gepflegt: der alte Wert darf nicht stehen bleiben, sonst zeigt
         // die englische Oberflaeche den Namen einer frueheren Messe.
         await SecureStorage.SetAsync(SelectedTradeFairLabelEn, selection.LabelEn ?? "");
+
+        // Aus demselben Grund auch den Zeitraum immer mitschreiben: sonst
+        // zoege der Messetag den Zeitraum der zuvor gewaehlten Messe heran.
+        await SecureStorage.SetAsync(SelectedTradeFairStartDate, FormatDate(selection.StartDate));
+        await SecureStorage.SetAsync(SelectedTradeFairEndDate, FormatDate(selection.EndDate));
     }
+
+    private static string FormatDate(DateOnly? value) =>
+        value?.ToString("yyyy-MM-dd") ?? "";
+
+    private static DateOnly? ParseDate(string? value) =>
+        DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var date) ? date : null;
 
     public async Task<List<TradeFairSelection>> GetLocalTradeFairsAsync()
     {
@@ -120,6 +158,8 @@ public sealed class TradeFairSelectionService
                     Label = item.Label,
                     LabelEn = item.LabelEn,
                     SortOrder = item.SortOrder,
+                    StartDate = LocalLookupItem.ToStoredDate(item.StartDate),
+                    EndDate = LocalLookupItem.ToStoredDate(item.EndDate),
                     Description = item.Description,
                     DescriptionEn = item.DescriptionEn,
                     UpdatedUtc = DateTime.UtcNow
@@ -131,7 +171,9 @@ public sealed class TradeFairSelectionService
         {
             Key = x.Key,
             Label = x.Label,
-            LabelEn = x.LabelEn
+            LabelEn = x.LabelEn,
+            StartDate = x.StartDate,
+            EndDate = x.EndDate
         }).ToList();
     }
 
@@ -159,7 +201,9 @@ public sealed class TradeFairSelectionService
         {
             Key = item.Key,
             Label = item.Label,
-            LabelEn = item.LabelEn
+            LabelEn = item.LabelEn,
+            StartDate = LocalLookupItem.ToDateOnly(item.StartDate),
+            EndDate = LocalLookupItem.ToDateOnly(item.EndDate)
         };
     }
 }

@@ -21,6 +21,7 @@
     <Compile Include="..\MesseLeads.Mobile\Models\LocalLead.cs" Link="Models\LocalLead.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LocalSelection.cs" Link="Models\LocalSelection.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\SyncBackoff.cs" Link="Models\SyncBackoff.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\TradeFairDay.cs" Link="Models\TradeFairDay.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\PendingUploadCounts.cs" Link="Models\PendingUploadCounts.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\SyncFailure.cs" Link="Models\SyncFailure.cs" />
     <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->

@@ -15,6 +15,12 @@ public sealed class MobileLookupItemDto
 
     public int SortOrder { get; set; }
 
+    /// <summary>Erster Messetag - nur bei Eintraegen der Gruppe "TradeFair".</summary>
+    public DateOnly? StartDate { get; set; }
+
+    /// <summary>Letzter Messetag - nur bei Eintraegen der Gruppe "TradeFair".</summary>
+    public DateOnly? EndDate { get; set; }
+
     public string? Description { get; set; }
 
     /// <summary>Englische Beschreibung, falls am Server gepflegt.</summary>

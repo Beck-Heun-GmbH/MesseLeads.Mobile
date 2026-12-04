@@ -22,6 +22,16 @@ public sealed class LocalLookupItem
 
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// Erster Messetag - nur bei Eintraegen der Gruppe "TradeFair".
+    /// Als <see cref="DateTime"/> abgelegt, weil sqlite-net kein
+    /// <see cref="DateOnly"/> speichern kann; genutzt wird nur der Datumsteil.
+    /// </summary>
+    public DateTime? StartDate { get; set; }
+
+    /// <summary>Letzter Messetag, siehe <see cref="StartDate"/>.</summary>
+    public DateTime? EndDate { get; set; }
+
     public string? Description { get; set; }
 
     public string? DescriptionEn { get; set; }
@@ -48,6 +58,14 @@ public sealed class LocalLookupItem
     public string? OptionBEn { get; set; }
 
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Datumsteil eines gespeicherten Messe-Datums.</summary>
+    public static DateOnly? ToDateOnly(DateTime? value) =>
+        value is { } date ? DateOnly.FromDateTime(date) : null;
+
+    /// <summary>Messe-Datum so, wie es gespeichert wird.</summary>
+    public static DateTime? ToStoredDate(DateOnly? value) =>
+        value is { } date ? date.ToDateTime(TimeOnly.MinValue) : null;
 
     /// <summary>Zerlegt die gespeicherten Optionen in einzelne Einträge.</summary>
     public static string[] ParseOptions(string? options) =>
