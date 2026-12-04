@@ -8,7 +8,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
 {
     private readonly MobileAuthClient _authClient;
     private readonly AuthSessionService _sessionService;
-    private readonly AppStartupService _startupService;
+    private readonly INavigationService _navigationService;
 
     [ObservableProperty]
     private string newPassword = string.Empty;
@@ -24,11 +24,11 @@ public partial class ChangePasswordViewModel : BaseViewModel
     public ChangePasswordViewModel(
         MobileAuthClient authClient,
         AuthSessionService sessionService,
-        AppStartupService startupService)
+        INavigationService navigationService)
     {
         _authClient = authClient;
         _sessionService = sessionService;
-        _startupService = startupService;
+        _navigationService = navigationService;
 
         Title = Texts.Get("Password_Title");
     }
@@ -86,7 +86,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
                 return;
             }
 
-            await _sessionService.MarkPasswordChangedAsync();
+            _sessionService.Logout();
 
             NewPassword = string.Empty;
             ConfirmPassword = string.Empty;
@@ -96,7 +96,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
                 Texts.Get("Password_SavedText"),
                 "OK");
 
-            await _startupService.ContinueAfterAuthenticationAsync();
+            await _navigationService.GoToLoginAsync();
         }
         catch (Exception ex)
         {

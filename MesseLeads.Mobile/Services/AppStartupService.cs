@@ -7,13 +7,12 @@ public sealed class AppStartupService
     private static readonly TimeSpan LookupRefreshInterval = TimeSpan.FromMinutes(5);
 
     private DateTime _lastLookupRefreshUtc = DateTime.MinValue;
+    private IDispatcherTimer? _sessionExpiryTimer;
 
     private readonly AuthSessionService _sessionService;
     private readonly INavigationService _navigationService;
     private readonly LookupSyncService _lookupSyncService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
-    private readonly LocalLeadService _localLeadService;
-    private readonly SyncHistoryService _syncHistoryService;
     private readonly AutoSyncService _autoSyncService;
 
     public AppStartupService(
@@ -21,25 +20,18 @@ public sealed class AppStartupService
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
         TradeFairSelectionService tradeFairSelectionService,
-        LocalLeadService localLeadService,
-        SyncHistoryService syncHistoryService,
         AutoSyncService autoSyncService)
     {
         _sessionService = sessionService;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _tradeFairSelectionService = tradeFairSelectionService;
-        _localLeadService = localLeadService;
-        _syncHistoryService = syncHistoryService;
         _autoSyncService = autoSyncService;
     }
 
     public async Task StartAsync()
     {
-        var hasValidSession =
-            await _sessionService.HasValidSessionAsync();
-
-        if (!hasValidSession)
+        if (!await TrackSessionExpiryAsync())
         {
             _sessionService.Logout();
 
@@ -61,11 +53,6 @@ public sealed class AppStartupService
 
     public async Task ContinueAfterAuthenticationAsync()
     {
-        // Leads aus der Zeit vor der Besitzer-Zuordnung einsammeln. Laeuft nach
-        // jedem Login, trifft aber nur beim ersten etwas an.
-        await _localLeadService.ClaimUnassignedLeadsAsync();
-        await _syncHistoryService.ClaimUnassignedEntriesAsync();
-
         if (!await _tradeFairSelectionService.HasSelectionAsync())
         {
             await _navigationService.GoToTradeFairSelectionAsync();
@@ -114,8 +101,74 @@ public sealed class AppStartupService
     /// </remarks>
     public async Task HandleResumeAsync()
     {
+        if (!await TrackSessionExpiryAsync())
+        {
+            await EndExpiredSessionAsync();
+            return;
+        }
+
         await RefreshLookupsOnResumeAsync();
         StartAutoSyncSafely();
+    }
+
+    private async Task<bool> TrackSessionExpiryAsync()
+    {
+        _sessionExpiryTimer?.Stop();
+
+        if (string.IsNullOrWhiteSpace(await _sessionService.GetTokenAsync()) ||
+            await _sessionService.GetUserIdAsync() is null ||
+            await _sessionService.GetExpirationUtcAsync() is not { } expiration)
+        {
+            return false;
+        }
+
+        var remaining = expiration - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        if (_sessionExpiryTimer is null && Application.Current?.Dispatcher is { } dispatcher)
+        {
+            _sessionExpiryTimer = dispatcher.CreateTimer();
+            _sessionExpiryTimer.IsRepeating = false;
+            _sessionExpiryTimer.Tick += OnSessionExpiry;
+        }
+
+        if (_sessionExpiryTimer is not null)
+        {
+            _sessionExpiryTimer.Interval = remaining;
+            _sessionExpiryTimer.Start();
+        }
+
+        return true;
+    }
+
+    private async void OnSessionExpiry(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (!await TrackSessionExpiryAsync())
+            {
+                await EndExpiredSessionAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Sitzungsablauf konnte nicht verarbeitet werden: " + ex);
+        }
+    }
+
+    private async Task EndExpiredSessionAsync()
+    {
+        if (string.IsNullOrWhiteSpace(await _sessionService.GetTokenAsync()))
+        {
+            return;
+        }
+
+        _sessionService.Logout();
+        SessionExpiredNotice.Raise();
+        await _navigationService.GoToLoginAsync();
     }
 
     /// <summary>

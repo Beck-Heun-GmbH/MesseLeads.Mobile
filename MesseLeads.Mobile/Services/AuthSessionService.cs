@@ -1,5 +1,7 @@
 ﻿using MesseLeads.Mobile.Models;
 using System.Diagnostics;
+using System.Globalization;
+using MesseLeads.Mobile.Localization;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -14,7 +16,7 @@ public sealed class AuthSessionService
     private const string IsAdminKey = "is_admin";
     private const string LastSyncUtcKey = "last_sync_utc";
 
-    private static readonly TimeSpan SessionDuration = TimeSpan.FromDays(30);
+    private static readonly TimeSpan SessionDuration = TimeSpan.FromDays(1);
 
     public async Task SaveLoginAsync(MobileLoginResponse response, string fallbackDisplayName)
     {
@@ -23,12 +25,19 @@ public sealed class AuthSessionService
             throw new InvalidOperationException("LoginResponse enthält kein Token.");
         }
 
+        if (response.UserId is not int userId || userId <= 0)
+        {
+            throw new InvalidOperationException(LocalizationService.Current.Get("Login_MissingUserId"));
+        }
+
         var now = DateTime.UtcNow;
-        var validUntil = response.ExpiresUtc?.ToUniversalTime() ?? now.Add(SessionDuration);
+        var maximumExpiry = now.Add(SessionDuration);
+        var serverExpiry = response.ExpiresUtc?.ToUniversalTime() ?? maximumExpiry;
+        var validUntil = serverExpiry < maximumExpiry ? serverExpiry : maximumExpiry;
 
         await SecureStorage.SetAsync(TokenKey, response.Token);
         await SecureStorage.SetAsync(DisplayNameKey, response.DisplayName ?? fallbackDisplayName);
-        await SecureStorage.SetAsync(UserIdKey, response.UserId?.ToString() ?? "");
+        await SecureStorage.SetAsync(UserIdKey, userId.ToString(CultureInfo.InvariantCulture));
         await SecureStorage.SetAsync(LoginUtcKey, now.ToString("O"));
         await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
         await SecureStorage.SetAsync(MustChangePasswordKey, response.MustChangePassword ? "true" : "false");
@@ -43,19 +52,12 @@ public sealed class AuthSessionService
         {
             var token = await GetTokenAsync();
 
-            if (string.IsNullOrWhiteSpace(token))
+            if (string.IsNullOrWhiteSpace(token) || await GetUserIdAsync() is null)
             {
                 return false;
             }
 
-            var validUntilRaw = await ReadSecureStorageAsync(ValidUntilUtcKey);
-
-            if (!DateTime.TryParse(validUntilRaw, out var validUntilUtc))
-            {
-                return false;
-            }
-
-            return validUntilUtc.ToUniversalTime() > DateTime.UtcNow;
+            return await GetExpirationUtcAsync() > DateTime.UtcNow;
         }
         catch (Exception ex)
         {
@@ -70,12 +72,20 @@ public sealed class AuthSessionService
         return string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
     }
 
-    public async Task MarkPasswordChangedAsync()
+    public async Task<DateTime?> GetExpirationUtcAsync()
     {
-        await SecureStorage.SetAsync(MustChangePasswordKey, "false");
+        var loginRaw = await ReadSecureStorageAsync(LoginUtcKey);
+        var expirationRaw = await ReadSecureStorageAsync(ValidUntilUtcKey);
 
-        var validUntil = DateTime.UtcNow.Add(SessionDuration);
-        await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
+        if (!DateTime.TryParse(loginRaw, out var login) ||
+            !DateTime.TryParse(expirationRaw, out var expiration))
+        {
+            return null;
+        }
+
+        var maximumExpiry = login.ToUniversalTime().Add(SessionDuration);
+        var savedExpiry = expiration.ToUniversalTime();
+        return savedExpiry < maximumExpiry ? savedExpiry : maximumExpiry;
     }
 
     public Task<string?> GetTokenAsync()
@@ -92,7 +102,7 @@ public sealed class AuthSessionService
     {
         var raw = await ReadSecureStorageAsync(UserIdKey);
 
-        return int.TryParse(raw, out var userId)
+        return int.TryParse(raw, CultureInfo.InvariantCulture, out var userId) && userId > 0
             ? userId
             : null;
     }
@@ -102,29 +112,14 @@ public sealed class AuthSessionService
     /// daran, damit auf einem geteilten Geraet jeder nur seine eigenen sieht.
     /// </summary>
     /// <remarks>
-    /// Bevorzugt die UserId des Servers. Die ist im Login optional, deshalb
-    /// dient der Anzeigename als Ersatz - der steht immer zur Verfuegung, weil
-    /// beim Login notfalls der eingegebene Benutzername gespeichert wird.
-    /// Der Praefix haelt beide Faelle auseinander, damit eine spaeter
-    /// nachgelieferte UserId nicht zufaellig auf einen Namen trifft.
-    ///
-    /// Gibt <c>null</c> zurueck, wenn niemand angemeldet ist. Aufrufer liefern
-    /// dann bewusst keine Daten statt auf gut Glueck alles zu zeigen.
+    /// Für die Zuordnung zählt ausschließlich die Benutzer-ID des Servers.
+    /// Ohne diese ID bleiben lokale Leads und der Sync-Verlauf gesperrt.
     /// </remarks>
     public async Task<string?> GetOwnerKeyAsync()
     {
         var userId = await GetUserIdAsync();
 
-        if (userId is not null)
-        {
-            return $"id:{userId}";
-        }
-
-        var displayName = await ReadSecureStorageAsync(DisplayNameKey);
-
-        return string.IsNullOrWhiteSpace(displayName)
-            ? null
-            : "name:" + displayName.Trim().ToLowerInvariant();
+        return userId is int id ? "id:" + id.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     public async Task<bool> IsAdminAsync()
@@ -175,17 +170,6 @@ public sealed class AuthSessionService
         return ownerKey is null
             ? LastSyncUtcKey
             : $"{LastSyncUtcKey}:{ownerKey}";
-    }
-
-    public async Task ExtendSessionAsync()
-    {
-        if (!await HasValidSessionAsync())
-        {
-            return;
-        }
-
-        var validUntil = DateTime.UtcNow.Add(SessionDuration);
-        await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
     }
 
     public void Logout()

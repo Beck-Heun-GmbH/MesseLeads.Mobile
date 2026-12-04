@@ -70,6 +70,9 @@ public static partial class AppTexts
         ["Settings_OwnDataDeleteFailedFormat"] = (
             "Löschen fehlgeschlagen: {0}",
             "Deletion failed: {0}"),
-        ["Settings_Logout"] = ("Abmelden", "Sign out")
+        ["Settings_Logout"] = ("Abmelden", "Sign out"),
+        ["Settings_LogoutServerUnavailable"] = (
+            "Du bist auf diesem Gerät abgemeldet. Der Server konnte die Sitzung nicht bestätigen. Sie läuft spätestens 24 Stunden nach der Anmeldung ab.",
+            "You are signed out on this device. The server could not confirm sign-out. The session expires within 24 hours of sign-in.")
     };
 }

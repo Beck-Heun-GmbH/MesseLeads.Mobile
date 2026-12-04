@@ -20,6 +20,9 @@ public static partial class AppTexts
             "Bitte Benutzername und Passwort eingeben.",
             "Please enter your user name and password."),
         ["Login_Failed"] = ("Login fehlgeschlagen.", "Sign-in failed."),
+        ["Login_MissingUserId"] = (
+            "Der Server hat keine gültige Benutzer-ID geliefert.",
+            "The server did not return a valid user ID."),
         ["Login_FailedFormat"] = (
             "Login konnte nicht ausgeführt werden: {0}",
             "Sign-in could not be completed: {0}"),
@@ -56,7 +59,7 @@ public static partial class AppTexts
             "The password could not be changed: {0}"),
         ["Password_SavedTitle"] = ("Passwort gespeichert", "Password saved"),
         ["Password_SavedText"] = (
-            "Dein persönliches Passwort wurde erfolgreich gespeichert.",
-            "Your own password has been saved.")
+            "Dein persönliches Passwort wurde gespeichert. Melde dich damit erneut an.",
+            "Your new password has been saved. Sign in again with it.")
     };
 }

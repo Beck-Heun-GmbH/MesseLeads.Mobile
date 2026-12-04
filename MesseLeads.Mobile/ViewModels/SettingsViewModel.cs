@@ -12,6 +12,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly INavigationService _navigationService;
     private readonly LookupSyncService _lookupSyncService;
     private readonly AuthSessionService _authSessionService;
+    private readonly MobileAuthClient _authClient;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly LocalLeadService _localLeadService;
 
@@ -59,12 +60,14 @@ public partial class SettingsViewModel : BaseViewModel
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
         AuthSessionService authSessionService,
+        MobileAuthClient authClient,
         TradeFairSelectionService tradeFairSelectionService,
         LocalLeadService localLeadService)
     {
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _authSessionService = authSessionService;
+        _authClient = authClient;
         _tradeFairSelectionService = tradeFairSelectionService;
         _localLeadService = localLeadService;
 
@@ -164,10 +167,20 @@ public partial class SettingsViewModel : BaseViewModel
     }
 
     [RelayCommand]
-    private Task LogoutAsync()
+    private async Task LogoutAsync()
     {
+        var token = await _authSessionService.GetTokenAsync();
         _authSessionService.Logout();
-        return _navigationService.GoToLoginAsync();
+
+        if (!string.IsNullOrWhiteSpace(token) && !await _authClient.RevokeSessionAsync(token))
+        {
+            await Shell.Current.DisplayAlertAsync(
+                Texts.Get("Settings_Logout"),
+                Texts.Get("Settings_LogoutServerUnavailable"),
+                "OK");
+        }
+
+        await _navigationService.GoToLoginAsync();
     }
 
     /// <summary>

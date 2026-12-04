@@ -65,23 +65,29 @@ public sealed class SessionExpiredHandler : DelegatingHandler
         var response = await base.SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Unauthorized &&
-            request.Headers.Authorization is not null)
+            request.Headers.Authorization?.Parameter is { } rejectedToken)
         {
-            HandleSessionExpired();
+            await HandleSessionExpiredAsync(rejectedToken);
         }
 
         return response;
     }
 
-    private void HandleSessionExpired()
+    private async Task HandleSessionExpiredAsync(string rejectedToken)
     {
+        var session = _services.GetRequiredService<AuthSessionService>();
+        if (!string.Equals(await session.GetTokenAsync(), rejectedToken, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         // Ein Sync-Durchlauf setzt Dutzende Aufrufe ab; abgemeldet wird nur einmal.
         if (Interlocked.Exchange(ref _isHandling, 1) == 1)
         {
             return;
         }
 
-        _services.GetService<AuthSessionService>()?.Logout();
+        session.Logout();
         SessionExpiredNotice.Raise();
 
         var dispatcher = Application.Current?.Dispatcher;

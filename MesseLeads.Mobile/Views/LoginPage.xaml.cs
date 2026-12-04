@@ -7,13 +7,11 @@ public partial class LoginPage : ContentPage
 {
     private readonly MobileAuthClient _authClient;
     private readonly AuthSessionService _sessionService;
-    private readonly INavigationService _navigationService;
     private readonly AppStartupService _startupService;
 
     public LoginPage(
         MobileAuthClient authClient,
         AuthSessionService sessionService,
-        INavigationService navigationService,
         AppStartupService startupService)
     {
         InitializeComponent();
@@ -21,7 +19,6 @@ public partial class LoginPage : ContentPage
             "Login_VersionFormat", AppInfo.VersionString, AppInfo.BuildString);
         _authClient = authClient;
         _sessionService = sessionService;
-        _navigationService = navigationService;
         _startupService = startupService;
     }
 
@@ -63,14 +60,8 @@ public partial class LoginPage : ContentPage
             }
 
             await _sessionService.SaveLoginAsync(result, username);
-
-            if (result.MustChangePassword)
-            {
-                await _navigationService.GoToChangePasswordAsync();
-                return;
-            }
-
-            await _startupService.ContinueAfterAuthenticationAsync();
+            PasswordEntry.Text = string.Empty;
+            await _startupService.StartAsync();
         }
         catch (Exception ex)
         {

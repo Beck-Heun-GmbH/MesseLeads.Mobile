@@ -141,6 +141,23 @@ public sealed class MobileAuthClient
         }
     }
 
+    public async Task<bool> RevokeSessionAsync(string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/mobile/auth/logout");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            using var response = await _httpClient.SendAsync(request, timeout.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     private static async Task<string> GetDeviceIdAsync()
     {
         const string key = "device_id";

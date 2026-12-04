@@ -52,7 +52,7 @@ Die Hinweise betreffen sowohl die App-Nutzenden als auch die Personen, deren Kon
 ### Anmeldung und Geräteverwaltung
 
 
-Benutzername und Kennwort für die Anmeldung, Anzeigename, Benutzerkennung, Sitzungs- und Berechtigungsmerkmale sowie eine zufällig erzeugte Gerätekennung, Gerätename und App-Version. Der Server speichert Kennwörter und Sitzungstoken als Hashwerte. Sitzungstoken sind grundsätzlich 30 Tage gültig.
+Benutzername und Kennwort für die Anmeldung, Anzeigename, Benutzerkennung, Sitzungs- und Berechtigungsmerkmale sowie eine zufällig erzeugte Gerätekennung, Gerätename und App-Version. Der Server speichert Kennwörter und Sitzungstoken als Hashwerte. Sitzungstoken sind ab der Anmeldung höchstens 24 Stunden gültig.
 
 
 
@@ -164,7 +164,7 @@ Für lokale Lead-Daten sowie Lead-Daten und Bilder auf dem Server ist derzeit ke
 Die zulässige Speicherdauer richtet sich nach dem jeweiligen Verarbeitungszweck, gegebenenfalls einer fortbestehenden Geschäftsbeziehung und gesetzlichen Aufbewahrungspflichten. Entfällt der Zweck und besteht keine anderweitige Rechtsgrundlage oder Aufbewahrungspflicht, sind die betroffenen Daten zu löschen.
 
 
-Beim Abmelden entfernt die App die gespeicherten Anmeldedaten der Sitzung. Ein abgelaufener Sitzungstoken berechtigt nicht mehr zum Serverzugriff. Abmelden und Ablauf der Sitzung löschen keine Lead-Daten oder serverseitigen Benutzer- und Geräteinformationen.
+Beim Abmelden entfernt die App die gespeicherten Anmeldedaten der Sitzung. Wenn der Server erreichbar ist, widerruft er den Sitzungstoken sofort. Andernfalls läuft er spätestens 24 Stunden nach der Anmeldung ab. Abmelden und Ablauf der Sitzung löschen keine Lead-Daten oder serverseitigen Benutzer- und Geräteinformationen.
 
 
 Für Löschanfragen zu Kontakten, Bildern oder dem betrieblichen Benutzerkonto wenden Sie sich an [info@beck-heun.de](mailto:info@beck-heun.de). Bitte geben Sie an, welche Daten beziehungsweise welches Benutzerkonto betroffen sind. Eine Löschung kann eingeschränkt sein, soweit gesetzliche Aufbewahrungspflichten oder andere gesetzliche Ausnahmen bestehen.
