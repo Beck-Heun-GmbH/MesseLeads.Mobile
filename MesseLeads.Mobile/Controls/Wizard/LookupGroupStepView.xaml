@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.LookupGroupStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models">
 
     <VerticalStackLayout Spacing="14">
@@ -27,13 +28,13 @@
                     Color="#004D9D" />
 
                 <Button
-                    Text="Stammdaten synchronisieren"
+                    Text="{loc:Tr Lookup_SyncMasterData}"
                     Command="{Binding DownloadLookupsCommand}" />
             </VerticalStackLayout>
         </Border>
 
         <Label
-            Text="Bitte höchstens einen Eintrag wählen."
+            Text="{loc:Tr Lookup_SingleSelectionHint}"
             FontSize="14"
             TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}"
             IsVisible="{Binding CurrentGroupIsSingleSelection}" />
@@ -63,7 +64,7 @@
 
                             <Grid ColumnDefinitions="*,Auto">
                                 <Label
-                                    Text="{Binding Label}"
+                                    Text="{Binding DisplayLabel}"
                                     FontSize="16"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
@@ -89,7 +90,7 @@
 
                             <VerticalStackLayout Spacing="12">
                                 <Label
-                                    Text="{Binding Label}"
+                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -115,7 +116,7 @@
 
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <Label
-                                                        Text="{Binding Value}"
+                                                        Text="{Binding DisplayValue}"
                                                         FontSize="15"
                                                         VerticalOptions="Center"
                                                         TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -147,7 +148,7 @@
 
                             <VerticalStackLayout Spacing="14">
                                 <Label
-                                    Text="{Binding Label}"
+                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -157,7 +158,7 @@
                                     ColumnSpacing="10">
 
                                     <Button
-                                        Text="{Binding OptionA}"
+                                        Text="{Binding DisplayOptionA}"
                                         HeightRequest="46"
                                         CornerRadius="14"
                                         BackgroundColor="{Binding OptionAChosen, Converter={StaticResource SelectionBackgroundConverter}}"
@@ -167,7 +168,7 @@
 
                                     <Button
                                         Grid.Column="1"
-                                        Text="{Binding OptionB}"
+                                        Text="{Binding DisplayOptionB}"
                                         HeightRequest="46"
                                         CornerRadius="14"
                                         BackgroundColor="{Binding OptionBChosen, Converter={StaticResource SelectionBackgroundConverter}}"
@@ -190,7 +191,7 @@
 
                             <VerticalStackLayout Spacing="10">
                                 <Label
-                                    Text="{Binding Label}"
+                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -199,7 +200,7 @@
                                     Text="{Binding TextValue}"
                                     AutoSize="TextChanges"
                                     MinimumHeightRequest="90"
-                                    Placeholder="{Binding Label}"
+                                    Placeholder="{Binding DisplayLabel}"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
                                     PlaceholderColor="{AppThemeBinding Light=#6F7A74, Dark=#9DAAA4}"
                                     BackgroundColor="Transparent" />
@@ -221,7 +222,7 @@
             IsVisible="{Binding ShowFollowUpNotes}">
 
             <Editor
-                Placeholder="Notiz zur Folgeaktion"
+                Placeholder="{loc:Tr Lookup_FollowUpNote}"
                 AutoSize="TextChanges"
                 MinimumHeightRequest="120"
                 Text="{Binding FollowUpNotes}"

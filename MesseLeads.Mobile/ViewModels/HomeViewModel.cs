@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Services;
 using MesseLeads.Mobile.Models;
 
@@ -14,25 +15,25 @@ public partial class HomeViewModel : BaseViewModel
     private readonly TradeFairSelectionService _tradeFairSelectionService;
 
     [ObservableProperty]
-    private string displayName = "Benutzer";
+    private string displayName = "";
 
     [ObservableProperty]
-    private string syncStatusText = "Synchronisiert";
+    private string syncStatusText = "";
 
     [ObservableProperty]
-    private string pendingUploadsText = "0 offene Uploads";
+    private string pendingUploadsText = "";
 
     [ObservableProperty]
-    private string draftsText = "Noch keine Entwürfe";
+    private string draftsText = "";
 
     [ObservableProperty]
     private string lastSyncText = "";
 
     [ObservableProperty]
-    private string syncButtonText = "Synchronisieren";
+    private string syncButtonText = "";
 
     [ObservableProperty]
-    private string tradeFairHeaderText = "FoxyLeads · Messe auswählen";
+    private string tradeFairHeaderText = "";
 
     [ObservableProperty]
     private bool showForeignPendingWarning;
@@ -72,30 +73,49 @@ public partial class HomeViewModel : BaseViewModel
         _leadSyncService = leadSyncService;
         _authSessionService = authSessionService;
         _tradeFairSelectionService = tradeFairSelectionService;
-        Title = "FoxyLeads";
+
+        DisplayName = Texts.Get("Common_User");
+        SyncStatusText = Texts.Get("Home_Synced");
+        PendingUploadsText = Texts.Get("Home_PendingUploadsZero");
+        DraftsText = Texts.Get("Home_NoDrafts");
+        SyncButtonText = Texts.Get("Menu_Sync");
+        TradeFairHeaderText = Texts.Format("Home_TradeFairHeaderFormat", Texts.Get("TradeFair_Select"));
+        Title = Texts.Get("App_Name");
         LeadSaveNotificationState.Published += OnSaveNotificationPublished;
+    }
+
+    /// <summary>
+    /// Die Startseite zeigt den Umschalter. Die Zahlen und Statuszeilen
+    /// entstehen hier im ViewModel, deshalb werden sie neu geladen.
+    /// </summary>
+    public override void ApplyLanguage()
+    {
+        Title = Texts.Get("App_Name");
+        SyncButtonText = Texts.Get("Menu_Sync");
+
+        _ = LoadAsync();
     }
 
     public async Task LoadAsync()
     {
         DisplayName = await _authSessionService.GetDisplayNameAsync();
         var tradeFair = await _tradeFairSelectionService.GetSelectedLabelOrFallbackAsync();
-        TradeFairHeaderText = $"FoxyLeads · {tradeFair}";
+        TradeFairHeaderText = Texts.Format("Home_TradeFairHeaderFormat", tradeFair);
 
         var drafts = await _localLeadService.CountDraftsAsync();
-        var pendingUploads = await _localLeadService.CountPendingUploadsAsync();
+        var pending = await _localLeadService.CountPendingAsync();
 
         DraftsText = drafts == 0
-            ? "Noch keine lokalen Leads"
-            : $"{drafts} lokale Lead(s)";
+            ? Texts.Get("Home_NoLocalLeads")
+            : Texts.Format("Home_LocalLeadsFormat", drafts);
 
-        PendingUploadsText = pendingUploads == 0
-            ? "Keine offenen Uploads"
-            : $"{pendingUploads} Upload(s) warten";
+        PendingUploadsText = pending.HasAny
+            ? Texts.Format("Home_PendingWaitingFormat", pending.Describe(Texts.Language))
+            : Texts.Get("Home_NoPendingUploads");
 
-        SyncStatusText = pendingUploads == 0
-            ? "Synchronisiert"
-            : "Uploads offen";
+        SyncStatusText = pending.HasAny
+            ? Texts.Get("Home_UploadsPending")
+            : Texts.Get("Home_Synced");
 
         // Offene Leads eines Kollegen kann niemand ausser ihm selbst hochladen.
         // Ohne diesen Hinweis laegen sie unsichtbar auf dem Geraet.
@@ -103,14 +123,14 @@ public partial class HomeViewModel : BaseViewModel
 
         ShowForeignPendingWarning = foreignPending > 0;
         ForeignPendingText = foreignPending == 1
-            ? "1 Lead eines anderen Benutzers wartet noch auf den Upload. Er geht erst raus, wenn sich dieser Benutzer hier wieder anmeldet."
-            : $"{foreignPending} Leads eines anderen Benutzers warten noch auf den Upload. Sie gehen erst raus, wenn sich dieser Benutzer hier wieder anmeldet.";
+            ? Texts.Get("Home_ForeignLeadsOne")
+            : Texts.Format("Home_ForeignLeadsManyFormat", foreignPending);
 
-        var lastSync = await _authSessionService.GetValueAsync("last_sync_utc");
+        var lastSync = await _authSessionService.GetLastSyncUtcAsync();
 
-        LastSyncText = string.IsNullOrWhiteSpace(lastSync)
-            ? "Noch keine Synchronisation"
-            : $"Letzter Sync: {DateTime.Parse(lastSync).ToLocalTime():dd.MM.yyyy HH:mm}";
+        LastSyncText = lastSync is null
+            ? Texts.Get("Home_NeverSynced")
+            : Texts.Format("Home_LastSyncFormat", lastSync.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
 
         ApplyPendingSaveNotification();
     }
@@ -168,20 +188,14 @@ public partial class HomeViewModel : BaseViewModel
         try
         {
             IsBusy = true;
-            SyncButtonText = "Synchronisiere...";
+            SyncButtonText = Texts.Get("Home_Syncing");
 
-            var result = await _leadSyncService.SyncPendingAsync();
-
-            if (result.Success)
-            {
-                await SecureStorage.SetAsync("last_sync_utc", DateTime.UtcNow.ToString("O"));
-            }
-
+            await _leadSyncService.SyncPendingAsync();
             await LoadAsync();
         }
         finally
         {
-            SyncButtonText = "Synchronisieren";
+            SyncButtonText = Texts.Get("Menu_Sync");
             IsBusy = false;
         }
     }
@@ -201,32 +215,35 @@ public partial class HomeViewModel : BaseViewModel
     [RelayCommand]
     private async Task OpenMenuAsync()
     {
+        var drafts = Texts.Get("Menu_Drafts");
+        var history = Texts.Get("Menu_History");
+        var sync = Texts.Get("Menu_Sync");
+        var settings = Texts.Get("Menu_Settings");
+
         var action = await Shell.Current.DisplayActionSheetAsync(
-            "FoxyLeads",
-            "Abbrechen",
+            Texts.Get("App_Name"),
+            Texts.Get("Common_Cancel"),
             null,
-            "Entwürfe öffnen",
-            "Verlauf öffnen",
-            "Synchronisieren",
-            "Einstellungen");
+            drafts,
+            history,
+            sync,
+            settings);
 
-        switch (action)
+        if (action == drafts)
         {
-            case "Entwürfe öffnen":
-                await DraftsAsync();
-                break;
-
-            case "Verlauf öffnen":
-                await HistoryAsync();
-                break;
-
-            case "Synchronisieren":
-                await SyncAsync();
-                break;
-
-            case "Einstellungen":
-                await SettingsAsync();
-                break;
+            await DraftsAsync();
+        }
+        else if (action == history)
+        {
+            await HistoryAsync();
+        }
+        else if (action == sync)
+        {
+            await SyncAsync();
+        }
+        else if (action == settings)
+        {
+            await SettingsAsync();
         }
     }
 
@@ -257,21 +274,21 @@ public partial class HomeViewModel : BaseViewModel
         ShowSaveBannerLocalOnly = notification.Kind is LeadSaveNotificationKind.LocalOnly or LeadSaveNotificationKind.PartiallySynced;
         ShowSaveBanner = true;
 
-        SaveBannerTitle = notification.Kind switch
+        SaveBannerTitle = Texts.Get(notification.Kind switch
         {
-            LeadSaveNotificationKind.Synced => "Lead gespeichert und synchronisiert",
-            LeadSaveNotificationKind.Syncing => "Lead gespeichert",
-            LeadSaveNotificationKind.PartiallySynced => "Lead synchronisiert, Foto wartet",
-            _ => "Lead lokal gespeichert"
-        };
+            LeadSaveNotificationKind.Synced => "LeadSaved_SyncedTitle",
+            LeadSaveNotificationKind.Syncing => "LeadSaved_SyncingTitle",
+            LeadSaveNotificationKind.PartiallySynced => "LeadSaved_PartialTitle",
+            _ => "LeadSaved_LocalTitle"
+        });
 
-        SaveBannerMessage = notification.Kind switch
+        SaveBannerMessage = Texts.Get(notification.Kind switch
         {
-            LeadSaveNotificationKind.Synced => "Die Daten sind auf dem Server angekommen.",
-            LeadSaveNotificationKind.Syncing => "Die Synchronisation läuft im Hintergrund.",
-            LeadSaveNotificationKind.PartiallySynced => "Die Kontaktdaten sind gespeichert. Das Foto wird beim nächsten Sync erneut übertragen.",
-            _ => "Keine Verbindung erkannt. Die Synchronisation wird später nachgeholt."
-        };
+            LeadSaveNotificationKind.Synced => "LeadSaved_SyncedText",
+            LeadSaveNotificationKind.Syncing => "LeadSaved_SyncingText",
+            LeadSaveNotificationKind.PartiallySynced => "LeadSaved_PartialText",
+            _ => "LeadSaved_LocalText"
+        });
 
         _saveBannerCts?.Cancel();
         _saveBannerCts = new CancellationTokenSource();

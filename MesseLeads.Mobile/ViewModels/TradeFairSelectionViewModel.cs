@@ -1,6 +1,7 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 
@@ -16,7 +17,7 @@ public partial class TradeFairSelectionViewModel : BaseViewModel
     private TradeFairSelection? selectedTradeFair;
 
     [ObservableProperty]
-    private string statusText = "Messen werden geladen...";
+    private string statusText = "";
 
     [ObservableProperty]
     private bool hasTradeFairs;
@@ -37,7 +38,8 @@ public partial class TradeFairSelectionViewModel : BaseViewModel
         _tradeFairSelectionService = tradeFairSelectionService;
         _lookupSyncService = lookupSyncService;
         _navigationService = navigationService;
-        Title = "Messe auswählen";
+        StatusText = Texts.Get("TradeFair_Loading");
+        Title = Texts.Get("TradeFair_Select");
     }
 
     partial void OnSelectedTradeFairChanged(TradeFairSelection? value)
@@ -55,14 +57,14 @@ public partial class TradeFairSelectionViewModel : BaseViewModel
         try
         {
             IsBusy = true;
-            StatusText = "Messen werden geladen...";
+            StatusText = Texts.Get("TradeFair_Loading");
 
             var tradeFairs = await _tradeFairSelectionService.DownloadTradeFairsAsync();
             var currentSelection = await _tradeFairSelectionService.GetSelectedAsync();
             ApplyTradeFairs(tradeFairs, currentSelection);
             StatusText = tradeFairs.Count == 0
-                ? "Der Server hat keine aktive Messe geliefert."
-                : "Bitte wähle die Messe aus, auf der du Leads erfassen möchtest.";
+                ? Texts.Get("TradeFair_NoneFromServer")
+                : Texts.Get("TradeFair_ChoosePrompt");
         }
         catch (Exception ex)
         {
@@ -70,8 +72,8 @@ public partial class TradeFairSelectionViewModel : BaseViewModel
             var currentSelection = await _tradeFairSelectionService.GetSelectedAsync();
             ApplyTradeFairs(localTradeFairs, currentSelection);
             StatusText = localTradeFairs.Count == 0
-                ? "Messen konnten nicht geladen werden: " + ex.Message
-                : "Offline-Modus: lokal gespeicherte Messen werden angezeigt.";
+                ? Texts.Format("TradeFair_LoadFailedFormat", ex.Message)
+                : Texts.Get("TradeFair_Offline");
         }
         finally
         {
@@ -90,7 +92,7 @@ public partial class TradeFairSelectionViewModel : BaseViewModel
     {
         if (SelectedTradeFair is null)
         {
-            StatusText = "Bitte zuerst eine Messe auswählen.";
+            StatusText = Texts.Get("TradeFair_ChooseFirst");
             return;
         }
 

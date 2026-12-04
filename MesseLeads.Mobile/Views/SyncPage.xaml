@@ -3,8 +3,10 @@
     x:Class="MesseLeads.Mobile.Views.SyncPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    x:Name="Page"
     x:DataType="viewModels:SyncViewModel"
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
@@ -14,7 +16,7 @@
 
             <controls:AppHeaderView
                 Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                Greeting="Synchronisation"
+                Greeting="{loc:Tr Sync_Title}"
                 Subtitle="FoxyLeads"
                 ShowBackButton="True"
                 ShowMenuButton="True"
@@ -27,23 +29,120 @@
                     </Border>
 
                     <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
-                        <Label Text="Offene Uploads" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                        <Label Text="{loc:Tr Sync_PendingUploads}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                         <Label Text="{Binding PendingText}" FontSize="15" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     </VerticalStackLayout>
                 </Grid>
             </Border>
 
-            <Button Text="Jetzt synchronisieren" Command="{Binding SyncCommand}" />
+            <Button
+                Text="{loc:Tr Sync_Start}"
+                Command="{Binding SyncCommand}"
+                IsVisible="{Binding IsBusy, Converter={StaticResource InvertedBoolConverter}}" />
 
-            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#004D9D" />
+            <!--
+                Waehrend des Laufs tritt der Abbruch an die Stelle des
+                Startknopfes. Vorher gab es nur einen Spinner: bei 25 offenen
+                Leads auf schlechter Leitung minutenlang ohne Anhaltspunkt,
+                wie weit es ist und ohne Moeglichkeit, es sein zu lassen.
+            -->
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsBusy}">
 
-            <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 20">
+                <Label
+                    Text="{Binding ProgressText}"
+                    FontSize="15"
+                    FontAttributes="Bold"
+                    LineBreakMode="TailTruncation"
+                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                <ProgressBar
+                    Progress="{Binding ProgressFraction}"
+                    ProgressColor="#004D9D"
+                    IsVisible="{Binding ShowProgressBar}" />
+
+                <ActivityIndicator
+                    IsRunning="{Binding IsBusy}"
+                    Color="#004D9D"
+                    HorizontalOptions="Start"
+                    IsVisible="{Binding ShowProgressBar, Converter={StaticResource InvertedBoolConverter}}" />
+
+                <Button
+                    Text="{loc:Tr Common_Cancel}"
+                    BackgroundColor="{AppThemeBinding Light=#EDEFEE, Dark=#2B3733}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    Command="{Binding CancelCommand}"
+                    IsEnabled="{Binding IsCancelling, Converter={StaticResource InvertedBoolConverter}}" />
+            </VerticalStackLayout>
+
+            <Border
+                Padding="18"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                StrokeShape="RoundRectangle 20"
+                IsVisible="{Binding HasResult}">
+
                 <Label Text="{Binding ResultText}" FontSize="15" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
             </Border>
 
+            <!--
+                Die Fehler des letzten Laufs, benannt und anklickbar. Vorher
+                klebten sie gekuerzt in der Ergebnismeldung ("Lead a3f2c1d8:
+                HTTP 400"), womit niemand den betroffenen Lead fand.
+            -->
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding HasErrors}">
+
+                <Label
+                    Text="{loc:Tr Sync_NotUploaded}"
+                    FontSize="20"
+                    FontAttributes="Bold"
+                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Errors}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:SyncErrorListItem">
+                            <Border
+                                Padding="16"
+                                StrokeThickness="1"
+                                Stroke="{AppThemeBinding Light=#CD1719, Dark=#F08A8B}"
+                                BackgroundColor="{AppThemeBinding Light=#FCECEC, Dark=#3A1F20}"
+                                StrokeShape="RoundRectangle 18">
+
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={x:Reference Page}, Path=BindingContext.OpenLeadCommand}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+
+                                <VerticalStackLayout Spacing="4">
+                                    <Label
+                                        Text="{Binding Title}"
+                                        FontSize="16"
+                                        FontAttributes="Bold"
+                                        TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                                    <Label
+                                        Text="{Binding Message}"
+                                        FontSize="13"
+                                        LineBreakMode="WordWrap"
+                                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                                    <Label
+                                        Text="{loc:Tr Sync_TapToOpen}"
+                                        FontSize="12"
+                                        FontAttributes="Bold"
+                                        IsVisible="{Binding CanOpen}"
+                                        TextColor="#004D9D" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
             <VerticalStackLayout Spacing="10">
                 <Label
-                    Text="Verlauf"
+                    Text="{loc:Tr Sync_History}"
                     FontSize="20"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -57,7 +156,7 @@
                     IsVisible="{Binding HasNoHistory}">
 
                     <Label
-                        Text="Noch keine Synchronisationen durchgeführt."
+                        Text="{loc:Tr Sync_HistoryEmpty}"
                         FontSize="14"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </Border>
@@ -69,12 +168,27 @@
 
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:SyncHistoryListItem">
+                            <!--
+                                Der Ausgangszustand ist der Fehlerfall; der
+                                Trigger faerbt den Erfolg um. Beide Saetze
+                                kommen aus AppThemeBinding, damit die Karte im
+                                Dunkelmodus dunkel bleibt - vorher standen hier
+                                feste Hellfarben, auf denen die ebenfalls
+                                umschaltende Schrift unlesbar wurde.
+                            -->
                             <Border
                                 Padding="16"
                                 StrokeThickness="1"
-                                Stroke="{Binding AccentColor}"
-                                BackgroundColor="{Binding BackgroundColor}"
+                                Stroke="{AppThemeBinding Light=#A45B00, Dark=#E0A33A}"
+                                BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#3A2E14}"
                                 StrokeShape="RoundRectangle 18">
+
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsSuccess}" Value="True">
+                                        <Setter Property="Stroke" Value="{AppThemeBinding Light=#188047, Dark=#4FBE7F}" />
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EAF8EF, Dark=#17311F}" />
+                                    </DataTrigger>
+                                </Border.Triggers>
 
                                 <VerticalStackLayout Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -82,7 +196,14 @@
                                             Text="{Binding StatusText}"
                                             FontSize="16"
                                             FontAttributes="Bold"
-                                            TextColor="{Binding AccentColor}" />
+                                            TextColor="{AppThemeBinding Light=#A45B00, Dark=#E0A33A}">
+
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsSuccess}" Value="True">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#188047, Dark=#4FBE7F}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
 
                                         <Label
                                             Grid.Column="1"

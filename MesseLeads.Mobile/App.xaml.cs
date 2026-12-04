@@ -74,11 +74,11 @@ public partial class App : Application
             try
             {
                 var startupService = Services.GetRequiredService<AppStartupService>();
-                await startupService.RefreshLookupsOnResumeAsync();
+                await startupService.HandleResumeAsync();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("Stammdaten-Abgleich beim Fortsetzen fehlgeschlagen: " + ex);
+                Debug.WriteLine("Abgleich beim Fortsetzen fehlgeschlagen: " + ex);
             }
         });
     }

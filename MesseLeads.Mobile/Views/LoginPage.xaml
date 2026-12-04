@@ -3,6 +3,8 @@
     x:Class="MesseLeads.Mobile.Views.LoginPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     Title="FoxyLeads"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
 
@@ -55,6 +57,12 @@
             <Grid
                 RowDefinitions="Auto,*,Auto"
                 Padding="{OnIdiom Phone='24,28,24,22', Tablet='52,44,52,30', Desktop='56'}">
+
+                <!-- Sprachumschalter, wie im Self-Service-Portal oben rechts -->
+                <controls:LanguageSwitchView
+                    Grid.Row="0"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start" />
 
                 <!-- Logo -->
                 <VerticalStackLayout
@@ -120,7 +128,7 @@
                             HorizontalTextAlignment="Center" />
 
                         <Label
-                            Text="Bitte mit deinem Messe-App-Benutzer anmelden."
+                            Text="{loc:Tr Login_Subtitle}"
                             FontSize="{OnIdiom Phone=16, Tablet=18, Desktop=18}"
                             TextColor="{AppThemeBinding Light=#5F6763, Dark=#B9C5BF}"
                             HorizontalTextAlignment="Center"
@@ -128,7 +136,7 @@
 
                         <VerticalStackLayout Spacing="7">
                             <Label
-                                Text="Benutzername"
+                                Text="{loc:Tr Login_UserName}"
                                 FontSize="13"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
@@ -143,14 +151,14 @@
 
                                 <Entry
                                     x:Name="UsernameEntry"
-                                    Placeholder="Benutzername"
+                                    Placeholder="{loc:Tr Login_UserName}"
                                     Keyboard="Text" />
                             </Border>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="7">
                             <Label
-                                Text="Passwort"
+                                Text="{loc:Tr Login_Password}"
                                 FontSize="13"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
@@ -165,14 +173,14 @@
 
                                 <Entry
                                     x:Name="PasswordEntry"
-                                    Placeholder="Passwort"
+                                    Placeholder="{loc:Tr Login_Password}"
                                     IsPassword="True" />
                             </Border>
                         </VerticalStackLayout>
 
                         <Button
                             x:Name="LoginButton"
-                            Text="Anmelden"
+                            Text="{loc:Tr Login_Submit}"
                             Clicked="OnLoginClicked"
                             Margin="0,8,0,0" />
 
@@ -190,20 +198,20 @@
                             IsVisible="False" />
 
                         <Label
-                            Text="Deine Daten werden sicher übertragen."
+                            Text="{loc:Tr Login_SecureTransfer}"
                             FontSize="13"
                             TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                             HorizontalTextAlignment="Center"
                             Margin="0,2,0,0" />
 
                         <Button
-                            Text="Datenschutzerklärung"
+                            Text="{loc:Tr Privacy_Title}"
                             Clicked="OnPrivacyPolicyClicked"
                             BackgroundColor="Transparent"
                             TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
                             FontSize="14"
                             MinimumHeightRequest="44"
-                            SemanticProperties.Hint="Öffnet die Datenschutzerklärung von FoxyLeads im Browser." />
+                            SemanticProperties.Hint="{loc:Tr Privacy_OpenHint}" />
 
                     </VerticalStackLayout>
                 </Border>
@@ -216,7 +224,7 @@
                     Margin="0,28,0,0">
 
                     <Label
-                        Text="Entwickelt und programmiert von"
+                        Text="{loc:Tr Login_DevelopedBy}"
                         FontSize="12"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                         HorizontalTextAlignment="Center" />

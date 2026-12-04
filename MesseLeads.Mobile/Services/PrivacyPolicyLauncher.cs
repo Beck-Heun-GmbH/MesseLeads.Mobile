@@ -1,4 +1,5 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 
@@ -23,9 +24,8 @@ public static class PrivacyPolicyLauncher
         }
 
         await page.DisplayAlertAsync(
-            "Datenschutzerklärung",
-            $"Die Datenschutzerklärung konnte nicht geöffnet werden. Bitte prüfe deine Internetverbindung. " +
-            $"Du erreichst sie unter {PolicyUri}. Für Datenschutz- und Löschanfragen: info@beck-heun.de.",
+            LocalizationService.Current.Get("Privacy_Title"),
+            LocalizationService.Current.Format("Privacy_OpenFailedFormat", PolicyUri),
             "OK");
     }
 }

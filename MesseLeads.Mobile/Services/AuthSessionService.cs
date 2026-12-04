@@ -12,6 +12,7 @@ public sealed class AuthSessionService
     private const string ValidUntilUtcKey = "login_valid_until_utc";
     private const string MustChangePasswordKey = "must_change_password";
     private const string IsAdminKey = "is_admin";
+    private const string LastSyncUtcKey = "last_sync_utc";
 
     private static readonly TimeSpan SessionDuration = TimeSpan.FromDays(30);
 
@@ -135,6 +136,45 @@ public sealed class AuthSessionService
     public Task<string?> GetValueAsync(string key)
     {
         return ReadSecureStorageAsync(key);
+    }
+
+    /// <summary>
+    /// Zeitpunkt der letzten erfolgreichen Synchronisation.
+    /// </summary>
+    /// <remarks>
+    /// Pro Besitzer abgelegt, wie die Leads selbst. Unter einem gemeinsamen
+    /// Schluessel sah auf einem Standgeraet jeder den Lauf seines Vorgaengers
+    /// und durfte seine eigenen offenen Leads fuer uebertragen halten.
+    /// </remarks>
+    public async Task<DateTime?> GetLastSyncUtcAsync()
+    {
+        var raw = await ReadSecureStorageAsync(await BuildLastSyncKeyAsync());
+
+        return DateTime.TryParse(raw, out var value)
+            ? value.ToUniversalTime()
+            : null;
+    }
+
+    public async Task SetLastSyncUtcAsync(DateTime utc)
+    {
+        try
+        {
+            await SecureStorage.SetAsync(await BuildLastSyncKeyAsync(), utc.ToString("O"));
+        }
+        catch (Exception ex)
+        {
+            // Nur eine Anzeige. Sie darf einen geglueckten Lauf nicht kippen.
+            Debug.WriteLine("Sync-Zeitpunkt konnte nicht gespeichert werden: " + ex);
+        }
+    }
+
+    private async Task<string> BuildLastSyncKeyAsync()
+    {
+        var ownerKey = await GetOwnerKeyAsync();
+
+        return ownerKey is null
+            ? LastSyncUtcKey
+            : $"{LastSyncUtcKey}:{ownerKey}";
     }
 
     public async Task ExtendSessionAsync()

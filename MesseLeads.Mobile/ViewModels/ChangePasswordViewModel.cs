@@ -30,7 +30,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
         _sessionService = sessionService;
         _startupService = startupService;
 
-        Title = "Passwort festlegen";
+        Title = Texts.Get("Password_Title");
     }
 
     partial void OnErrorTextChanged(string value)
@@ -49,13 +49,13 @@ public partial class ChangePasswordViewModel : BaseViewModel
         if (string.IsNullOrWhiteSpace(password) ||
             string.IsNullOrWhiteSpace(confirmation))
         {
-            ErrorText = "Bitte beide Passwortfelder ausfüllen.";
+            ErrorText = Texts.Get("Password_BothFieldsRequired");
             return;
         }
 
         if (password.Length < 8)
         {
-            ErrorText = "Das Passwort muss mindestens 8 Zeichen lang sein.";
+            ErrorText = Texts.Get("Password_TooShort");
             return;
         }
 
@@ -64,7 +64,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
                 confirmation,
                 StringComparison.Ordinal))
         {
-            ErrorText = "Die eingegebenen Passwörter stimmen nicht überein.";
+            ErrorText = Texts.Get("Password_Mismatch");
             return;
         }
 
@@ -81,9 +81,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
 
             if (!result.Success)
             {
-                ErrorText =
-                    result.Error ??
-                    "Das Passwort konnte nicht geändert werden.";
+                ErrorText = result.Error ?? Texts.Get("Password_ChangeFailed");
 
                 return;
             }
@@ -94,17 +92,15 @@ public partial class ChangePasswordViewModel : BaseViewModel
             ConfirmPassword = string.Empty;
 
             await Shell.Current.DisplayAlertAsync(
-                "Passwort gespeichert",
-                "Dein persönliches Passwort wurde erfolgreich gespeichert.",
+                Texts.Get("Password_SavedTitle"),
+                Texts.Get("Password_SavedText"),
                 "OK");
 
             await _startupService.ContinueAfterAuthenticationAsync();
         }
         catch (Exception ex)
         {
-            ErrorText =
-                "Das Passwort konnte nicht geändert werden: " +
-                ex.Message;
+            ErrorText = Texts.Format("Password_ChangeFailedFormat", ex.Message);
         }
         finally
         {

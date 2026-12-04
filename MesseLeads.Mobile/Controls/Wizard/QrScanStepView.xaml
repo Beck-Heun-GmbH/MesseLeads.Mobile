@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.QrScanStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded">
@@ -16,7 +17,7 @@
 
         <VerticalStackLayout Spacing="16">
             <Label
-                Text="QR-Code scannen"
+                Text="{loc:Tr Qr_ScanTitle}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -40,16 +41,16 @@
                 StrokeShape="RoundRectangle 16">
                 <VerticalStackLayout Spacing="10">
                     <Label
-                        Text="Kein Kamerazugriff"
+                        Text="{loc:Tr Qr_NoCameraAccess}"
                         FontSize="16"
                         FontAttributes="Bold"
                         TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label
-                        Text="Erlaube den Kamerazugriff in den Systemeinstellungen, dann startet der Scan beim nächsten Aufruf."
+                        Text="{loc:Tr Qr_NoCameraAccessHint}"
                         FontSize="13"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     <Button
-                        Text="Einstellungen öffnen"
+                        Text="{loc:Tr Qr_OpenSettings}"
                         Command="{Binding OpenAppSettingsCommand}"
                         BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
@@ -126,7 +127,7 @@
                                 wirkungslos dazustehen.
                             -->
                             <Button
-                                Text="Licht"
+                                Text="{loc:Tr Qr_Torch}"
                                 FontSize="13"
                                 Padding="16,6"
                                 MinimumHeightRequest="40"
@@ -163,7 +164,7 @@
                             BackgroundColor="#B0000000"
                             StrokeShape="RoundRectangle 14">
                             <Label
-                                Text="QR-Code ruhig und formatfüllend vor die Kamera halten"
+                                Text="{loc:Tr Qr_HoldSteady}"
                                 FontSize="13"
                                 TextColor="White"
                                 HorizontalTextAlignment="Center" />
@@ -187,12 +188,12 @@
                 StrokeShape="RoundRectangle 16">
                 <VerticalStackLayout Spacing="10">
                     <Label
-                        Text="Unbekanntes Codeformat"
+                        Text="{loc:Tr Qr_UnknownFormat}"
                         FontSize="16"
                         FontAttributes="Bold"
                         TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label
-                        Text="Der Code wurde gelesen, enthält aber keine Kontaktdaten in bekannter Form. Das ist der Inhalt:"
+                        Text="{loc:Tr Qr_UnknownFormatHint}"
                         FontSize="13"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
@@ -210,7 +211,7 @@
                     </Border>
 
                     <Button
-                        Text="In Notizen übernehmen und weiter"
+                        Text="{loc:Tr Qr_TakeIntoNotes}"
                         FontSize="14"
                         Command="{Binding KeepRawQrContentCommand}"
                         BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
@@ -227,13 +228,13 @@
                 IsVisible="{Binding CanImportQrFromImage}"
                 Spacing="10">
                 <Label
-                    Text="Klappt der Scan nicht? Nimm den Code als Foto auf oder wähle ein vorhandenes Bild."
+                    Text="{loc:Tr Qr_FallbackHint}"
                     FontSize="13"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                     <Button
-                        Text="Code fotografieren"
+                        Text="{loc:Tr Qr_PhotographCode}"
                         FontSize="14"
                         Command="{Binding ScanQrFromPhotoCommand}"
                         IsEnabled="{Binding IsQrImageImportRunning, Converter={StaticResource InvertedBoolConverter}}"
@@ -241,7 +242,7 @@
                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
                     <Button
                         Grid.Column="1"
-                        Text="Bild auswählen"
+                        Text="{loc:Tr Common_SelectImage}"
                         FontSize="14"
                         Command="{Binding ScanQrFromGalleryCommand}"
                         IsEnabled="{Binding IsQrImageImportRunning, Converter={StaticResource InvertedBoolConverter}}"
@@ -262,14 +263,14 @@
                 hat kein "Zurueck".
             -->
             <Button
-                Text="Ohne Code fortfahren"
+                Text="{loc:Tr Qr_ContinueWithout}"
                 FontSize="14"
                 Command="{Binding ContinueWithoutQrScanCommand}"
                 BackgroundColor="Transparent"
                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
             <Label
-                Text="Tippen stellt scharf. Die Verarbeitung erfolgt direkt auf dem Gerät."
+                Text="{loc:Tr Qr_TapToFocus}"
                 FontSize="13"
                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}"
                 HorizontalTextAlignment="Center" />

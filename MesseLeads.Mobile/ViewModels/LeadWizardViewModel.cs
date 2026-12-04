@@ -23,6 +23,13 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     private const string FollowUpGroupKey = "FollowUp";
 
+    /// <summary>
+    /// Vorbelegung des Landes. Bewusst nicht uebersetzt: das Land ist erfasste
+    /// Information und geht so an den Server. Uebersetzt stuenden im CRM zwei
+    /// Schreibweisen desselben Landes nebeneinander.
+    /// </summary>
+    private const string DefaultCountry = "Deutschland";
+
     private Guid? _localLeadId;
     private LeadStartMode _startMode = LeadStartMode.Photo;
     private readonly List<LeadWizardStep> _steps = [];
@@ -40,7 +47,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private LeadWizardStepKind? currentStepKind;
     [ObservableProperty] private string stepTitle = "";
     [ObservableProperty] private string progressText = "";
-    [ObservableProperty] private string leadTitle = "Unbenannter Lead";
+    [ObservableProperty] private string leadTitle = "";
 
     [ObservableProperty] private bool showBusinessCardStep;
     [ObservableProperty] private bool showCropImageStep;
@@ -71,8 +78,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private bool showGalleryPhotoAction = true;
     [ObservableProperty] private bool showLookupDownloadPrompt;
     [ObservableProperty] private bool isDownloadingLookups;
-    [ObservableProperty] private string lookupDownloadText =
-        "Es sind noch keine Stammdaten auf dem Gerät. Lade sie jetzt herunter, um diese Auswahl zu füllen.";
+    [ObservableProperty] private string lookupDownloadText = "";
     [ObservableProperty] private string tradeFairHeaderText = "FoxyLeads";
 
     [ObservableProperty] private string? firstName;
@@ -87,7 +93,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string? street;
     [ObservableProperty] private string? zipCode;
     [ObservableProperty] private string? city;
-    [ObservableProperty] private string? country = "Deutschland";
+    [ObservableProperty] private string? country;
 
     [ObservableProperty] private string? visitDay;
     [ObservableProperty] private bool wantsNewsletter;
@@ -95,7 +101,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string? followUpNotes;
 
     [ObservableProperty]
-    private string imageStatusText = "Noch kein Foto aufgenommen.";
+    private string imageStatusText = "";
 
     [ObservableProperty]
     private bool hasBusinessCardImage;
@@ -116,11 +122,10 @@ public partial class LeadWizardViewModel : BaseViewModel
     private double cropImageAspectRatio;
 
     [ObservableProperty]
-    private string cropStatusText =
-        "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt.";
+    private string cropStatusText = "";
 
     [ObservableProperty]
-    private string cropSelectionText = "Ausschnitt: 90% Breite, 76% Höhe";
+    private string cropSelectionText = "";
 
     [ObservableProperty]
     private double cropLeft = 0.05d;
@@ -144,25 +149,25 @@ public partial class LeadWizardViewModel : BaseViewModel
     private bool showFollowUpNotes;
 
     [ObservableProperty]
-    private string aiStatusText = "KI noch nicht ausgeführt.";
+    private string aiStatusText = "";
 
     [ObservableProperty]
     private string ocrRawText = "";
 
     [ObservableProperty]
-    private string aiRuntimeStatus = "Runtime wird geprüft...";
+    private string aiRuntimeStatus = "";
 
     [ObservableProperty]
-    private string aiModelStatus = "Modell wird geprüft...";
+    private string aiModelStatus = "";
 
     [ObservableProperty]
     private string aiModelPath = "";
 
     [ObservableProperty]
-    private string aiEngineText = "Noch keine Analyse ausgeführt.";
+    private string aiEngineText = "";
 
     [ObservableProperty]
-    private string aiTimingText = "Noch keine Zeitmessung vorhanden.";
+    private string aiTimingText = "";
 
     [ObservableProperty]
     private string aiRawResponse = "";
@@ -183,7 +188,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private bool hasAiParsedJson;
 
     [ObservableProperty]
-    private string qrStatusText = "Kamera wird vorbereitet...";
+    private string qrStatusText = "";
 
     [ObservableProperty]
     private string qrRawContent = "";
@@ -270,7 +275,20 @@ public partial class LeadWizardViewModel : BaseViewModel
         _localAiService = localAiService;
         _visionService = visionService;
 
-        Title = "Lead erfassen";
+        LeadTitle = Texts.Get("Lead_Unnamed");
+        LookupDownloadText = Texts.Get("Lookup_MissingHint");
+        Country = DefaultCountry;
+        ImageStatusText = Texts.Get("Photo_NoneTaken");
+        CropStatusText = Texts.Get("Crop_Hint");
+        AiStatusText = Texts.Get("Analysis_NotRunYet");
+        AiRuntimeStatus = Texts.Get("Analysis_RuntimeChecking");
+        AiModelStatus = Texts.Get("Analysis_ModelChecking");
+        AiEngineText = Texts.Get("Analysis_NoAnalysisYet");
+        AiTimingText = Texts.Get("Analysis_NoTimingYet");
+        QrStatusText = Texts.Get("Qr_PreparingCamera");
+        TradeFairHeaderText = Texts.Get("App_Name");
+
+        Title = Texts.Get("Wizard_Title");
         UpdateStep();
         _leadSyncService = leadSyncService;
         _vCardParserService = vCardParserService;
@@ -334,19 +352,19 @@ public partial class LeadWizardViewModel : BaseViewModel
                 _steps.Add(new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.BusinessCardPhoto,
-                    Title = startsWithGallery
-                        ? "Bild auswählen"
-                        : "Visitenkarte fotografieren",
-                    Description = startsWithGallery
-                        ? "Wähle ein vorhandenes Foto der Visitenkarte aus der Galerie."
-                        : "Nimm ein Foto der Visitenkarte auf."
+                    Title = Texts.Get(startsWithGallery
+                        ? "Step_PhotoTitleGallery"
+                        : "Step_PhotoTitle"),
+                    Description = Texts.Get(startsWithGallery
+                        ? "Step_PhotoDescriptionGallery"
+                        : "Step_PhotoDescription")
                 });
 
                 _steps.Add(new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.CropImage,
-                    Title = "Foto zuschneiden",
-                    Description = "Grenze das Foto auf die Visitenkarte und die relevanten Daten ein."
+                    Title = Texts.Get("Step_CropTitle"),
+                    Description = Texts.Get("Step_CropDescription")
                 });
 
                 if (IsAdmin)
@@ -354,8 +372,8 @@ public partial class LeadWizardViewModel : BaseViewModel
                     _steps.Add(new LeadWizardStep
                     {
                         Kind = LeadWizardStepKind.AnalyzeImage,
-                        Title = "Visitenkarte analysieren",
-                        Description = "OCR und lokale KI lesen die Daten aus der Visitenkarte."
+                        Title = Texts.Get("Step_AnalyzeTitle"),
+                        Description = Texts.Get("Step_AnalyzeDescription")
                     });
                 }
                 else
@@ -363,8 +381,8 @@ public partial class LeadWizardViewModel : BaseViewModel
                     _steps.Add(new LeadWizardStep
                     {
                         Kind = LeadWizardStepKind.BusinessCardAnalysis,
-                        Title = "Foto wird analysiert",
-                        Description = "Das Visitenkartenfoto wird lokal ausgelesen und strukturiert."
+                        Title = Texts.Get("Step_AnalysisTitle"),
+                        Description = Texts.Get("Step_AnalysisDescription")
                     });
                 }
 
@@ -372,14 +390,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten prüfen",
-                    Description = "Prüfe Name, Firma, Telefon, E-Mail und Webseite."
+                    Title = Texts.Get("Step_ContactCheckTitle"),
+                    Description = Texts.Get("Step_ContactCheckDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse oder prüfe die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionCheck")
                 }
                 ]);
                 break;
@@ -389,26 +407,26 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.QrScan,
-                    Title = "QR-Code scannen",
-                    Description = "Scanne den QR-Code des Messekontakts."
+                    Title = Texts.Get("Step_QrScanTitle"),
+                    Description = Texts.Get("Step_QrScanDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.QrReview,
-                    Title = "QR-Daten prüfen",
-                    Description = "Prüfe die aus dem QR-Code übernommenen Daten."
+                    Title = Texts.Get("Step_QrReviewTitle"),
+                    Description = Texts.Get("Step_QrReviewDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten",
-                    Description = "Ergänze oder korrigiere die Kontaktdaten."
+                    Title = Texts.Get("Step_ContactTitle"),
+                    Description = Texts.Get("Step_ContactDescriptionCorrect")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse oder prüfe die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionCheck")
                 }
                 ]);
                 break;
@@ -418,14 +436,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten",
-                    Description = "Erfasse die wichtigsten Daten des Messekontakts."
+                    Title = Texts.Get("Step_ContactTitle"),
+                    Description = Texts.Get("Step_ContactDescriptionCapture")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse optional die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionOptional")
                 }
                 ]);
                 break;
@@ -436,8 +454,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         _steps.Add(new LeadWizardStep
         {
             Kind = LeadWizardStepKind.Summary,
-            Title = "Zusammenfassung",
-            Description = "Prüfe alles und speichere den Lead."
+            Title = Texts.Get("Step_SummaryTitle"),
+            Description = Texts.Get("Step_SummaryDescription")
         });
     }
 
@@ -448,8 +466,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             _steps.Add(new LeadWizardStep
             {
                 Kind = LeadWizardStepKind.LookupGroup,
-                Title = "Auswahlbereiche",
-                Description = "Die Auswahlbereiche sind noch nicht auf dem Gerät."
+                Title = Texts.Get("Step_LookupGroupsTitle"),
+                Description = Texts.Get("Step_LookupGroupsDescription")
             });
 
             return;
@@ -460,8 +478,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             _steps.Add(new LeadWizardStep
             {
                 Kind = LeadWizardStepKind.LookupGroup,
-                Title = group.Label,
-                Description = group.Description ?? "",
+                Title = Texts.Localize(group.Label, group.LabelEn),
+                Description = Texts.Localize(group.Description, group.DescriptionEn),
                 GroupKey = group.Key
             });
         }
@@ -563,7 +581,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         IsQrScannerActive = false;
         HasUnreadableQrContent = false;
-        QrStatusText = "QR-Code erkannt. Kontaktdaten werden übernommen...";
+        QrStatusText = Texts.Get("Qr_Detected");
 
         try
         {
@@ -576,7 +594,7 @@ public partial class LeadWizardViewModel : BaseViewModel
                 // verwerfen, bekommt der Benutzer den Inhalt zu sehen und kann
                 // ihn in die Notizen uebernehmen.
                 HasUnreadableQrContent = true;
-                QrStatusText = "Der Code wurde gelesen, enthält aber kein bekanntes Kontaktformat.";
+                QrStatusText = Texts.Get("Qr_NoKnownContactFormat");
                 IsQrScannerActive = true;
                 return;
             }
@@ -595,7 +613,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             Country = parsed.Country ?? Country;
 
             QrScanCompleted = true;
-            QrStatusText = "Kontaktdaten wurden erfolgreich übernommen.";
+            QrStatusText = Texts.Get("Qr_TakenOver");
             TurnOffQrCameraAids();
             SignalSuccessfulScan();
 
@@ -614,7 +632,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             QrScanCompleted = false;
             IsQrScannerActive = true;
-            QrStatusText = "QR-Code konnte nicht verarbeitet werden: " + ex.Message;
+            QrStatusText = Texts.Format("Qr_FailedFormat", ex.Message);
         }
     }
 
@@ -633,7 +651,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         IsQrScannerActive = false;
-        QrStatusText = "Auf diesem Gerät steht keine Kamera für den Scan bereit.";
+        QrStatusText = Texts.Get("Qr_NoCameraOnDevice");
     }
 
     public void SetQrPermissionState(bool granted)
@@ -650,13 +668,13 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         if (!granted)
         {
-            QrStatusText = "Für den QR-Scan wird der Kamerazugriff benötigt.";
+            QrStatusText = Texts.Get("Qr_PermissionNeeded");
             return;
         }
 
         if (IsQrCameraAvailable)
         {
-            QrStatusText = "Halte den QR-Code ruhig und formatfüllend vor die Kamera.";
+            QrStatusText = Texts.Get("Qr_HoldSteadyStatus");
         }
     }
 
@@ -676,7 +694,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         if (active && !QrScanCompleted)
         {
-            QrStatusText = "Gründliche Suche läuft. Licht einschalten oder näher herangehen hilft jetzt.";
+            QrStatusText = Texts.Get("Qr_ThoroughSearch");
         }
     }
 
@@ -724,7 +742,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            QrStatusText = "Die Einstellungen konnten nicht geöffnet werden: " + ex.Message;
+            QrStatusText = Texts.Format("Qr_SettingsFailedFormat", ex.Message);
         }
     }
 
@@ -754,7 +772,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             if (!fromGallery && !MediaPicker.Default.IsCaptureSupported)
             {
-                QrStatusText = "Dieses Gerät kann kein Foto aufnehmen.";
+                QrStatusText = Texts.Get("Photo_NoCamera");
                 return;
             }
 
@@ -764,7 +782,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             {
                 var photos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions
                 {
-                    Title = "Bild mit QR-Code auswählen"
+                    Title = Texts.Get("Qr_PickImageTitle")
                 });
 
                 photo = photos?.FirstOrDefault();
@@ -773,24 +791,24 @@ public partial class LeadWizardViewModel : BaseViewModel
             {
                 photo = await MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
                 {
-                    Title = "QR-Code fotografieren"
+                    Title = Texts.Get("Qr_CaptureTitle")
                 });
             }
 
             if (photo is null)
             {
-                QrStatusText = "Es wurde kein Bild ausgewählt.";
+                QrStatusText = Texts.Get("Qr_NoImageChosen");
                 return;
             }
 
-            QrStatusText = "Das Bild wird nach einem Code durchsucht...";
+            QrStatusText = Texts.Get("Qr_SearchingImage");
 
             importedPath = await CopyToCacheAsync(photo);
             var value = await _barcodeImageService.ReadFirstBarcodeAsync(importedPath);
 
             if (string.IsNullOrWhiteSpace(value))
             {
-                QrStatusText = "Auf dem Bild war kein lesbarer Code. Näher heran und den Code formatfüllend aufnehmen.";
+                QrStatusText = Texts.Get("Qr_NoCodeInImage");
                 return;
             }
 
@@ -798,7 +816,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            QrStatusText = "Das Bild konnte nicht gelesen werden: " + ex.Message;
+            QrStatusText = Texts.Format("Qr_ImageFailedFormat", ex.Message);
         }
         finally
         {
@@ -887,7 +905,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         QrScanSkipped = false;
         HasUnreadableQrContent = false;
         QrRawContent = string.Empty;
-        QrStatusText = "Kamera wird vorbereitet...";
+        QrStatusText = Texts.Get("Qr_PreparingCamera");
         ResetQrZoom();
         TurnOffQrCameraAids();
     }
@@ -967,16 +985,16 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             IsBusy = true;
             IsAnalyzingBusinessCard = true;
-            AiStatusText = "Foto wird lokal gelesen...";
-            ImageStatusText = "Foto wird analysiert...";
+            AiStatusText = Texts.Get("Analysis_PhotoReading");
+            ImageStatusText = Texts.Get("Analysis_PhotoAnalysing");
             UpdateStep();
 
             var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
 
             if (image is null || string.IsNullOrWhiteSpace(image.LocalFilePath))
             {
-                AiStatusText = "Kein Visitenkartenfoto gefunden.";
-                ImageStatusText = "Kein Visitenkartenfoto gefunden.";
+                AiStatusText = Texts.Get("Analysis_NoPhoto");
+                ImageStatusText = Texts.Get("Analysis_NoPhoto");
                 await MoveAfterFailedAutomaticBusinessCardAnalysisAsync(advanceAfterSuccess);
                 return false;
             }
@@ -988,14 +1006,14 @@ public partial class LeadWizardViewModel : BaseViewModel
 
             if (string.IsNullOrWhiteSpace(rawText))
             {
-                AiStatusText = "Kein Text erkannt.";
-                ImageStatusText = "Kein Text erkannt.";
+                AiStatusText = Texts.Get("Analysis_NoText");
+                ImageStatusText = Texts.Get("Analysis_NoText");
                 await MoveAfterFailedAutomaticBusinessCardAnalysisAsync(advanceAfterSuccess);
                 return false;
             }
 
             OcrRawText = rawText;
-            AiStatusText = "Text erkannt. Felder werden vorgeschlagen...";
+            AiStatusText = Texts.Get("Analysis_TextRecognised");
 
             var result = await _localAiService.ReadBusinessCardAsync(rawText);
             result.OcrDurationMs = ocrWatch.ElapsedMilliseconds;
@@ -1014,8 +1032,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             City = result.City ?? City;
             Country = result.Country ?? Country;
 
-            AiStatusText = $"Analyse abgeschlossen ({result.Engine}).";
-            ImageStatusText = "Foto analysiert. Kontaktdaten wurden übernommen.";
+            AiStatusText = Texts.Format("Analysis_DoneFormat", result.Engine);
+            ImageStatusText = Texts.Get("Analysis_PhotoDone");
 
             await SaveAsync();
 
@@ -1030,8 +1048,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             HasAiError = true;
             AiErrorText = $"{ex.GetType().Name}: {ex.Message}";
-            AiStatusText = "Analyse-Fehler: " + ex.Message;
-            ImageStatusText = "Analyse-Fehler: " + ex.Message;
+            AiStatusText = Texts.Format("Analysis_ErrorFormat", ex.Message);
+            ImageStatusText = Texts.Format("Analysis_ErrorFormat", ex.Message);
 
             if (advanceAfterSuccess)
             {
@@ -1085,7 +1103,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
-            AiStatusText = "Lokale KI analysiert Visitenkarte...";
+            AiStatusText = Texts.Get("Analysis_LocalAiRunning");
 
             // Übergangslösung:
             // Bis echte OCR/LLM angebunden ist, nutzen wir hier testweise vorhandenen OCR-Text.
@@ -1111,7 +1129,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             City = result.City ?? City;
             Country = result.Country ?? Country;
 
-            AiStatusText = $"KI-Felder übernommen ({result.Engine}).";
+            AiStatusText = Texts.Format("Analysis_FieldsAppliedFormat", result.Engine);
 
             await SaveAsync();
         }
@@ -1119,7 +1137,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             HasAiError = true;
             AiErrorText = $"{ex.GetType().Name}: {ex.Message}";
-            AiStatusText = "KI-Fehler: " + ex.Message;
+            AiStatusText = Texts.Format("Analysis_AiErrorFormat", ex.Message);
         }
     }
 
@@ -1134,17 +1152,17 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            AiRuntimeStatus = "Runtime-Status konnte nicht ermittelt werden.";
-            AiModelStatus = "Modellstatus konnte nicht ermittelt werden.";
-            AiErrorText = $"Diagnosefehler: {ex.GetType().Name}: {ex.Message}";
+            AiRuntimeStatus = Texts.Get("Analysis_RuntimeStatusUnknown");
+            AiModelStatus = Texts.Get("Analysis_ModelStatusUnknown");
+            AiErrorText = Texts.Format("Analysis_DiagnosticsErrorFormat", ex.GetType().Name, ex.Message);
             HasAiError = true;
         }
     }
 
     private void ClearAiExecutionDiagnostics()
     {
-        AiEngineText = "Analyse läuft...";
-        AiTimingText = "Zeitmessung läuft...";
+        AiEngineText = Texts.Get("Analysis_Running");
+        AiTimingText = Texts.Get("Analysis_TimingRunning");
         AiRawResponse = string.Empty;
         AiParsedJson = string.Empty;
         AiErrorText = string.Empty;
@@ -1156,12 +1174,12 @@ public partial class LeadWizardViewModel : BaseViewModel
     private void ApplyAiDiagnostics(BusinessCardAiResult result)
     {
         AiEngineText = result.UsedFallback
-            ? $"{result.Engine} – Fallback aktiv"
+            ? Texts.Format("Analysis_EngineFallbackFormat", result.Engine)
             : result.Engine;
 
-        AiRuntimeStatus = result.NativeRuntimeAvailable
-            ? "llama.cpp Runtime verfügbar"
-            : "llama.cpp Runtime nicht verfügbar";
+        AiRuntimeStatus = Texts.Get(result.NativeRuntimeAvailable
+            ? "Analysis_RuntimeAvailable"
+            : "Analysis_RuntimeUnavailable");
 
         if (!string.IsNullOrWhiteSpace(result.ModelStatus))
         {
@@ -1181,16 +1199,16 @@ public partial class LeadWizardViewModel : BaseViewModel
         HasAiError = !string.IsNullOrWhiteSpace(AiErrorText);
 
         var timings = new List<string>();
-        if (result.OcrDurationMs > 0) timings.Add($"OCR: {FormatDuration(result.OcrDurationMs)}");
-        if (result.ModelPreparationDurationMs > 0) timings.Add($"Modell: {FormatDuration(result.ModelPreparationDurationMs)}");
-        if (result.InferenceDurationMs > 0) timings.Add($"Inferenz: {FormatDuration(result.InferenceDurationMs)}");
-        if (result.JsonParsingDurationMs > 0) timings.Add($"JSON: {FormatDuration(result.JsonParsingDurationMs)}");
-        if (result.TotalDurationMs > 0) timings.Add($"KI gesamt: {FormatDuration(result.TotalDurationMs)}");
-        if (result.PromptLength > 0) timings.Add($"Prompt: {result.PromptLength:N0} Zeichen");
+        if (result.OcrDurationMs > 0) timings.Add(Texts.Format("Analysis_TimingOcrFormat", FormatDuration(result.OcrDurationMs)));
+        if (result.ModelPreparationDurationMs > 0) timings.Add(Texts.Format("Analysis_TimingModelFormat", FormatDuration(result.ModelPreparationDurationMs)));
+        if (result.InferenceDurationMs > 0) timings.Add(Texts.Format("Analysis_TimingInferenceFormat", FormatDuration(result.InferenceDurationMs)));
+        if (result.JsonParsingDurationMs > 0) timings.Add(Texts.Format("Analysis_TimingJsonFormat", FormatDuration(result.JsonParsingDurationMs)));
+        if (result.TotalDurationMs > 0) timings.Add(Texts.Format("Analysis_TimingTotalFormat", FormatDuration(result.TotalDurationMs)));
+        if (result.PromptLength > 0) timings.Add(Texts.Format("Analysis_TimingPromptFormat", result.PromptLength.ToString("N0")));
 
         AiTimingText = timings.Count > 0
             ? string.Join(" · ", timings)
-            : "Keine Zeitmessung vorhanden.";
+            : Texts.Get("Analysis_NoTiming");
     }
 
     private static string FormatDuration(long milliseconds)
@@ -1227,17 +1245,17 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
-            ImageStatusText = "Kamera wird geöffnet...";
+            ImageStatusText = Texts.Get("Photo_OpeningCamera");
             ShowAutomaticBusinessCardAnalysisStep(
-                aiStatusText: "Kamera wird geöffnet...",
-                imageStatusText: "Kamera wird geöffnet...");
+                aiStatusText: Texts.Get("Photo_OpeningCamera"),
+                imageStatusText: Texts.Get("Photo_OpeningCamera"));
 
             var image = await _imageService.AddBusinessCardPhotoAsync(Lead.LocalId);
 
             if (image is null)
             {
                 MoveToBusinessCardPhotoStep();
-                ImageStatusText = "Fotoaufnahme abgebrochen.";
+                ImageStatusText = Texts.Get("Photo_CaptureCancelled");
                 return;
             }
 
@@ -1245,7 +1263,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            ImageStatusText = "Kamera-Fehler: " + ex.Message;
+            ImageStatusText = Texts.Format("Photo_CameraErrorFormat", ex.Message);
         }
     }
 
@@ -1257,17 +1275,17 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
-            ImageStatusText = "Bildauswahl wird geöffnet...";
+            ImageStatusText = Texts.Get("Photo_OpeningGallery");
             ShowAutomaticBusinessCardAnalysisStep(
-                aiStatusText: "Bildauswahl wird geöffnet...",
-                imageStatusText: "Bildauswahl wird geöffnet...");
+                aiStatusText: Texts.Get("Photo_OpeningGallery"),
+                imageStatusText: Texts.Get("Photo_OpeningGallery"));
 
             var image = await _imageService.PickBusinessCardPhotoAsync(Lead.LocalId);
 
             if (image is null)
             {
                 MoveToBusinessCardPhotoStep();
-                ImageStatusText = "Bildauswahl abgebrochen.";
+                ImageStatusText = Texts.Get("Photo_PickCancelled");
                 return;
             }
 
@@ -1275,7 +1293,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            ImageStatusText = "Bildauswahl-Fehler: " + ex.Message;
+            ImageStatusText = Texts.Format("Photo_PickErrorFormat", ex.Message);
         }
     }
 
@@ -1290,22 +1308,22 @@ public partial class LeadWizardViewModel : BaseViewModel
         try
         {
             IsBusy = true;
-            CropStatusText = "Foto wird zugeschnitten...";
+            CropStatusText = Texts.Get("Crop_Running");
 
             var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
             if (image is null)
             {
-                CropStatusText = "Kein Visitenkartenfoto gefunden.";
+                CropStatusText = Texts.Get("Analysis_NoPhoto");
                 return;
             }
 
             await _imageService.CropAsync(image, CropLeft, CropTop, CropRight, CropBottom);
-            CropStatusText = "Foto zugeschnitten.";
+            CropStatusText = Texts.Get("Crop_Done");
             await ContinueWithBusinessCardImageAsync();
         }
         catch (Exception ex)
         {
-            CropStatusText = "Zuschneiden fehlgeschlagen: " + ex.Message;
+            CropStatusText = Texts.Format("Crop_FailedFormat", ex.Message);
         }
         finally
         {
@@ -1317,7 +1335,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [RelayCommand]
     private async Task UseOriginalBusinessCardImageAsync()
     {
-        CropStatusText = "Originalfoto wird verwendet.";
+        CropStatusText = Texts.Get("Crop_UsingOriginal");
         await ContinueWithBusinessCardImageAsync();
     }
 
@@ -1327,7 +1345,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         ResetCropSelection();
 
         await LoadCropImageAsync(image);
-        ImageStatusText = "Foto aufgenommen. Optional zuschneiden.";
+        ImageStatusText = Texts.Get("Photo_TakenCropOptional");
 
         var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
         if (cropIndex < 0)
@@ -1348,10 +1366,9 @@ public partial class LeadWizardViewModel : BaseViewModel
         // Ohne Seitenverhaeltnis kann die Ansicht ihre Auswahlflaeche nicht auf
         // das Foto legen; der Ausschnitt liegt dann daneben. Das soll der
         // Benutzer sehen und nicht als schlechtes Zuschneiden erleben.
-        CropStatusText = CropImageAspectRatio > 0d
-            ? "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, bis nur noch die Visitenkarte darin liegt."
-            : "Die Bildmaße konnten nicht gelesen werden – der Rahmen trifft den Ausschnitt deshalb nur ungefähr. " +
-              "Nimm im Zweifel „Original analysieren“.";
+        CropStatusText = Texts.Get(CropImageAspectRatio > 0d
+            ? "Crop_Hint"
+            : "Crop_UnknownSizeHint");
     }
 
     /// <summary>
@@ -1422,10 +1439,10 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     private async Task ContinueWithBusinessCardImageAsync()
     {
-        ImageStatusText = "Foto wird vorbereitet...";
+        ImageStatusText = Texts.Get("Photo_Preparing");
         ShowAutomaticBusinessCardAnalysisStep();
         await LoadImagesAsync(updateStatusText: false);
-        ImageStatusText = "Foto wird analysiert...";
+        ImageStatusText = Texts.Get("Analysis_PhotoAnalysing");
         await AnalyzeBusinessCardPhotoCoreAsync(advanceAfterSuccess: true);
     }
 
@@ -1442,17 +1459,23 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         var width = Math.Max(0d, CropRight - CropLeft);
         var height = Math.Max(0d, CropBottom - CropTop);
-        CropSelectionText = $"Ausschnitt: {width:P0} Breite, {height:P0} Höhe";
+        CropSelectionText = Texts.Format(
+            "Crop_SelectionFormat", width.ToString("P0"), height.ToString("P0"));
     }
 
     private void ShowAutomaticBusinessCardAnalysisStep(
-        string aiStatusText = "Analyse wird vorbereitet...",
-        string imageStatusText = "Foto wird analysiert...")
+        string? aiStatusText = null,
+        string? imageStatusText = null)
     {
         if (IsAdmin)
         {
             return;
         }
+
+        // Nicht als Vorgabewert der Parameter: der muesste eine Konstante
+        // sein und bliebe damit in einer Sprache stehen.
+        aiStatusText ??= Texts.Get("Analysis_Preparing");
+        imageStatusText ??= Texts.Get("Analysis_PhotoAnalysing");
 
         var analysisIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.BusinessCardAnalysis);
         if (analysisIndex < 0)
@@ -1485,7 +1508,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             HasBusinessCardImage = false;
             if (updateStatusText)
             {
-                ImageStatusText = "Noch kein Foto aufgenommen.";
+                ImageStatusText = Texts.Get("Photo_NoneTaken");
             }
             return;
         }
@@ -1498,8 +1521,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         if (updateStatusText)
         {
             ImageStatusText = HasBusinessCardImage
-                ? $"{businessCardImages.Count} Foto(s) lokal gespeichert."
-                : "Noch kein Foto aufgenommen.";
+                ? Texts.Format("Photo_StoredCountFormat", businessCardImages.Count)
+                : Texts.Get("Photo_NoneTaken");
         }
     }
 
@@ -1644,11 +1667,10 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         try
         {
-            var result = await _leadSyncService.SyncPendingAsync("Nach Lead-Speicherung");
+            var result = await _leadSyncService.SyncPendingAsync(LeadSyncTrigger.AfterLeadSave);
 
             if (result.Success)
             {
-                await SecureStorage.SetAsync("last_sync_utc", DateTime.UtcNow.ToString("O"));
                 LeadSaveNotificationState.Publish(LeadSaveNotificationKind.Synced);
                 return;
             }
@@ -1764,15 +1786,17 @@ public partial class LeadWizardViewModel : BaseViewModel
         Street = Lead.Street;
         ZipCode = Lead.ZipCode;
         City = Lead.City;
-        Country = string.IsNullOrWhiteSpace(Lead.Country) ? "Deutschland" : Lead.Country;
+        Country = string.IsNullOrWhiteSpace(Lead.Country)
+            ? DefaultCountry
+            : Lead.Country;
 
         VisitDay = Lead.VisitDay;
         WantsNewsletter = Lead.WantsNewsletter;
         Notes = Lead.Notes;
         FollowUpNotes = Lead.FollowUpNotes;
         TradeFairHeaderText = string.IsNullOrWhiteSpace(Lead.TradeFair)
-            ? "FoxyLeads"
-            : $"FoxyLeads · {Lead.TradeFair}";
+            ? Texts.Get("App_Name")
+            : Texts.Format("Home_TradeFairHeaderFormat", Lead.TradeFair);
     }
 
     private async Task LoadLookupItemsAsync()
@@ -1857,7 +1881,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         try
         {
             IsDownloadingLookups = true;
-            LookupDownloadText = "Stammdaten werden synchronisiert...";
+            LookupDownloadText = Texts.Get("Settings_MasterDataLoading");
 
             var count = await _lookupSyncService.DownloadAsync();
             _lookupGroups = await _lookupSyncService.GetGroupsAsync(Lead?.TradeFairKey);
@@ -1866,12 +1890,12 @@ public partial class LeadWizardViewModel : BaseViewModel
             await EnsureLookupItemsLoadedAsync();
 
             LookupDownloadText = count == 0
-                ? "Es wurden keine Stammdaten vom Server geliefert."
-                : $"{count} Stammdaten wurden heruntergeladen.";
+                ? Texts.Get("Lookup_NoneFromServer")
+                : Texts.Format("Settings_MasterDataDownloadedFormat", count);
         }
         catch (Exception ex)
         {
-            LookupDownloadText = "Stammdaten konnten nicht geladen werden: " + ex.Message;
+            LookupDownloadText = Texts.Format("Lookup_DownloadFailedFormat", ex.Message);
         }
         finally
         {
@@ -1909,13 +1933,18 @@ public partial class LeadWizardViewModel : BaseViewModel
                 Group = item.Group,
                 Key = item.Key,
                 Label = item.Label,
+                LabelEn = item.LabelEn,
                 FieldType = item.FieldType,
                 OptionA = item.OptionA,
+                OptionAEn = item.OptionAEn,
                 OptionB = item.OptionB,
+                OptionBEn = item.OptionBEn,
                 IsSingleSelection = group.IsSingleSelection
             };
 
-            selectable.SetOptions(LocalLookupItem.ParseOptions(item.Options));
+            selectable.SetOptions(
+                LocalLookupItem.ParseOptions(item.Options),
+                LocalLookupItem.ParseOptionsKeepEmpty(item.OptionsEn));
 
             target.Add(selectable);
         }
@@ -2128,7 +2157,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         if (_steps.Count == 0)
         {
-            StepTitle = "Lead erfassen";
+            StepTitle = Texts.Get("Wizard_Title");
             ProgressText = "";
             return;
         }
@@ -2147,7 +2176,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         CurrentStepKind = currentStep.Kind;
         StepTitle = currentStep.Title;
-        ProgressText = $"Schritt {StepIndex + 1} von {_steps.Count}";
+        ProgressText = Texts.Format("Wizard_StepProgressFormat", StepIndex + 1, _steps.Count);
 
         StepDescription = currentStep.Description;
 
@@ -2197,8 +2226,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             // Kopfzeile und Inhalt duerfen sich nicht widersprechen: laeuft
             // nichts, ist "Foto wird analysiert" schlicht falsch.
-            StepTitle = "Foto-Analyse";
-            StepDescription = "Die Analyse läuft gerade nicht.";
+            StepTitle = Texts.Get("Analysis_StepTitleIdle");
+            StepDescription = Texts.Get("Analysis_StepDescriptionIdle");
         }
 
         // Vor dem Scan fuehrte "Weiter" auf die Pruefseite mit Erfolgsmeldung
@@ -2264,8 +2293,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             !IsDownloadingLookups &&
             string.IsNullOrWhiteSpace(LookupDownloadText))
         {
-            LookupDownloadText =
-                "Es sind noch keine Stammdaten auf dem Gerät. Lade sie jetzt herunter, um diese Auswahl zu füllen.";
+            LookupDownloadText = Texts.Get("Lookup_MissingHint");
         }
     }
 
@@ -2280,7 +2308,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         var name = $"{FirstName} {LastName}".Trim();
 
         LeadTitle = string.IsNullOrWhiteSpace(name)
-            ? "Unbenannter Lead"
+            ? Texts.Get("Lead_Unnamed")
             : name;
     }
 }

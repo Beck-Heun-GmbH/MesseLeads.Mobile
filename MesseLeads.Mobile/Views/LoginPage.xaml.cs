@@ -1,4 +1,5 @@
-﻿using MesseLeads.Mobile.Services;
+﻿using MesseLeads.Mobile.Localization;
+using MesseLeads.Mobile.Services;
 
 namespace MesseLeads.Mobile.Views;
 
@@ -16,7 +17,8 @@ public partial class LoginPage : ContentPage
         AppStartupService startupService)
     {
         InitializeComponent();
-        VersionLabel.Text = $"Version {AppInfo.VersionString} ({AppInfo.BuildString})";
+        VersionLabel.Text = LocalizationService.Current.Format(
+            "Login_VersionFormat", AppInfo.VersionString, AppInfo.BuildString);
         _authClient = authClient;
         _sessionService = sessionService;
         _navigationService = navigationService;
@@ -31,7 +33,7 @@ public partial class LoginPage : ContentPage
         // stehen und nicht nur eine kommentarlos zurueckgesetzte Anmeldemaske.
         if (SessionExpiredNotice.Consume())
         {
-            ShowError("Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.");
+            ShowError(LocalizationService.Current.Get("Common_SessionExpired"));
         }
     }
 
@@ -44,7 +46,7 @@ public partial class LoginPage : ContentPage
 
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
-            ShowError("Bitte Benutzername und Passwort eingeben.");
+            ShowError(LocalizationService.Current.Get("Login_MissingCredentials"));
             return;
         }
 
@@ -56,7 +58,7 @@ public partial class LoginPage : ContentPage
 
             if (!result.Success || string.IsNullOrWhiteSpace(result.Token))
             {
-                ShowError(result.Error ?? "Login fehlgeschlagen.");
+                ShowError(result.Error ?? LocalizationService.Current.Get("Login_Failed"));
                 return;
             }
 
@@ -72,7 +74,7 @@ public partial class LoginPage : ContentPage
         }
         catch (Exception ex)
         {
-            ShowError("Login konnte nicht ausgeführt werden: " + ex.Message);
+            ShowError(LocalizationService.Current.Format("Login_FailedFormat", ex.Message));
         }
         finally
         {

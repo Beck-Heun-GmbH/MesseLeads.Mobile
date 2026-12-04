@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.ContactStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
 
     <Border
         Padding="20"
@@ -14,99 +15,99 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
-                Text="Kontaktdaten"
+                Text="{loc:Tr Contact_Title}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Vorname"
+                    Text="{loc:Tr Contact_FirstName}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Vorname eingeben"
+                    Placeholder="{loc:Tr Contact_FirstNamePlaceholder}"
                     Text="{Binding FirstName}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Nachname"
+                    Text="{loc:Tr Contact_LastName}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Nachname eingeben"
+                    Placeholder="{loc:Tr Contact_LastNamePlaceholder}"
                     Text="{Binding LastName}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Firma"
+                    Text="{loc:Tr Contact_Company}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Firma eingeben"
+                    Placeholder="{loc:Tr Contact_CompanyPlaceholder}"
                     Text="{Binding Company}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Position"
+                    Text="{loc:Tr Contact_JobTitle}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Position eingeben"
+                    Placeholder="{loc:Tr Contact_JobTitlePlaceholder}"
                     Text="{Binding JobTitle}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="E-Mail"
+                    Text="{loc:Tr Contact_Email}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="E-Mail-Adresse eingeben"
+                    Placeholder="{loc:Tr Contact_EmailPlaceholder}"
                     Keyboard="Email"
                     Text="{Binding Email}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Telefon"
+                    Text="{loc:Tr Contact_Phone}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Telefonnummer eingeben"
+                    Placeholder="{loc:Tr Contact_PhonePlaceholder}"
                     Keyboard="Telephone"
                     Text="{Binding Phone}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Mobil"
+                    Text="{loc:Tr Contact_Mobile}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Mobilnummer eingeben"
+                    Placeholder="{loc:Tr Contact_MobilePlaceholder}"
                     Keyboard="Telephone"
                     Text="{Binding Mobile}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Webseite"
+                    Text="{loc:Tr Contact_Website}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Webseite eingeben"
+                    Placeholder="{loc:Tr Contact_WebsitePlaceholder}"
                     Keyboard="Url"
                     Text="{Binding Website}" />
             </VerticalStackLayout>

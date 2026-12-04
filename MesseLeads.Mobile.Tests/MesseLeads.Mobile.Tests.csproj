@@ -17,11 +17,30 @@
   <ItemGroup>
     <Compile Include="..\MesseLeads.Mobile\Services\VCardParserService.cs" Link="Services\VCardParserService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\QrContactData.cs" Link="Models\QrContactData.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadCompleteness.cs" Link="Models\LeadCompleteness.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalLead.cs" Link="Models\LocalLead.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalSelection.cs" Link="Models\LocalSelection.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\SyncBackoff.cs" Link="Models\SyncBackoff.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\PendingUploadCounts.cs" Link="Models\PendingUploadCounts.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\SyncFailure.cs" Link="Models\SyncFailure.cs" />
+    <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppLanguage.cs" Link="Localization\AppLanguage.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\MasterDataLabels.cs" Link="Localization\MasterDataLabels.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.cs" Link="Localization\AppTexts.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Common.cs" Link="Localization\AppTexts.Common.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Login.cs" Link="Localization\AppTexts.Login.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Home.cs" Link="Localization\AppTexts.Home.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Leads.cs" Link="Localization\AppTexts.Leads.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Wizard.cs" Link="Localization\AppTexts.Wizard.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Sync.cs" Link="Localization\AppTexts.Sync.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Settings.cs" Link="Localization\AppTexts.Settings.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <!-- Nur wegen der Attribute an LocalLead; die Datenbank selbst kommt hier nicht vor. -->
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>

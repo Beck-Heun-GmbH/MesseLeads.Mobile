@@ -37,6 +37,16 @@
 		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
 		<ApplicationVersion>3</ApplicationVersion>
 
+		<!-- Das MAUI-SDK leitet PackageVersion aus ApplicationDisplayVersion ab,
+		     aber nur fuer Android, iOS und Mac Catalyst. Beim Windows-Ziel bleibt
+		     der SDK-Standard 1.0.0 stehen. NuGet verlangt ueber alle
+		     Zielframeworks denselben Wert und bricht sonst mit NU1105 ab - und
+		     zwar erst beim Restore, also unsichtbar, solange eine
+		     project.assets.json aus einem frueheren Lauf herumliegt.
+		     Hier abgeleitet statt fest eingetragen, damit die Versionsnummer
+		     weiterhin nur an einer Stelle steht. -->
+		<PackageVersion>$(ApplicationDisplayVersion)</PackageVersion>
+
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
 

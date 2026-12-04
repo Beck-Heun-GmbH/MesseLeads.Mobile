@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.CropImageStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
 
     <VerticalStackLayout Spacing="16">
 
@@ -16,7 +17,7 @@
             <VerticalStackLayout Spacing="16">
 
                 <Label
-                    Text="Foto zuschneiden"
+                    Text="{loc:Tr Crop_Title}"
                     FontSize="21"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -109,11 +110,11 @@
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
                 <Button
-                    Text="Zuschneiden und analysieren"
+                    Text="{loc:Tr Crop_Apply}"
                     Command="{Binding CropBusinessCardImageCommand}" />
 
                 <Button
-                    Text="Original analysieren"
+                    Text="{loc:Tr Crop_UseOriginal}"
                     Command="{Binding UseOriginalBusinessCardImageCommand}"
                     BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                     TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />

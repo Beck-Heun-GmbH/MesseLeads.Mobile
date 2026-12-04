@@ -1,4 +1,5 @@
-using System.Net;
+﻿using System.Net;
+using MesseLeads.Mobile.Localization;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -9,7 +10,7 @@ namespace MesseLeads.Mobile.Services;
 public sealed class SessionExpiredException : Exception
 {
     public SessionExpiredException()
-        : base("Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.")
+        : base(LocalizationService.Current.Get("Common_SessionExpired"))
     {
     }
 }

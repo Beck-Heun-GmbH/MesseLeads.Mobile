@@ -14,6 +14,7 @@ public sealed class AppStartupService
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly LocalLeadService _localLeadService;
     private readonly SyncHistoryService _syncHistoryService;
+    private readonly AutoSyncService _autoSyncService;
 
     public AppStartupService(
         AuthSessionService sessionService,
@@ -21,7 +22,8 @@ public sealed class AppStartupService
         LookupSyncService lookupSyncService,
         TradeFairSelectionService tradeFairSelectionService,
         LocalLeadService localLeadService,
-        SyncHistoryService syncHistoryService)
+        SyncHistoryService syncHistoryService,
+        AutoSyncService autoSyncService)
     {
         _sessionService = sessionService;
         _navigationService = navigationService;
@@ -29,6 +31,7 @@ public sealed class AppStartupService
         _tradeFairSelectionService = tradeFairSelectionService;
         _localLeadService = localLeadService;
         _syncHistoryService = syncHistoryService;
+        _autoSyncService = autoSyncService;
     }
 
     public async Task StartAsync()
@@ -69,8 +72,50 @@ public sealed class AppStartupService
             return;
         }
 
+        // Ab hier steht ein Token bereit, also kann der automatische Abgleich
+        // auf eine Verbindung horchen.
+        StartAutoSyncSafely();
+
         RefreshLookupsInBackground(force: true);
+
         await _navigationService.GoToHomeAsync();
+    }
+
+    /// <summary>
+    /// Startet die Verbindungsüberwachung, ohne den Start zu gefährden.
+    /// </summary>
+    /// <remarks>
+    /// Eine Ausnahme an dieser Stelle landet im Catch von
+    /// <c>App.DispatchStartup</c> - und das beendet die Sitzung und schickt
+    /// den Benutzer zum Login. Fuer eine Bequemlichkeit, die im Zweifel auch
+    /// ohne Verbindungsüberwachung auskommt, ist das der falsche Preis: Der
+    /// Knopf auf der Sync-Seite tut es dann weiterhin.
+    /// </remarks>
+    private void StartAutoSyncSafely()
+    {
+        try
+        {
+            _autoSyncService.Start();
+            _autoSyncService.TriggerOnResume();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Automatischer Abgleich konnte nicht gestartet werden: " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Die App kommt wieder nach vorne.
+    /// </summary>
+    /// <remarks>
+    /// Guter Zeitpunkt fuer beides: Stammdaten auffrischen und nachsehen, ob
+    /// inzwischen offene Leads rausgehen koennen - typischerweise genau dann,
+    /// wenn jemand mit dem Geraet die Halle verlassen hat.
+    /// </remarks>
+    public async Task HandleResumeAsync()
+    {
+        await RefreshLookupsOnResumeAsync();
+        StartAutoSyncSafely();
     }
 
     /// <summary>

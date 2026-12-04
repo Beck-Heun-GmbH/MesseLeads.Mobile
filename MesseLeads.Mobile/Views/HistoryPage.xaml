@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="MesseLeads.Mobile.Views.HistoryPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
@@ -16,13 +17,13 @@
 
             <controls:AppHeaderView
                 Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                Greeting="Verlauf"
+                Greeting="{loc:Tr History_Title}"
                 Subtitle="FoxyLeads"
                 ShowBackButton="True"
                 ShowMenuButton="True"
                 HomeEnabled="True" />
 
-            <Label Text="Bereits erfasste Leads. Änderungen werden beim Speichern an den Server übertragen."
+            <Label Text="{loc:Tr History_Intro}"
                    FontSize="15"
                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
@@ -41,7 +42,7 @@
                                     </VerticalStackLayout>
 
                                     <Button Grid.Column="1"
-                                            Text="Bearbeiten"
+                                            Text="{loc:Tr Common_Edit}"
                                             HeightRequest="46"
                                             Command="{Binding Source={x:Reference Page}, Path=BindingContext.OpenCommand}"
                                             CommandParameter="{Binding .}" />

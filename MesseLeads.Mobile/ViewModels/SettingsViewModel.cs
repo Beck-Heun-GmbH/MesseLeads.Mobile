@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 
@@ -14,8 +15,12 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly LocalLeadService _localLeadService;
 
+    /// <summary>Zuletzt gezaehlte Stammdaten, um den Text nach einem
+    /// Sprachwechsel ohne erneutes Laden neu zu bilden.</summary>
+    private int? _lookupCount;
+
     [ObservableProperty]
-    private string displayName = "Benutzer";
+    private string displayName = "";
 
     [ObservableProperty]
     private string serverUrl = "https://ml.beck-heun.de:8888/";
@@ -24,7 +29,7 @@ public partial class SettingsViewModel : BaseViewModel
     private string appVersion = AppInfo.VersionString;
 
     [ObservableProperty]
-    private string lookupStatusText = "Noch nicht geladen";
+    private string lookupStatusText = "";
 
     [ObservableProperty]
     private bool hasLookupGroups;
@@ -33,7 +38,7 @@ public partial class SettingsViewModel : BaseViewModel
     private bool hasNoLookupGroups = true;
 
     [ObservableProperty]
-    private string currentTradeFairText = "Keine Messe ausgewählt";
+    private string currentTradeFairText = "";
 
     [ObservableProperty]
     private string tradeFairStatusText = "";
@@ -62,7 +67,48 @@ public partial class SettingsViewModel : BaseViewModel
         _authSessionService = authSessionService;
         _tradeFairSelectionService = tradeFairSelectionService;
         _localLeadService = localLeadService;
-        Title = "Einstellungen";
+
+        DisplayName = Texts.Get("Common_User");
+        LookupStatusText = Texts.Get("Settings_MasterDataNotLoaded");
+        CurrentTradeFairText = Texts.Get("TradeFair_None");
+        Title = Texts.Get("Settings_Title");
+    }
+
+    public bool IsGerman => Texts.Language.Code == "de";
+
+    public bool IsEnglish => Texts.Language.Code == "en";
+
+    [RelayCommand]
+    private void SelectGerman() => Texts.Set(AppLanguage.German);
+
+    [RelayCommand]
+    private void SelectEnglish() => Texts.Set(AppLanguage.English);
+
+    /// <summary>
+    /// Die Seite zeigt den Umschalter, also werden hier auch die Texte neu
+    /// gebildet, die dieses ViewModel selbst zusammensetzt.
+    /// </summary>
+    public override void ApplyLanguage()
+    {
+        Title = Texts.Get("Settings_Title");
+
+        LookupStatusText = _lookupCount is null
+            ? Texts.Get("Settings_MasterDataNotLoaded")
+            : _lookupCount == 0
+                ? Texts.Get("Settings_MasterDataNotLoaded")
+                : Texts.Format("Settings_MasterDataStoredFormat", _lookupCount);
+
+        TradeFairStatusText = TradeFairs.Count == 0
+            ? Texts.Get("TradeFair_NoneActive")
+            : Texts.Get("TradeFair_SaveHint");
+
+        OnPropertyChanged(nameof(IsGerman));
+        OnPropertyChanged(nameof(IsEnglish));
+
+        // Die Messenamen kommen aus den Stammdaten und haengen an berechneten
+        // Eigenschaften ohne eigene Benachrichtigung. Neu laden ist der
+        // kuerzeste Weg, damit Auswahl und Kopfzeile die Sprache mitmachen.
+        _ = LoadAsync();
     }
 
     public async Task LoadAsync()
@@ -70,9 +116,10 @@ public partial class SettingsViewModel : BaseViewModel
         DisplayName = await _authSessionService.GetDisplayNameAsync();
 
         var count = await _lookupSyncService.CountAsync();
+        _lookupCount = count;
         LookupStatusText = count == 0
-            ? "Noch nicht geladen"
-            : $"{count} Stammdaten lokal gespeichert";
+            ? Texts.Get("Settings_MasterDataNotLoaded")
+            : Texts.Format("Settings_MasterDataStoredFormat", count);
 
         await LoadLookupGroupsAsync();
 
@@ -82,7 +129,7 @@ public partial class SettingsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            TradeFairStatusText = "Messen konnten nicht geladen werden: " + ex.Message;
+            TradeFairStatusText = Texts.Format("TradeFair_LoadFailedFormat", ex.Message);
         }
     }
 
@@ -97,17 +144,18 @@ public partial class SettingsViewModel : BaseViewModel
         try
         {
             IsBusy = true;
-            LookupStatusText = "Stammdaten werden geladen...";
+            LookupStatusText = Texts.Get("Settings_MasterDataLoading");
 
             var count = await _lookupSyncService.DownloadAsync();
 
-            LookupStatusText = $"{count} Stammdaten heruntergeladen";
+            _lookupCount = count;
+            LookupStatusText = Texts.Format("Settings_MasterDataDownloadedFormat", count);
             await LoadLookupGroupsAsync();
             await LoadTradeFairsAsync(useServerRefresh: false);
         }
         catch (Exception ex)
         {
-            LookupStatusText = "Fehler beim Laden: " + ex.Message;
+            LookupStatusText = Texts.Format("Settings_MasterDataFailedFormat", ex.Message);
         }
         finally
         {
@@ -143,21 +191,17 @@ public partial class SettingsViewModel : BaseViewModel
             return;
         }
 
-        var pending = await _localLeadService.CountPendingUploadsAsync();
+        var pending = await _localLeadService.CountPendingAsync();
 
-        var message = pending > 0
-            ? $"Alle deine Leads, Verläufe und Fotos werden von diesem Gerät gelöscht. " +
-              $"{pending} davon sind noch nicht hochgeladen und gehen unwiderruflich verloren. " +
-              "Daten anderer Benutzer auf diesem Gerät bleiben unberührt."
-            : "Alle deine Leads, Verläufe und Fotos werden von diesem Gerät gelöscht. " +
-              "Bereits hochgeladene Leads bleiben auf dem Server erhalten. " +
-              "Daten anderer Benutzer auf diesem Gerät bleiben unberührt.";
+        var message = pending.HasAny
+            ? Texts.Format("Settings_OwnDataDeleteQuestionPendingFormat", pending.Describe(Texts.Language))
+            : Texts.Get("Settings_OwnDataDeleteQuestion");
 
         var confirmed = await Shell.Current.DisplayAlertAsync(
-            "Eigene Daten löschen",
+            Texts.Get("Settings_OwnDataDelete"),
             message,
-            "Löschen",
-            "Abbrechen");
+            Texts.Get("Common_Delete"),
+            Texts.Get("Common_Cancel"));
 
         if (!confirmed)
         {
@@ -172,14 +216,14 @@ public partial class SettingsViewModel : BaseViewModel
 
             DeleteOwnDataStatusText = deleted switch
             {
-                0 => "Es waren keine eigenen Daten auf diesem Gerät.",
-                1 => "1 Lead von diesem Gerät gelöscht.",
-                _ => $"{deleted} Leads von diesem Gerät gelöscht."
+                0 => Texts.Get("Settings_OwnDataDeletedNone"),
+                1 => Texts.Get("Settings_OwnDataDeletedOne"),
+                _ => Texts.Format("Settings_OwnDataDeletedFormat", deleted)
             };
         }
         catch (Exception ex)
         {
-            DeleteOwnDataStatusText = "Löschen fehlgeschlagen: " + ex.Message;
+            DeleteOwnDataStatusText = Texts.Format("Settings_OwnDataDeleteFailedFormat", ex.Message);
         }
         finally
         {
@@ -219,12 +263,12 @@ public partial class SettingsViewModel : BaseViewModel
         try
         {
             IsBusy = true;
-            TradeFairStatusText = "Messen werden geladen...";
+            TradeFairStatusText = Texts.Get("TradeFair_Loading");
             await LoadTradeFairsAsync(useServerRefresh: true);
         }
         catch (Exception ex)
         {
-            TradeFairStatusText = "Messen konnten nicht geladen werden: " + ex.Message;
+            TradeFairStatusText = Texts.Format("TradeFair_LoadFailedFormat", ex.Message);
         }
         finally
         {
@@ -237,19 +281,19 @@ public partial class SettingsViewModel : BaseViewModel
     {
         if (SelectedTradeFair is null)
         {
-            TradeFairStatusText = "Bitte eine Messe auswählen.";
+            TradeFairStatusText = Texts.Get("TradeFair_PleaseSelect");
             return;
         }
 
         await _tradeFairSelectionService.SaveSelectionAsync(SelectedTradeFair);
-        CurrentTradeFairText = SelectedTradeFair.Label;
-        TradeFairStatusText = "Aktive Messe gespeichert. Neue Leads werden dieser Messe zugeordnet.";
+        CurrentTradeFairText = SelectedTradeFair.DisplayLabel;
+        TradeFairStatusText = Texts.Get("TradeFair_Saved");
     }
 
     private async Task LoadTradeFairsAsync(bool useServerRefresh = false)
     {
         var currentSelection = await _tradeFairSelectionService.GetSelectedAsync();
-        CurrentTradeFairText = currentSelection?.Label ?? "Keine Messe ausgewählt";
+        CurrentTradeFairText = currentSelection?.DisplayLabel ?? Texts.Get("TradeFair_None");
 
         List<TradeFairSelection> tradeFairs;
 
@@ -279,7 +323,7 @@ public partial class SettingsViewModel : BaseViewModel
             TradeFairs.FirstOrDefault();
 
         TradeFairStatusText = TradeFairs.Count == 0
-            ? "Keine aktive Messe verfügbar."
-            : "Wähle eine Messe und speichere sie für neue Leads.";
+            ? Texts.Get("TradeFair_NoneActive")
+            : Texts.Get("TradeFair_SaveHint");
     }
 }

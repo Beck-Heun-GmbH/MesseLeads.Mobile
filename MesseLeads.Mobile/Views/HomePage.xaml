@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     x:DataType="viewModels:HomeViewModel"
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
@@ -50,10 +51,11 @@
 
                 <controls:AppHeaderView
                     Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                    Greeting="{Binding DisplayName, StringFormat='Hallo {0} 👋'}"
+                    Greeting="{loc:TrFormat Key=Home_GreetingFormat, Path=DisplayName}"
                     Subtitle="{Binding TradeFairHeaderText}"
                     ShowBackButton="False"
                     ShowMenuButton="True"
+                    ShowLanguageSwitch="True"
                     HomeEnabled="False"
                     MenuCommand="{Binding OpenMenuCommand}" />
 
@@ -262,7 +264,7 @@
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2">
                             <Label
-                                Text="Fremde Leads auf diesem Gerät"
+                                Text="{loc:Tr Home_ForeignLeads}"
                                 FontSize="16"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
@@ -278,13 +280,13 @@
                 <!-- Hauptaktionen -->
                 <VerticalStackLayout Spacing="8">
                     <Label
-                        Text="Wie möchtest du den Lead erfassen?"
+                        Text="{loc:Tr Home_HowToCapture}"
                         FontSize="{OnIdiom Phone=22, Tablet=28, Desktop=28}"
                         FontAttributes="Bold"
                         TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                     <Label
-                        Text="Wähle den passenden Erfassungsweg für den Messekontakt."
+                        Text="{loc:Tr Home_HowToCaptureHint}"
                         FontSize="15"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
@@ -327,13 +329,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Visitenkarte fotografieren"
+                                    Text="{loc:Tr Start_PhotoTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Kamera direkt öffnen und Daten erkennen."
+                                    Text="{loc:Tr Start_PhotoHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -372,13 +374,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Bild auswählen"
+                                    Text="{loc:Tr Start_GalleryTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Foto aus der Galerie übernehmen."
+                                    Text="{loc:Tr Start_GalleryHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -419,13 +421,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="QR-Code scannen"
+                                    Text="{loc:Tr Start_QrTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="QR-Code lesen und Lead direkt vorbereiten."
+                                    Text="{loc:Tr Start_QrHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -466,13 +468,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Manuell erfassen"
+                                    Text="{loc:Tr Start_ManualTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Lead ohne Foto oder QR-Code anlegen."
+                                    Text="{loc:Tr Start_ManualHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>

@@ -6,6 +6,7 @@
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     x:DataType="viewModels:SettingsViewModel"
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
@@ -15,22 +16,23 @@
 
             <controls:AppHeaderView
                 Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                Greeting="Einstellungen"
+                Greeting="{loc:Tr Settings_Title}"
                 Subtitle="{Binding CurrentTradeFairText, StringFormat='FoxyLeads · {0}'}"
                 ShowBackButton="True"
                 ShowMenuButton="True"
+                ShowLanguageSwitch="True"
                 HomeEnabled="True" />
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Benutzer" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Common_User}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label Text="{Binding DisplayName}" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Server" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Settings_Server}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label Text="{Binding ServerUrl}" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
             </Border>
@@ -38,7 +40,7 @@
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="Aktive Messe" FontAttributes="Bold" FontSize="19" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                        <Label Text="{loc:Tr Settings_ActiveTradeFair}" FontAttributes="Bold" FontSize="19" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                         <Label Text="{Binding CurrentTradeFairText}" FontSize="15" TextColor="#004D9D" />
                         <Label Text="{Binding TradeFairStatusText}" FontSize="13" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     </VerticalStackLayout>
@@ -57,37 +59,59 @@
                             ItemDisplayBinding="{Binding DisplayName}"
                             SelectedItem="{Binding SelectedTradeFair, Mode=TwoWay}"
                             TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
-                            Title="Messe auswählen" />
+                            Title="{loc:Tr TradeFair_Select}" />
                     </Border>
 
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <Button
-                            Text="Aktualisieren"
+                            Text="{loc:Tr Common_Refresh}"
                             BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                             TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
                             Command="{Binding RefreshTradeFairsCommand}" />
 
                         <Button
                             Grid.Column="1"
-                            Text="Messe speichern"
+                            Text="{loc:Tr TradeFair_Save}"
                             Command="{Binding SaveTradeFairCommand}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{loc:Tr Language_Switch}" FontAttributes="Bold" FontSize="19" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Language_Hint}" FontSize="13" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <Button
+                            Text="{loc:Tr Language_German}"
+                            Command="{Binding SelectGermanCommand}"
+                            BackgroundColor="{Binding IsGerman, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{Binding IsGerman, Converter={StaticResource SelectionTextColorConverter}}" />
+
+                        <Button
+                            Grid.Column="1"
+                            Text="{loc:Tr Language_English}"
+                            Command="{Binding SelectEnglishCommand}"
+                            BackgroundColor="{Binding IsEnglish, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{Binding IsEnglish, Converter={StaticResource SelectionTextColorConverter}}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Version" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Settings_Version}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label Text="{Binding AppVersion}" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="14">
-                    <Label Text="Stammdaten" FontAttributes="Bold" FontSize="19" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Settings_MasterData}" FontAttributes="Bold" FontSize="19" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label Text="{Binding LookupStatusText}" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
-                    <Button Text="Stammdaten herunterladen" Command="{Binding DownloadLookupsCommand}" />
+                    <Button Text="{loc:Tr Settings_MasterDataDownload}" Command="{Binding DownloadLookupsCommand}" />
 
                     <Border
                         Padding="12"
@@ -98,7 +122,7 @@
                         IsVisible="{Binding HasNoLookupGroups}">
 
                         <Label
-                            Text="Noch keine Stammdaten auf diesem Gerät."
+                            Text="{loc:Tr Settings_MasterDataNone}"
                             FontSize="13"
                             TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     </Border>
@@ -122,26 +146,26 @@
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Datenschutz" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Settings_Privacy}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Button
-                        Text="Datenschutzerklärung öffnen"
+                        Text="{loc:Tr Privacy_Open}"
                         Clicked="OnPrivacyPolicyClicked"
-                        SemanticProperties.Hint="Öffnet Informationen zur Datenverarbeitung und zu deinen Datenschutzrechten im Browser." />
-                    <Label Text="Datenschutz- und Löschanfragen: info@beck-heun.de" FontSize="13" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        SemanticProperties.Hint="{loc:Tr Settings_PrivacyHint}" />
+                    <Label Text="{loc:Tr Settings_PrivacyContact}" FontSize="13" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Eigene Daten" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label Text="{loc:Tr Settings_OwnData}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     <Label
-                        Text="Löscht deine Leads, Verläufe und Fotos von diesem Gerät. Daten anderer Benutzer bleiben unberührt, und bereits hochgeladene Leads bleiben auf dem Server. Zum Wechseln des Benutzers genügt Abmelden – dabei wird nichts gelöscht."
+                        Text="{loc:Tr Settings_OwnDataText}"
                         FontSize="13"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     <Button
-                        Text="Eigene Daten löschen"
+                        Text="{loc:Tr Settings_OwnDataDelete}"
                         Command="{Binding DeleteOwnDataCommand}"
-                        SemanticProperties.Hint="Löscht alle eigenen Leads, Verläufe und Fotos von diesem Gerät." />
+                        SemanticProperties.Hint="{loc:Tr Settings_OwnDataDeleteHint}" />
                     <Label
                         Text="{Binding DeleteOwnDataStatusText}"
                         FontSize="13"
@@ -149,7 +173,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Button Text="Abmelden" BackgroundColor="#CD1719" TextColor="White" Command="{Binding LogoutCommand}" />
+            <Button Text="{loc:Tr Settings_Logout}" BackgroundColor="#CD1719" TextColor="White" Command="{Binding LogoutCommand}" />
 
         </VerticalStackLayout>
     </ScrollView>

@@ -1,4 +1,5 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -31,8 +32,8 @@ public sealed class LocalAiService : ILocalAiService
             return new BusinessCardAiResult
             {
                 RawText = ocrText ?? "",
-                Engine = "Keine Eingabe",
-                DiagnosticError = "Es wurde kein OCR-Text übergeben."
+                Engine = LocalizationService.Current.Get("Analysis_EngineNoInput"),
+                DiagnosticError = LocalizationService.Current.Get("Analysis_NoOcrText")
             };
         }
 
@@ -70,7 +71,7 @@ public sealed class LocalAiService : ILocalAiService
         var state = await _modelService.GetStateAsync(cancellationToken);
         totalWatch.Stop();
 
-        result.Engine = "Lokale Regeln (Runtime nicht verfügbar)";
+        result.Engine = LocalizationService.Current.Get("Analysis_EngineLocalRules");
         result.NativeRuntimeAvailable = false;
         result.UsedFallback = true;
         result.ModelStatus = state.StatusText;

@@ -12,7 +12,7 @@ public partial class NewLeadStartViewModel : BaseViewModel
         INavigationService navigationService)
     {
         _navigationService = navigationService;
-        Title = "Neuer Lead";
+        Title = Texts.Get("Start_NewLead");
     }
 
     [RelayCommand]

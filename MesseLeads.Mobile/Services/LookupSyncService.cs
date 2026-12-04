@@ -67,12 +67,17 @@ public sealed class LookupSyncService
                     Group = item.Group,
                     Key = item.Key,
                     Label = item.Label,
+                    LabelEn = item.LabelEn,
                     SortOrder = item.SortOrder,
                     Description = item.Description,
+                    DescriptionEn = item.DescriptionEn,
                     FieldType = item.FieldType,
                     Options = LocalLookupItem.JoinOptions(item.Options),
+                    OptionsEn = LocalLookupItem.JoinOptionsKeepEmpty(item.OptionsEn),
                     OptionA = item.OptionA,
+                    OptionAEn = item.OptionAEn,
                     OptionB = item.OptionB,
+                    OptionBEn = item.OptionBEn,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }
@@ -91,8 +96,10 @@ public sealed class LookupSyncService
                     TradeFairKey = group.TradeFairKey,
                     Key = group.Key,
                     Label = group.Label,
+                    LabelEn = group.LabelEn,
                     SortOrder = group.SortOrder,
                     Description = group.Description,
+                    DescriptionEn = group.DescriptionEn,
                     IsSingleSelection = group.IsSingleSelection,
                     UpdatedUtc = DateTime.UtcNow
                 });

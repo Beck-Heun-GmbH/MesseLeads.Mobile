@@ -3,6 +3,7 @@
     x:Class="MesseLeads.Mobile.Views.NewLeadStartPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
     x:DataType="viewModels:NewLeadStartViewModel"
@@ -21,19 +22,19 @@
 
                 <controls:AppHeaderView
                     Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                    Greeting="Lead erfassen"
+                    Greeting="{loc:Tr Start_Title}"
                     Subtitle="FoxyLeads"
                     ShowBackButton="True"
                     ShowMenuButton="True"
                     HomeEnabled="True" />
 
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Wie möchtest du beginnen?"
+                    <Label Text="{loc:Tr Start_HowToBegin}"
                            FontSize="{OnIdiom Phone=26, Tablet=32, Desktop=32}"
                            FontAttributes="Bold"
                            TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
-                    <Label Text="Wähle den passenden Startpunkt für den neuen Messekontakt."
+                    <Label Text="{loc:Tr Start_HowToBeginHint}"
                            FontSize="15"
                            TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
@@ -49,8 +50,8 @@
                                 <Label Text="📷" FontSize="28" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
-                                <Label Text="Visitenkarte fotografieren" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-                                <Label Text="Kamera direkt öffnen und Daten automatisch erkennen." FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                <Label Text="{loc:Tr Start_PhotoTitle}" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                <Label Text="{loc:Tr Start_PhotoHintLong}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -64,8 +65,8 @@
                                 <Label Text="🖼" FontSize="28" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
-                                <Label Text="Bild auswählen" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-                                <Label Text="Foto aus der Galerie übernehmen und analysieren." FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                <Label Text="{loc:Tr Start_GalleryTitle}" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                <Label Text="{loc:Tr Start_GalleryHintLong}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -79,8 +80,8 @@
                                 <Label Text="▦" FontSize="32" FontAttributes="Bold" TextColor="#004D9D" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
-                                <Label Text="QR-Code scannen" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-                                <Label Text="QR-Code lesen und Lead direkt vorbereiten." FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                <Label Text="{loc:Tr Start_QrTitle}" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                <Label Text="{loc:Tr Start_QrHint}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -94,15 +95,15 @@
                                 <Label Text="✎" FontSize="30" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
-                                <Label Text="Manuell erfassen" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-                                <Label Text="Lead ohne Foto oder QR-Code anlegen." FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                <Label Text="{loc:Tr Start_ManualTitle}" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                <Label Text="{loc:Tr Start_ManualHint}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
 
                 </VerticalStackLayout>
 
-                <Button Text="Abbrechen" BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}" TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" Command="{Binding CancelCommand}" />
+                <Button Text="{loc:Tr Common_Cancel}" BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}" TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" Command="{Binding CancelCommand}" />
 
             </VerticalStackLayout>
         </ScrollView>

@@ -29,14 +29,22 @@ public sealed class LocalDatabaseService
         await _database.CreateTableAsync<LocalSyncHistory>();
         await EnsureColumnAsync(_database, "LocalLead", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLead", "OwnerKey", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLead", "NextRetryUtc", "INTEGER");
         await EnsureColumnAsync(_database, "LocalSyncHistory", "OwnerKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "FieldType", "INTEGER");
         await EnsureColumnAsync(_database, "LocalLookupItem", "Options", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "OptionA", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "OptionB", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "LabelEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "DescriptionEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "OptionsEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "OptionAEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupItem", "OptionBEn", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupGroup", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupGroup", "IsSingleSelection", "INTEGER");
+        await EnsureColumnAsync(_database, "LocalLookupGroup", "LabelEn", "TEXT");
+        await EnsureColumnAsync(_database, "LocalLookupGroup", "DescriptionEn", "TEXT");
 
         return _database;
     }

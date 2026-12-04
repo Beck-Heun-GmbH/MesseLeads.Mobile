@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.AddressStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
 
     <Border
         Padding="20"
@@ -14,53 +15,53 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
-                Text="Adresse"
+                Text="{loc:Tr Contact_Address}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 <!-- TEST -->
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Straße und Hausnummer"
+                    Text="{loc:Tr Contact_Street}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Straße und Hausnummer eingeben"
+                    Placeholder="{loc:Tr Contact_StreetPlaceholder}"
                     Text="{Binding Street}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="PLZ"
+                    Text="{loc:Tr Contact_PostalCode}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Postleitzahl eingeben"
+                    Placeholder="{loc:Tr Contact_PostalCodePlaceholder}"
                     Keyboard="Numeric"
                     Text="{Binding ZipCode}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Ort"
+                    Text="{loc:Tr Contact_City}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Ort eingeben"
+                    Placeholder="{loc:Tr Contact_CityPlaceholder}"
                     Text="{Binding City}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
                 <Label
-                    Text="Land"
+                    Text="{loc:Tr Contact_Country}"
                     FontSize="13"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 <Entry
-                    Placeholder="Land eingeben"
+                    Placeholder="{loc:Tr Contact_CountryPlaceholder}"
                     Text="{Binding Country}" />
             </VerticalStackLayout>
 

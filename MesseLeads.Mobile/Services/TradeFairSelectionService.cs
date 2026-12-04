@@ -1,7 +1,8 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text.Json;
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Dtos;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -10,6 +11,7 @@ public sealed class TradeFairSelectionService
 {
     private const string SelectedTradeFairKey = "selected_trade_fair_key";
     private const string SelectedTradeFairLabel = "selected_trade_fair_label";
+    private const string SelectedTradeFairLabelEn = "selected_trade_fair_label_en";
     private const string TradeFairGroup = "TradeFair";
 
     private readonly HttpClient _client;
@@ -43,7 +45,8 @@ public sealed class TradeFairSelectionService
         return new TradeFairSelection
         {
             Key = key,
-            Label = label
+            Label = label,
+            LabelEn = await SecureStorage.GetAsync(SelectedTradeFairLabelEn)
         };
     }
 
@@ -52,11 +55,16 @@ public sealed class TradeFairSelectionService
         if (string.IsNullOrWhiteSpace(selection.Key) ||
             string.IsNullOrWhiteSpace(selection.Label))
         {
-            throw new InvalidOperationException("Bitte eine gültige Messe auswählen.");
+            throw new InvalidOperationException(
+                LocalizationService.Current.Get("TradeFair_PleaseSelect"));
         }
 
         await SecureStorage.SetAsync(SelectedTradeFairKey, selection.Key);
         await SecureStorage.SetAsync(SelectedTradeFairLabel, selection.Label);
+
+        // Leer gepflegt: der alte Wert darf nicht stehen bleiben, sonst zeigt
+        // die englische Oberflaeche den Namen einer frueheren Messe.
+        await SecureStorage.SetAsync(SelectedTradeFairLabelEn, selection.LabelEn ?? "");
     }
 
     public async Task<List<TradeFairSelection>> GetLocalTradeFairsAsync()
@@ -110,8 +118,10 @@ public sealed class TradeFairSelectionService
                     Group = TradeFairGroup,
                     Key = item.Key,
                     Label = item.Label,
+                    LabelEn = item.LabelEn,
                     SortOrder = item.SortOrder,
                     Description = item.Description,
+                    DescriptionEn = item.DescriptionEn,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }
@@ -120,7 +130,8 @@ public sealed class TradeFairSelectionService
         return items.Select(x => new TradeFairSelection
         {
             Key = x.Key,
-            Label = x.Label
+            Label = x.Label,
+            LabelEn = x.LabelEn
         }).ToList();
     }
 
@@ -139,7 +150,7 @@ public sealed class TradeFairSelectionService
     public async Task<string> GetSelectedLabelOrFallbackAsync()
     {
         var selected = await GetSelectedAsync();
-        return selected?.Label ?? "Messe auswählen";
+        return selected?.DisplayLabel ?? LocalizationService.Current.Get("TradeFair_Select");
     }
 
     private static TradeFairSelection ToSelection(LocalLookupItem item)
@@ -147,7 +158,8 @@ public sealed class TradeFairSelectionService
         return new TradeFairSelection
         {
             Key = item.Key,
-            Label = item.Label
+            Label = item.Label,
+            LabelEn = item.LabelEn
         };
     }
 }

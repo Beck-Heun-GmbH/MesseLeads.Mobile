@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 
@@ -11,12 +12,30 @@ public partial class SyncViewModel : BaseViewModel
     private readonly LocalLeadService _localLeadService;
     private readonly LeadSyncService _leadSyncService;
     private readonly SyncHistoryService _syncHistoryService;
+    private readonly INavigationService _navigationService;
+
+    private CancellationTokenSource? _syncCts;
 
     [ObservableProperty]
-    private string pendingText = "Wird geladen...";
+    private string pendingText = "";
 
     [ObservableProperty]
     private string resultText = "";
+
+    [ObservableProperty]
+    private bool hasResult;
+
+    [ObservableProperty]
+    private string progressText = "";
+
+    [ObservableProperty]
+    private double progressFraction;
+
+    [ObservableProperty]
+    private bool showProgressBar;
+
+    [ObservableProperty]
+    private bool isCancelling;
 
     [ObservableProperty]
     private bool hasHistory;
@@ -24,26 +43,35 @@ public partial class SyncViewModel : BaseViewModel
     [ObservableProperty]
     private bool hasNoHistory = true;
 
+    [ObservableProperty]
+    private bool hasErrors;
+
     public ObservableCollection<SyncHistoryListItem> History { get; } = [];
+
+    public ObservableCollection<SyncErrorListItem> Errors { get; } = [];
 
     public SyncViewModel(
         LocalLeadService localLeadService,
         LeadSyncService leadSyncService,
-        SyncHistoryService syncHistoryService)
+        SyncHistoryService syncHistoryService,
+        INavigationService navigationService)
     {
         _localLeadService = localLeadService;
         _leadSyncService = leadSyncService;
         _syncHistoryService = syncHistoryService;
-        Title = "Synchronisation";
+        _navigationService = navigationService;
+
+        PendingText = Texts.Get("Common_Loading");
+        Title = Texts.Get("Sync_Title");
     }
 
     public async Task LoadAsync()
     {
-        var pending = await _localLeadService.CountPendingUploadsAsync();
+        var pending = await _localLeadService.CountPendingAsync();
 
-        PendingText = pending == 0
-            ? "Keine offenen Uploads."
-            : $"{pending} Upload(s) warten.";
+        PendingText = pending.HasAny
+            ? Texts.Format("Sync_PendingFormat", pending.Describe(Texts.Language))
+            : Texts.Get("Sync_NothingPending");
 
         await LoadHistoryAsync();
     }
@@ -56,24 +84,115 @@ public partial class SyncViewModel : BaseViewModel
             return;
         }
 
+        _syncCts?.Dispose();
+        _syncCts = new CancellationTokenSource();
+
         try
         {
             IsBusy = true;
-            ResultText = "Synchronisation läuft...";
+            IsCancelling = false;
+            HasResult = false;
+            ResultText = "";
+            Errors.Clear();
+            HasErrors = false;
+            ProgressFraction = 0d;
+            ShowProgressBar = false;
+            ProgressText = Texts.Get("Sync_Preparing");
 
-            var result = await _leadSyncService.SyncPendingAsync("Manuell");
+            // Auf dem UI-Thread erzeugt, deshalb kommen die Meldungen auch dort
+            // an und duerfen direkt in die gebundenen Eigenschaften schreiben.
+            var progress = new Progress<LeadSyncProgress>(OnProgress);
+
+            var result = await _leadSyncService.SyncPendingAsync(
+                LeadSyncTrigger.Manual,
+                progress,
+                cancellationToken: _syncCts.Token);
 
             ResultText = result.Message;
+            HasResult = true;
+            ShowErrors(result.Errors);
+
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            ResultText = "Fehler: " + ex.Message;
+            ResultText = Texts.Format("Common_ErrorFormat", ex.Message);
+            HasResult = true;
         }
         finally
         {
             IsBusy = false;
+            IsCancelling = false;
+            ShowProgressBar = false;
+            ProgressText = "";
         }
+    }
+
+    /// <summary>
+    /// Bricht den laufenden Durchgang ab.
+    /// </summary>
+    /// <remarks>
+    /// Beendet auch den Aufruf, der gerade unterwegs ist - sonst haette der
+    /// Knopf bei genau dem Problem keine Wirkung, wegen dem man ihn drueckt:
+    /// einer Leitung, die nicht antwortet. Ein dabei abgeschnittener Lead kann
+    /// den Server erreicht haben, ohne dass die App die Server-Kennung
+    /// mitbekommt. Er geht beim naechsten Lauf erneut raus und landet dort
+    /// ueber seine <c>MobileLocalId</c> auf demselben Datensatz.
+    /// </remarks>
+    [RelayCommand]
+    private void Cancel()
+    {
+        if (_syncCts is null || _syncCts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        IsCancelling = true;
+        ProgressText = Texts.Get("Sync_Cancelling");
+        _syncCts.Cancel();
+    }
+
+    [RelayCommand]
+    private async Task OpenLeadAsync(SyncErrorListItem? item)
+    {
+        if (item?.LeadLocalId is null)
+        {
+            return;
+        }
+
+        await _navigationService.GoToLeadWizardAsync(item.LeadLocalId.Value, LeadStartMode.Manual);
+    }
+
+    private void OnProgress(LeadSyncProgress progress)
+    {
+        if (IsCancelling)
+        {
+            return;
+        }
+
+        ProgressText = progress.Text;
+        ProgressFraction = progress.Fraction;
+        ShowProgressBar = progress.Total > 0;
+    }
+
+    private void ShowErrors(IReadOnlyList<LeadSyncError> errors)
+    {
+        Errors.Clear();
+
+        // Mehr als eine Handvoll liest ohnehin niemand durch; was dauerhaft
+        // offen ist, steht am Entwurf selbst.
+        foreach (var error in errors.Take(10))
+        {
+            Errors.Add(new SyncErrorListItem
+            {
+                LeadLocalId = error.LeadLocalId,
+                Title = error.Title,
+                Message = error.Message,
+                CanOpen = error.LeadLocalId is not null
+            });
+        }
+
+        HasErrors = Errors.Count > 0;
     }
 
     private async Task LoadHistoryAsync()
@@ -92,6 +211,14 @@ public partial class SyncViewModel : BaseViewModel
     }
 }
 
+public sealed class SyncErrorListItem
+{
+    public required Guid? LeadLocalId { get; init; }
+    public required string Title { get; init; }
+    public required string Message { get; init; }
+    public required bool CanOpen { get; init; }
+}
+
 public sealed class SyncHistoryListItem
 {
     public required string StatusText { get; init; }
@@ -99,41 +226,47 @@ public sealed class SyncHistoryListItem
     public required string TimeText { get; init; }
     public required string DetailText { get; init; }
     public required string Message { get; init; }
-    public required Color AccentColor { get; init; }
-    public required Color BackgroundColor { get; init; }
+
+    /// <summary>
+    /// Steuert die Einfaerbung der Karte.
+    /// </summary>
+    /// <remarks>
+    /// Die Farben selbst stehen in der XAML, weil sie je nach Hell- und
+    /// Dunkelmodus verschieden ausfallen muessen. Hier festgelegt, blieben sie
+    /// beim Wechsel des Systemdesigns stehen - im Dunkelmodus stand weisse
+    /// Schrift auf hellgruenem Grund.
+    /// </remarks>
+    public required bool IsSuccess { get; init; }
 
     public static SyncHistoryListItem From(LocalSyncHistory entry)
     {
         var localStarted = entry.StartedUtc.ToLocalTime();
         var duration = entry.FinishedUtc - entry.StartedUtc;
+        var texts = LocalizationService.Current;
+
         var durationText = duration.TotalSeconds < 1
-            ? "unter 1 s"
-            : $"{duration.TotalSeconds:0} s";
+            ? texts.Get("Sync_DurationUnderOneSecond")
+            : texts.Format("Sync_DurationSecondsFormat", duration.TotalSeconds.ToString("0"));
 
         var detailParts = new List<string>
         {
-            $"Leads: {entry.LeadSynced}/{entry.LeadTotal}",
-            $"Bilder: {entry.ImageSynced}"
+            texts.Format("Sync_LeadsFormat", entry.LeadSynced, entry.LeadTotal),
+            texts.Format("Sync_ImagesFormat", entry.ImageSynced)
         };
 
         if (entry.LeadFailed > 0 || entry.ImageFailed > 0)
         {
-            detailParts.Add($"Fehler: {entry.LeadFailed + entry.ImageFailed}");
+            detailParts.Add(texts.Format("Sync_FailedFormat", entry.LeadFailed + entry.ImageFailed));
         }
 
         return new SyncHistoryListItem
         {
-            StatusText = entry.Success ? "Erfolgreich" : "Fehler",
-            TriggerText = entry.Trigger,
+            StatusText = texts.Get(entry.Success ? "Common_Success" : "Common_Error"),
+            TriggerText = LeadSyncTrigger.Describe(entry.Trigger),
             TimeText = $"{localStarted:dd.MM.yyyy HH:mm} · {durationText}",
             DetailText = string.Join(" · ", detailParts),
             Message = entry.Message,
-            AccentColor = entry.Success
-                ? Color.FromArgb("#188047")
-                : Color.FromArgb("#A45B00"),
-            BackgroundColor = entry.Success
-                ? Color.FromArgb("#EAF8EF")
-                : Color.FromArgb("#FFF7E2")
+            IsSuccess = entry.Success
         };
     }
 }

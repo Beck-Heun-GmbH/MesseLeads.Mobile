@@ -1,4 +1,6 @@
-﻿namespace MesseLeads.Mobile.Controls;
+﻿using MesseLeads.Mobile.Localization;
+
+namespace MesseLeads.Mobile.Controls;
 
 public partial class AppHeaderView : ContentView
 {
@@ -16,6 +18,14 @@ public partial class AppHeaderView : ContentView
 
     public static readonly BindableProperty HomeEnabledProperty =
         BindableProperty.Create(nameof(HomeEnabled), typeof(bool), typeof(AppHeaderView), true);
+
+    /// <summary>
+    /// Zeigt den Sprachumschalter in der Kopfzeile. Absichtlich nicht auf
+    /// jeder Seite: waehrend der Erfassung wuerde ein Wechsel mitten im
+    /// Wizard die bereits aufgebauten Schritte nicht mehr erreichen.
+    /// </summary>
+    public static readonly BindableProperty ShowLanguageSwitchProperty =
+        BindableProperty.Create(nameof(ShowLanguageSwitch), typeof(bool), typeof(AppHeaderView), false);
 
     public static readonly BindableProperty MenuCommandProperty =
         BindableProperty.Create(nameof(MenuCommand), typeof(Command), typeof(AppHeaderView));
@@ -50,6 +60,12 @@ public partial class AppHeaderView : ContentView
         set => SetValue(HomeEnabledProperty, value);
     }
 
+    public bool ShowLanguageSwitch
+    {
+        get => (bool)GetValue(ShowLanguageSwitchProperty);
+        set => SetValue(ShowLanguageSwitchProperty, value);
+    }
+
     public Command? MenuCommand
     {
         get => (Command?)GetValue(MenuCommandProperty);
@@ -78,37 +94,43 @@ public partial class AppHeaderView : ContentView
 
     private async void OnMenuTapped(object? sender, TappedEventArgs e)
     {
+        var texts = LocalizationService.Current;
+
+        var drafts = texts.Get("Menu_Drafts");
+        var history = texts.Get("Menu_History");
+        var sync = texts.Get("Menu_Sync");
+        var settings = texts.Get("Menu_Settings");
+        var home = texts.Get("Menu_Home");
+
         var action = await Shell.Current.DisplayActionSheetAsync(
-            "FoxyLeads",
-            "Abbrechen",
+            texts.Get("App_Name"),
+            texts.Get("Common_Cancel"),
             null,
-            "Entwürfe öffnen",
-            "Verlauf öffnen",
-            "Synchronisieren",
-            "Einstellungen",
-            "Startseite");
+            drafts,
+            history,
+            sync,
+            settings,
+            home);
 
-        switch (action)
+        if (action == drafts)
         {
-            case "Entwürfe öffnen":
-                await Shell.Current.GoToAsync("drafts");
-                break;
-
-            case "Verlauf öffnen":
-                await Shell.Current.GoToAsync("history");
-                break;
-
-            case "Synchronisieren":
-                await Shell.Current.GoToAsync("sync");
-                break;
-
-            case "Einstellungen":
-                await Shell.Current.GoToAsync("settings");
-                break;
-
-            case "Startseite":
-                await Shell.Current.GoToAsync("//home");
-                break;
+            await Shell.Current.GoToAsync("drafts");
+        }
+        else if (action == history)
+        {
+            await Shell.Current.GoToAsync("history");
+        }
+        else if (action == sync)
+        {
+            await Shell.Current.GoToAsync("sync");
+        }
+        else if (action == settings)
+        {
+            await Shell.Current.GoToAsync("settings");
+        }
+        else if (action == home)
+        {
+            await Shell.Current.GoToAsync("//home");
         }
     }
 }

@@ -21,6 +21,18 @@ public sealed class LocalLead
 
     public DateTime? LastSyncedUtc { get; set; }
 
+    /// <summary>
+    /// Fruehester Zeitpunkt fuer den naechsten automatischen Versuch.
+    /// </summary>
+    /// <remarks>
+    /// Haelt einen Lead zurueck, der gerade erst gescheitert ist - sonst
+    /// rennt jeder automatische Lauf erneut in denselben Serverfehler und
+    /// treibt <see cref="SyncRetryCount"/> hoch, ohne dass sich etwas
+    /// aendert. Gilt nur fuer automatische Laeufe: Wer selbst auf
+    /// "Synchronisieren" oder "Erneut versuchen" tippt, meint jetzt.
+    /// </remarks>
+    public DateTime? NextRetryUtc { get; set; }
+
     public string? FirstName { get; set; }
 
     public string? LastName { get; set; }

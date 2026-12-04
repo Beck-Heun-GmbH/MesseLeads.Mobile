@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.SummaryStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
 
     <Border
         Padding="20"
@@ -14,7 +15,7 @@
         <VerticalStackLayout Spacing="14">
 
             <Label
-                Text="Zusammenfassung"
+                Text="{loc:Tr Summary_Title}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -57,7 +58,7 @@
                 StrokeShape="RoundRectangle 16">
 
                 <Editor
-                    Placeholder="Allgemeine Notizen"
+                    Placeholder="{loc:Tr Summary_NotesPlaceholder}"
                     AutoSize="TextChanges"
                     MinimumHeightRequest="130"
                     Text="{Binding Notes}"
@@ -67,7 +68,7 @@
             </Border>
 
             <Label
-                Text="Prüfe die Angaben. Mit „Lead speichern“ wird der Lead lokal gespeichert und später synchronisiert."
+                Text="{loc:Tr Summary_Hint}"
                 FontSize="13"
                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 

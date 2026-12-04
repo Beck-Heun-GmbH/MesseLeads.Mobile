@@ -10,6 +10,19 @@ namespace MesseLeads.Mobile;
 
 public static class MauiProgram
 {
+    /// <summary>
+    /// Zeitgrenze fuer einen einzelnen Serveraufruf.
+    /// </summary>
+    /// <remarks>
+    /// Der Vorgabewert von <see cref="HttpClient"/> liegt bei 100 Sekunden. Im
+    /// Messe-WLAN, das haeufig gar nicht erst durchkommt, haengt die App damit
+    /// pro offenem Lead anderthalb Minuten. Eine Minute reicht auch fuer ein
+    /// Foto von einigen hundert Kilobyte ueber eine lahme Leitung; der
+    /// Synchronisationslauf bricht ausserdem ab, sobald der erste Aufruf an der
+    /// Verbindung scheitert.
+    /// </remarks>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
+
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
@@ -47,7 +60,8 @@ public static class MauiProgram
 
             return new HttpClient(sessionHandler)
             {
-                BaseAddress = new Uri("https://10.0.2.2:7013/")
+                BaseAddress = new Uri("https://10.0.2.2:7013/"),
+                Timeout = RequestTimeout
             };
 #else
             // iOS nutzt auch im Debug den regulaeren Server. Der iOS-Simulator
@@ -58,7 +72,8 @@ public static class MauiProgram
 
             return new HttpClient(sessionHandler)
             {
-                BaseAddress = new Uri("https://ml.beck-heun.de:8888/")
+                BaseAddress = new Uri("https://ml.beck-heun.de:8888/"),
+                Timeout = RequestTimeout
             };
 #endif
         });
@@ -112,6 +127,7 @@ public static class MauiProgram
 #endif
 
         builder.Services.AddSingleton<AuthSessionService>();
+        builder.Services.AddSingleton<AutoSyncService>();
         builder.Services.AddSingleton<AppStartupService>();
 
         builder.Services.AddTransient<ChangePasswordViewModel>();

@@ -133,6 +133,11 @@ public sealed class LocalLeadService
             lead.SyncStatus = "PendingUpdate";
         }
 
+        // Wer den Lead anfasst, hat moeglicherweise genau das korrigiert,
+        // woran der Upload scheiterte. Ihn dann noch eine Stunde zurueckhalten
+        // waere die falsche Antwort.
+        lead.NextRetryUtc = null;
+
         var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(lead);
     }
@@ -154,7 +159,12 @@ public sealed class LocalLeadService
         await db.DeleteAsync(lead);
     }
 
-    public async Task<List<LocalLead>> GetPendingSyncAsync()
+    /// <param name="respectBackoff">
+    /// Bei <c>true</c> bleiben Leads aussen vor, deren Wartezeit nach einem
+    /// Fehlschlag noch laeuft. Automatische Laeufe setzen das, vom Benutzer
+    /// angestossene nicht - wer selbst tippt, meint jetzt.
+    /// </param>
+    public async Task<List<LocalLead>> GetPendingSyncAsync(bool respectBackoff = false)
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
 
@@ -165,11 +175,25 @@ public sealed class LocalLeadService
 
         var db = await _databaseService.GetDatabaseAsync();
 
-        return await db.Table<LocalLead>()
+        var pending = await db.Table<LocalLead>()
             .Where(x => x.OwnerKey == ownerKey &&
                         (x.SyncStatus == "PendingUpload" || x.SyncStatus == "PendingUpdate"))
             .OrderBy(x => x.UpdatedUtc)
             .ToListAsync();
+
+        if (!respectBackoff)
+        {
+            return pending;
+        }
+
+        // Im Speicher gefiltert: Die Liste ist klein, und ein Vergleich auf
+        // einer nullbaren Datumsspalte ist in der LINQ-Uebersetzung von
+        // sqlite-net heikler als er wert waere.
+        var nowUtc = DateTime.UtcNow;
+
+        return pending
+            .Where(x => SyncBackoff.IsDue(x.NextRetryUtc, nowUtc))
+            .ToList();
     }
 
     public async Task MarkSyncedAsync(LocalLead lead, int serverId)
@@ -179,6 +203,8 @@ public sealed class LocalLeadService
         lead.LastSyncError = null;
         lead.LastSyncedUtc = DateTime.UtcNow;
         lead.UpdatedUtc = DateTime.UtcNow;
+        lead.NextRetryUtc = null;
+        lead.SyncRetryCount = 0;
 
         var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(lead);
@@ -189,6 +215,7 @@ public sealed class LocalLeadService
         lead.SyncRetryCount++;
         lead.LastSyncError = error;
         lead.UpdatedUtc = DateTime.UtcNow;
+        lead.NextRetryUtc = SyncBackoff.GetNextRetryUtc(lead.SyncRetryCount, DateTime.UtcNow);
 
         var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(lead);
@@ -228,13 +255,21 @@ public sealed class LocalLeadService
             .CountAsync();
     }
 
-    public async Task<int> CountPendingUploadsAsync()
+    /// <summary>
+    /// Offene Uploads, nach Leads und Fotos getrennt.
+    /// </summary>
+    /// <remarks>
+    /// Frueher eine einzige Summe. Drei Leads mit je einem Foto ergaben
+    /// "6 Upload(s) warten" - eine Zahl, die zu nichts passte, was der
+    /// Benutzer erfasst hatte.
+    /// </remarks>
+    public async Task<PendingUploadCounts> CountPendingAsync()
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
 
         if (ownerKey is null)
         {
-            return 0;
+            return PendingUploadCounts.Empty;
         }
 
         var db = await _databaseService.GetDatabaseAsync();
@@ -254,7 +289,7 @@ public sealed class LocalLeadService
             """,
             ownerKey);
 
-        return pendingLeads + pendingImages;
+        return new PendingUploadCounts(pendingLeads, pendingImages);
     }
 
     /// <summary>

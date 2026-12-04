@@ -1,3 +1,4 @@
+﻿using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.ViewModels;
 using ZXing.Net.Maui;
 
@@ -169,8 +170,8 @@ public partial class QrScanStepView : ContentView
         {
             viewModel.SetQrPermissionState(false);
             await Shell.Current.DisplayAlertAsync(
-                "Kamera nicht verfügbar",
-                "Der Kamerazugriff konnte nicht gestartet werden: " + ex.Message,
+                LocalizationService.Current.Get("Qr_CameraUnavailableTitle"),
+                LocalizationService.Current.Format("Qr_CameraUnavailableFormat", ex.Message),
                 "OK");
         }
         finally

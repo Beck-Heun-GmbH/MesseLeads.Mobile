@@ -10,6 +10,7 @@
 
             <converters:InvertedBoolConverter x:Key="InvertedBoolConverter" />
             <converters:SelectionBackgroundConverter x:Key="SelectionBackgroundConverter" />
+            <converters:SelectionTextColorConverter x:Key="SelectionTextColorConverter" />
 
             <Color x:Key="BhBlue">#004D9D</Color>
             <Color x:Key="BhRed">#CD1719</Color>

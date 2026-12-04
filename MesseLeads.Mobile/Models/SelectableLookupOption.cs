@@ -1,4 +1,5 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using MesseLeads.Mobile.Localization;
 
 namespace MesseLeads.Mobile.Models;
 
@@ -9,6 +10,15 @@ namespace MesseLeads.Mobile.Models;
 public partial class SelectableLookupOption : ObservableObject
 {
     public string Value { get; set; } = "";
+
+    /// <summary>Englische Fassung der Option, falls am Server gepflegt.</summary>
+    public string? ValueEn { get; set; }
+
+    /// <summary>
+    /// Angezeigt wird die aktive Sprache, gespeichert immer <see cref="Value"/>:
+    /// der Server kennt die Auswahl unter dem deutschen Text.
+    /// </summary>
+    public string DisplayValue => LocalizationService.Current.Localize(Value, ValueEn);
 
     /// <summary>Eintrag, zu dem die Option gehört.</summary>
     public SelectableLookupItem? Owner { get; set; }

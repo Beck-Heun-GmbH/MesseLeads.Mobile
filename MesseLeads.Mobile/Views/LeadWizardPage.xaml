@@ -3,6 +3,7 @@
     x:Class="MesseLeads.Mobile.Views.LeadWizardPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
@@ -52,7 +53,7 @@
 
                 <controls:AppHeaderView
                     Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                    Greeting="Lead erfassen"
+                    Greeting="{loc:Tr Wizard_Title}"
                     Subtitle="{Binding TradeFairHeaderText}"
                     ShowBackButton="True"
                     ShowMenuButton="True"
@@ -99,19 +100,19 @@
             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}">
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Button Text="Zurück"
+                <Button Text="{loc:Tr Common_Back}"
                         IsVisible="{Binding CanGoPrevious}"
                         BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
                         Command="{Binding PreviousCommand}" />
 
                 <Button Grid.Column="1"
-                        Text="Weiter"
+                        Text="{loc:Tr Common_Next}"
                         IsVisible="{Binding CanGoNext}"
                         Command="{Binding NextCommand}" />
 
                 <Button Grid.Column="1"
-                        Text="Lead speichern"
+                        Text="{loc:Tr Wizard_Save}"
                         IsVisible="{Binding CanFinish}"
                         BackgroundColor="#004D9D"
                         TextColor="White"

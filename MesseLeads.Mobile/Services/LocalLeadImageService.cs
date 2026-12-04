@@ -10,6 +10,7 @@ using AndroidExif = Android.Media.ExifInterface;
 using AndroidMatrix = Android.Graphics.Matrix;
 #endif
 using MesseLeads.Mobile.Data;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -36,6 +37,53 @@ public sealed class LocalLeadImageService
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Je Lead der Pfad des neuesten Visitenkartenfotos, das noch auf dem
+    /// Geraet liegt.
+    /// </summary>
+    /// <remarks>
+    /// Fuer die Vorschaubilder in der Entwurfsliste. Einzeln abgefragt waere
+    /// das eine Datenbankabfrage pro Karte - bei 40 Entwuerfen 40 Rundreisen,
+    /// nur um die Liste zu zeichnen.
+    ///
+    /// Beschraenkt auf <c>Pending</c>: Nach dem Upload loescht
+    /// <see cref="MarkSyncedAsync"/> die Datei, der Datensatz bleibt. Ein
+    /// anderer Status heisst also, dass es nichts mehr anzuzeigen gibt.
+    /// </remarks>
+    public async Task<Dictionary<Guid, string>> GetPreviewPathsAsync(
+        IReadOnlyCollection<Guid> leadLocalIds)
+    {
+        if (leadLocalIds.Count == 0)
+        {
+            return [];
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        var images = await db.Table<LocalLeadImage>()
+            .Where(x => x.ImageType == "BusinessCard" && x.SyncStatus == "Pending")
+            .OrderBy(x => x.CreatedUtc)
+            .ToListAsync();
+
+        var wanted = leadLocalIds.ToHashSet();
+        var previews = new Dictionary<Guid, string>();
+
+        foreach (var image in images)
+        {
+            if (!wanted.Contains(image.LeadLocalId) ||
+                string.IsNullOrWhiteSpace(image.LocalFilePath) ||
+                !File.Exists(image.LocalFilePath))
+            {
+                continue;
+            }
+
+            // Aufsteigend sortiert, also gewinnt der jeweils letzte Treffer.
+            previews[image.LeadLocalId] = image.LocalFilePath;
+        }
+
+        return previews;
+    }
+
     public async Task<LocalLeadImage?> GetLatestBusinessCardImageAsync(Guid leadLocalId)
     {
         var db = await _databaseService.GetDatabaseAsync();
@@ -57,7 +105,8 @@ public sealed class LocalLeadImageService
 
         if (status != PermissionStatus.Granted)
         {
-            throw new InvalidOperationException("Kameraberechtigung wurde nicht erteilt.");
+            throw new InvalidOperationException(
+                LocalizationService.Current.Get("Photo_CameraPermissionDenied"));
         }
 
         FileResult? photo;
@@ -66,13 +115,13 @@ public sealed class LocalLeadImageService
         {
             photo = await MediaPicker.CapturePhotoAsync(new MediaPickerOptions
             {
-                Title = "Visitenkarte fotografieren"
+                Title = LocalizationService.Current.Get("Start_PhotoTitle")
             });
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException(
-                "Kamera konnte nicht geöffnet werden. Im Emulator ist häufig keine Kamera konfiguriert. Teste alternativ auf einem echten Gerät oder aktiviere im Android Emulator die Webcam. Details: " + ex.Message,
+                LocalizationService.Current.Format("Photo_CameraFailedFormat", ex.Message),
                 ex);
         }
 
@@ -88,7 +137,7 @@ public sealed class LocalLeadImageService
     {
         var photos = await MediaPicker.PickPhotosAsync(new MediaPickerOptions
         {
-            Title = "Visitenkarte auswählen"
+            Title = LocalizationService.Current.Get("Photo_PickTitle")
         });
 
         // Der Wizard verarbeitet genau ein Visitenkartenbild.
@@ -149,7 +198,11 @@ public sealed class LocalLeadImageService
             return Task.FromResult<double?>(null);
         }
 
-        return Task.Run<double?>(() =>
+        // Rueckgabetyp ausdruecklich am Lambda: Auf Zielplattformen ohne eigenen
+        // Zweig besteht der Rumpf nur aus "return null", und null passt sowohl
+        // auf double? als auch auf Task<double?>. Der Aufruf waere dann
+        // mehrdeutig zwischen den beiden Task.Run-Ueberladungen (CS0121).
+        return Task.Run(double? () =>
         {
             try
             {
@@ -444,7 +497,8 @@ public sealed class LocalLeadImageService
             bottom);
 
         using var croppedCgImage = sourceCgImage.WithImageInRect(cropRect)
-            ?? throw new InvalidOperationException("Der gewählte Bildbereich konnte nicht erstellt werden.");
+            ?? throw new InvalidOperationException(
+                LocalizationService.Current.Get("Photo_CropFailed"));
         using var croppedImage = UIImage.FromImage(croppedCgImage, 1, UIImageOrientation.Up);
         using var resizedImage = ResizeForUpload(croppedImage);
         using var jpegData = resizedImage.AsJPEG((nfloat)UploadJpegQuality)
@@ -569,7 +623,8 @@ public sealed class LocalLeadImageService
     {
         using var output = File.Create(targetPath);
         var jpegFormat = AndroidBitmap.CompressFormat.Jpeg
-            ?? throw new InvalidOperationException("JPEG-Komprimierung ist auf diesem Gerät nicht verfügbar.");
+            ?? throw new InvalidOperationException(
+                LocalizationService.Current.Get("Photo_JpegUnavailable"));
 
         if (!bitmap.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
         {
