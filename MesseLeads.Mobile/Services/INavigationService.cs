@@ -11,6 +11,12 @@ public interface INavigationService
     Task GoToNewLeadStartAsync();
     Task GoToDraftsAsync();
     Task GoToHistoryAsync();
+
+    /// <summary>
+    /// Oeffnet die Lead-Liste, beschraenkt auf die genannten Leads.
+    /// </summary>
+    /// <param name="caption">Was die Liste gerade zeigt, fuer die Kopfzeile.</param>
+    Task GoToHistoryAsync(IReadOnlyList<Guid> localLeadIds, string caption);
     Task GoToSyncAsync();
     Task GoToSettingsAsync();
     Task GoToLeadWizardAsync(Guid? localLeadId = null, LeadStartMode startMode = LeadStartMode.Photo);

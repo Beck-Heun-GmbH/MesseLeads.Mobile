@@ -119,11 +119,22 @@ public sealed class LeadSyncService
                     : Text.Format("Sync_FailedFormatLong", ex.Message));
         }
 
-        await _syncHistoryService.AddAsync(
-            startedUtc,
-            DateTime.UtcNow,
-            result,
-            trigger);
+        // Ein geglueckter Lauf ohne uebertragene Leads und Fotos hat nichts
+        // bewirkt und gehoert nicht in den Verlauf. Siehe
+        // <see cref="SyncRunLog.ShouldRecord"/> fuer die Begruendung.
+        if (SyncRunLog.ShouldRecord(
+                result.Success,
+                result.Synced,
+                result.ImageSynced,
+                result.Failed,
+                result.ImageFailed))
+        {
+            await _syncHistoryService.AddAsync(
+                startedUtc,
+                DateTime.UtcNow,
+                result,
+                trigger);
+        }
 
         // Hier statt beim Aufrufer: Die Sync-Seite hatte den Zeitstempel nie
         // geschrieben, weshalb die Startseite nach einem Lauf von dort weiter
@@ -237,6 +248,11 @@ public sealed class LeadSyncService
 
             var lead = leads[index];
             var title = LeadDisplay.BuildTitle(lead);
+
+            // Ab hier war der Lead im Lauf - ob er durchgeht oder nicht. Nur so
+            // fuehrt der Verlaufseintrag spaeter auch zu dem Lead, an dem es
+            // gehakt hat.
+            state.Touch(lead.LocalId);
 
             progress?.Report(new LeadSyncProgress
             {
@@ -507,6 +523,10 @@ public sealed class LeadSyncService
         for (var index = 0; index < images.Count; index++)
         {
             var image = images[index];
+
+            // Auch ein Lead, von dem nur noch ein Foto offen war, gehoert zu
+            // diesem Lauf.
+            state.Touch(lead.LocalId);
 
             report?.Invoke(images.Count == 1
                 ? Text.Format("Sync_PhotoProgressFormat", leadTitle)
@@ -879,6 +899,17 @@ public sealed class LeadSyncService
 
         public List<LeadSyncError> Errors { get; } = [];
 
+        /// <summary>Die Leads, die in diesem Lauf vorkamen.</summary>
+        private List<Guid> TouchedLeads { get; } = [];
+
+        public void Touch(Guid localLeadId)
+        {
+            if (!TouchedLeads.Contains(localLeadId))
+            {
+                TouchedLeads.Add(localLeadId);
+            }
+        }
+
         public LeadSyncResult ToResult(bool success, string message)
         {
             return new LeadSyncResult
@@ -890,7 +921,8 @@ public sealed class LeadSyncService
                 ImageSynced = ImageSynced,
                 ImageFailed = ImageFailed,
                 Message = message,
-                Errors = Errors.ToList()
+                Errors = Errors.ToList(),
+                LeadLocalIds = TouchedLeads.ToList()
             };
         }
     }
@@ -916,6 +948,14 @@ public sealed class LeadSyncResult
     /// einem Neustart noch zu sehen.
     /// </remarks>
     public IReadOnlyList<LeadSyncError> Errors { get; set; } = [];
+
+    /// <summary>
+    /// Die lokalen Kennungen aller Leads, die in diesem Lauf vorkamen.
+    /// </summary>
+    /// <remarks>
+    /// Haengt am Verlaufseintrag, damit von dort aus der Lead erreichbar ist.
+    /// </remarks>
+    public IReadOnlyList<Guid> LeadLocalIds { get; set; } = [];
 }
 
 /// <summary>

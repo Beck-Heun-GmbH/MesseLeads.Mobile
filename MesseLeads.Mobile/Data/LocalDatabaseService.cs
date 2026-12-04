@@ -32,6 +32,7 @@ public sealed class LocalDatabaseService
         await EnsureColumnAsync(_database, "LocalLead", "NextRetryUtc", "INTEGER");
         await EnsureColumnAsync(_database, "LocalLead", "VisitDayNumber", "INTEGER");
         await EnsureColumnAsync(_database, "LocalSyncHistory", "OwnerKey", "TEXT");
+        await EnsureColumnAsync(_database, "LocalSyncHistory", "LeadLocalIds", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "TradeFairKey", "TEXT");
         await EnsureColumnAsync(_database, "LocalLookupItem", "FieldType", "INTEGER");
         await EnsureColumnAsync(_database, "LocalLookupItem", "Options", "TEXT");

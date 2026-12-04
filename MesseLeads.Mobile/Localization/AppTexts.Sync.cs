@@ -14,6 +14,10 @@ public static partial class AppTexts
         ["Sync_HistoryEmpty"] = (
             "Noch keine Synchronisationen durchgeführt.",
             "No synchronisation has run yet."),
+        ["Sync_HistoryTapToOpenLead"] = ("Zum Öffnen des Leads tippen", "Tap to open the lead"),
+        ["Sync_HistoryTapToOpenLeadsFormat"] = (
+            "Zum Anzeigen der {0} Leads tippen",
+            "Tap to show the {0} leads"),
         ["Sync_PendingFormat"] = ("{0} warten.", "{0} waiting."),
         ["Sync_NothingPending"] = ("Keine offenen Uploads.", "No pending uploads."),
         ["Sync_Preparing"] = ("Synchronisation wird vorbereitet...", "Preparing synchronisation..."),

@@ -163,6 +163,37 @@ public partial class SyncViewModel : BaseViewModel
         await _navigationService.GoToLeadWizardAsync(item.LeadLocalId.Value, LeadStartMode.Manual);
     }
 
+    /// <summary>
+    /// Fuehrt von einem Verlaufseintrag zu den Leads, um die es ging.
+    /// </summary>
+    /// <remarks>
+    /// Ein Lauf kann einen Lead betreffen oder zwanzig. Bei genau einem geht
+    /// es direkt in den Lead, sonst in die Lead-Liste, beschraenkt auf die
+    /// Leads dieses Laufs - eine Liste, in der man den gesuchten selbst
+    /// findet, statt einer Schaltflaeche, die irgendeinen davon oeffnet.
+    ///
+    /// Eintraege aus der Zeit vor dem Feld <c>LeadLocalIds</c> fuehren
+    /// nirgendwohin; sie sind deshalb auch nicht als anwaehlbar ausgewiesen.
+    /// </remarks>
+    [RelayCommand]
+    private async Task OpenHistoryEntryAsync(SyncHistoryListItem? item)
+    {
+        if (item is null || item.LeadLocalIds.Count == 0)
+        {
+            return;
+        }
+
+        if (item.LeadLocalIds.Count == 1)
+        {
+            await _navigationService.GoToLeadWizardAsync(item.LeadLocalIds[0], LeadStartMode.Manual);
+            return;
+        }
+
+        await _navigationService.GoToHistoryAsync(
+            item.LeadLocalIds,
+            Texts.Format("History_FilterFormat", item.StartedText));
+    }
+
     private void OnProgress(LeadSyncProgress progress)
     {
         if (IsCancelling)
@@ -227,6 +258,17 @@ public sealed class SyncHistoryListItem
     public required string DetailText { get; init; }
     public required string Message { get; init; }
 
+    /// <summary>Der Startzeitpunkt allein, ohne die Dauer.</summary>
+    public required string StartedText { get; init; }
+
+    /// <summary>Die Leads, um die es in diesem Lauf ging.</summary>
+    public required IReadOnlyList<Guid> LeadLocalIds { get; init; }
+
+    public bool CanOpen => LeadLocalIds.Count > 0;
+
+    /// <summary>Was ein Tippen bewirkt - oder leer, wenn nichts.</summary>
+    public string OpenHintText { get; init; } = "";
+
     /// <summary>
     /// Steuert die Einfaerbung der Karte.
     /// </summary>
@@ -259,14 +301,24 @@ public sealed class SyncHistoryListItem
             detailParts.Add(texts.Format("Sync_FailedFormat", entry.LeadFailed + entry.ImageFailed));
         }
 
+        var leadLocalIds = SyncRunLog.ParseLeadIds(entry.LeadLocalIds);
+
         return new SyncHistoryListItem
         {
             StatusText = texts.Get(entry.Success ? "Common_Success" : "Common_Error"),
             TriggerText = LeadSyncTrigger.Describe(entry.Trigger),
             TimeText = $"{localStarted:dd.MM.yyyy HH:mm} · {durationText}",
+            StartedText = $"{localStarted:dd.MM.yyyy HH:mm}",
             DetailText = string.Join(" · ", detailParts),
             Message = entry.Message,
-            IsSuccess = entry.Success
+            IsSuccess = entry.Success,
+            LeadLocalIds = leadLocalIds,
+            OpenHintText = leadLocalIds.Count switch
+            {
+                0 => "",
+                1 => texts.Get("Sync_HistoryTapToOpenLead"),
+                _ => texts.Format("Sync_HistoryTapToOpenLeadsFormat", leadLocalIds.Count)
+            }
         };
     }
 }

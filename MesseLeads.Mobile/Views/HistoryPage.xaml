@@ -25,7 +25,35 @@
 
             <Label Text="{loc:Tr History_Intro}"
                    FontSize="15"
+                   IsVisible="{Binding HasFilter, Converter={StaticResource InvertedBoolConverter}}"
                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+            <!--
+                Sichtbar, wenn die Liste aus dem Synchronisationsverlauf heraus
+                geoeffnet wurde. Ohne diesen Hinweis saehe eine auf drei Leads
+                verkuerzte Liste aus, als waeren die uebrigen verschwunden.
+            -->
+            <Border Padding="16"
+                    StrokeThickness="1"
+                    Stroke="#004D9D"
+                    BackgroundColor="{AppThemeBinding Light=#EAF1FA, Dark=#17283A}"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding HasFilter}">
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="{Binding FilterCaption}"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           LineBreakMode="WordWrap"
+                           VerticalOptions="Center"
+                           TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                    <Button Grid.Column="1"
+                            Text="{loc:Tr History_FilterClear}"
+                            HeightRequest="46"
+                            Command="{Binding ClearFilterCommand}" />
+                </Grid>
+            </Border>
 
             <CollectionView ItemsSource="{Binding Leads}" IsVisible="{Binding HasLeads}" SelectionMode="None">
                 <CollectionView.ItemTemplate>

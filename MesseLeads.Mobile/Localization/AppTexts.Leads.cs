@@ -58,6 +58,13 @@ public static partial class AppTexts
         ["History_StatusPendingUpdate"] = ("Änderung wartet auf Upload", "Change waiting for upload"),
         ["History_StatusSynced"] = ("Synchronisiert", "Synchronised"),
         ["History_CapturedFormat"] = ("Erfasst: {0}", "Captured: {0}"),
-        ["History_UploadedFormat"] = ("Übertragen: {0}", "Uploaded: {0}")
+        ["History_UploadedFormat"] = ("Übertragen: {0}", "Uploaded: {0}"),
+        ["History_FilterFormat"] = (
+            "Leads der Synchronisation vom {0}",
+            "Leads from the synchronisation on {0}"),
+        ["History_FilterClear"] = ("Alle anzeigen", "Show all"),
+        ["History_FilterEmpty"] = (
+            "Von diesem Lauf liegt kein Lead mehr auf dem Gerät.",
+            "None of this run's leads are on this device any more.")
     };
 }

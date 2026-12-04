@@ -56,7 +56,8 @@ public sealed class SyncHistoryService
             LeadFailed = result.Failed,
             ImageSynced = result.ImageSynced,
             ImageFailed = result.ImageFailed,
-            Message = result.Message
+            Message = result.Message,
+            LeadLocalIds = SyncRunLog.FormatLeadIds(result.LeadLocalIds)
         });
 
         await PruneAsync(ownerKey);

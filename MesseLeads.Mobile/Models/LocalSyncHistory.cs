@@ -32,4 +32,16 @@ public sealed class LocalSyncHistory
     public int ImageFailed { get; set; }
 
     public string Message { get; set; } = "";
+
+    /// <summary>
+    /// Lokale Kennungen der Leads, die dieser Lauf angefasst hat -
+    /// uebertragene wie gescheiterte, getrennt durch Semikolon.
+    /// </summary>
+    /// <remarks>
+    /// Damit fuehrt ein Tippen auf den Eintrag zum Lead. Eintraege aus der
+    /// Zeit vor diesem Feld bleiben leer und damit nicht anwaehlbar; sie
+    /// nachtraeglich zu raten, ginge nicht - derselbe Lead kann in mehreren
+    /// Laeufen vorkommen.
+    /// </remarks>
+    public string? LeadLocalIds { get; set; }
 }

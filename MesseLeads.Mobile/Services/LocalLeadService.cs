@@ -283,12 +283,28 @@ public sealed class LocalLeadService
             .CountAsync();
 
         // Bilder haengen am Lead, nicht am Benutzer - deshalb ueber den Join.
+        //
+        // Und zwar nur die Bilder, die ein Lauf auch wirklich abholt: Ein Foto
+        // geht entweder mit seinem Lead raus (Status PendingUpload oder
+        // PendingUpdate) oder in der Nachlese, die nur Leads mit Server-Kennung
+        // kennt. Ein Foto an einem unfertigen Entwurf faellt in keinen der
+        // beiden Faelle - der Server kennt den Lead noch nicht und wuerde den
+        // Upload mit "Lead wurde auf dem Server nicht gefunden" ablehnen.
+        // Gezaehlt wurde es trotzdem, weshalb "2 Fotos warten" nach jedem Lauf
+        // stehen blieb. Es wartet nicht, es gehoert zum Entwurf und geht mit
+        // ihm raus, sobald er abgeschlossen ist; bis dahin steht er in der
+        // Entwurfsliste. Dieselbe Grenze zieht der Zaehler auch bei den Leads
+        // selbst, die Entwuerfe ebenfalls nicht mitzaehlen.
         var pendingImages = await db.ExecuteScalarAsync<int>(
             """
             SELECT COUNT(*)
             FROM LocalLeadImage AS i
             INNER JOIN LocalLead AS l ON l.LocalId = i.LeadLocalId
-            WHERE i.SyncStatus = 'Pending' AND l.OwnerKey = ?
+            WHERE i.SyncStatus = 'Pending'
+              AND l.OwnerKey = ?
+              AND (l.SyncStatus = 'PendingUpload'
+                   OR l.SyncStatus = 'PendingUpdate'
+                   OR l.ServerId IS NOT NULL)
             """,
             ownerKey);
 

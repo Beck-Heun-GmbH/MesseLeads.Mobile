@@ -20,6 +20,13 @@ public partial class HistoryViewModel : BaseViewModel
     [ObservableProperty]
     private string emptyText = "";
 
+    /// <summary>Beschriftung des aktiven Filters, sonst leer.</summary>
+    [ObservableProperty]
+    private string filterCaption = "";
+
+    [ObservableProperty]
+    private bool hasFilter;
+
     public HistoryViewModel(
         LocalLeadService localLeadService,
         INavigationService navigationService)
@@ -39,7 +46,13 @@ public partial class HistoryViewModel : BaseViewModel
         {
             Leads.Clear();
 
-            var leads = await _localLeadService.GetHistoryAsync();
+            HasFilter = LeadListFilterState.IsActive;
+            FilterCaption = LeadListFilterState.Caption ?? "";
+            EmptyText = HasFilter ? Texts.Get("History_FilterEmpty") : Texts.Get("History_Empty");
+
+            var leads = HasFilter
+                ? await LoadFilteredAsync(LeadListFilterState.LocalLeadIds!)
+                : await _localLeadService.GetHistoryAsync();
 
             foreach (var lead in leads)
             {
@@ -59,6 +72,32 @@ public partial class HistoryViewModel : BaseViewModel
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Die Leads eines Synchronisationslaufs, gleich welchen Status sie haben.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst nicht ueber <c>GetHistoryAsync</c>: Ein Lead, an dem der Lauf
+    /// gescheitert ist, steht weiterhin als Entwurf da und fehlte dort - aber
+    /// genau den sucht, wer aus dem Verlauf hierher kommt.
+    /// </remarks>
+    private async Task<List<LocalLead>> LoadFilteredAsync(IReadOnlyList<Guid> localLeadIds)
+    {
+        var wanted = localLeadIds.ToHashSet();
+
+        return (await _localLeadService.GetAllAsync())
+            .Where(x => wanted.Contains(x.LocalId))
+            .ToList();
+    }
+
+    /// <summary>Hebt den Filter auf und zeigt wieder alle fertigen Leads.</summary>
+    [RelayCommand]
+    private async Task ClearFilterAsync()
+    {
+        LeadListFilterState.Clear();
+
+        await LoadAsync();
     }
 
     [RelayCommand]
@@ -100,6 +139,11 @@ public partial class HistoryViewModel : BaseViewModel
         {
             "PendingUpdate" => Texts.Get("History_StatusPendingUpdate"),
             "Synced" => Texts.Get("History_StatusSynced"),
+
+            // Nur in der gefilterten Ansicht zu sehen: ein Lead, an dem der
+            // Lauf gescheitert ist, liegt weiterhin als Entwurf vor.
+            "Draft" => Texts.Get("Drafts_StatusDraft"),
+            "PendingUpload" => Texts.Get("Drafts_StatusPendingUpload"),
             _ => status
         };
     }
