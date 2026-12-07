@@ -41,9 +41,13 @@ public sealed class SyncHistoryService
         LeadSyncResult result,
         string trigger)
     {
-        var db = await _databaseService.GetDatabaseAsync();
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+        if (ownerKey is null)
+        {
+            return;
+        }
 
+        var db = await _databaseService.GetDatabaseAsync();
         await db.InsertAsync(new LocalSyncHistory
         {
             StartedUtc = startedUtc,
@@ -71,13 +75,8 @@ public sealed class SyncHistoryService
     /// Kollegen den Verlauf weg - dieselbe Linie, der auch das Loeschen und
     /// das Lesen der Leads folgen.
     /// </remarks>
-    private async Task PruneAsync(string? ownerKey)
+    private async Task PruneAsync(string ownerKey)
     {
-        if (ownerKey is null)
-        {
-            return;
-        }
-
         var db = await _databaseService.GetDatabaseAsync();
 
         await db.ExecuteAsync(
@@ -93,26 +92,6 @@ public sealed class SyncHistoryService
             ownerKey,
             ownerKey,
             KeepPerOwner);
-    }
-
-    /// <summary>
-    /// Ordnet Eintraege ohne Besitzer dem angemeldeten Benutzer zu. Gegenstueck
-    /// zu <c>LocalLeadService.ClaimUnassignedLeadsAsync</c> fuer den Altbestand.
-    /// </summary>
-    public async Task<int> ClaimUnassignedEntriesAsync()
-    {
-        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
-
-        if (ownerKey is null)
-        {
-            return 0;
-        }
-
-        var db = await _databaseService.GetDatabaseAsync();
-
-        return await db.ExecuteAsync(
-            "UPDATE LocalSyncHistory SET OwnerKey = ? WHERE OwnerKey IS NULL",
-            ownerKey);
     }
 
     public async Task<List<LocalSyncHistory>> GetRecentAsync(int take = 25)

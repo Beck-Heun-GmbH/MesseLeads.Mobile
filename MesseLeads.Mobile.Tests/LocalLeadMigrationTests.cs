@@ -86,6 +86,8 @@ public sealed class LocalLeadMigrationTests : IDisposable
         // Der Altbestand hat keine Sperre und ist damit sofort faellig.
         Assert.Null(lead.NextRetryUtc);
         Assert.True(SyncBackoff.IsDue(lead.NextRetryUtc, DateTime.UtcNow));
+        Assert.Null(lead.FollowUpDate);
+        Assert.Null(lead.FollowUpTime);
     }
 
     [Fact]
@@ -128,6 +130,31 @@ public sealed class LocalLeadMigrationTests : IDisposable
         upgraded.CreateTable<LocalLead>();
 
         Assert.Empty(upgraded.Table<LocalLead>().ToList());
+    }
+
+    [Fact]
+    public void Folgetermin_BewahrtDatumUndUhrzeitImEntwurf()
+    {
+        using (var old = new SQLiteConnection(_path))
+        {
+            old.Execute(PreviousSchema);
+        }
+
+        using var upgraded = new SQLiteConnection(_path);
+        upgraded.CreateTable<LocalLead>();
+        var lead = new LocalLead { FollowUpDate = new DateTime(2026, 12, 14) };
+        upgraded.Insert(lead);
+
+        var draft = upgraded.Get<LocalLead>(lead.LocalId);
+        Assert.Equal(lead.FollowUpDate, draft.FollowUpDate);
+        Assert.Null(draft.FollowUpAppointment);
+
+        draft.FollowUpTime = TimeSpan.Zero;
+        upgraded.Update(draft);
+
+        var appointment = upgraded.Get<LocalLead>(lead.LocalId).FollowUpAppointment!.Value;
+        Assert.Equal(new DateTime(2026, 12, 14), appointment);
+        Assert.Equal(DateTimeKind.Unspecified, appointment.Kind);
     }
 
     public void Dispose()

@@ -50,6 +50,12 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Label
+                Text="{Binding FollowUpAppointmentSummary}"
+                IsVisible="{Binding HasFollowUpAppointment}"
+                FontAttributes="Bold"
+                TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
             <Border
                 Padding="14,12"
                 StrokeThickness="1"

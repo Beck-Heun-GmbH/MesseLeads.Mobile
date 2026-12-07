@@ -1,4 +1,5 @@
 ﻿using MesseLeads.Mobile.Data;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -35,6 +36,8 @@ public sealed class LocalLeadService
 
     public async Task<LocalLead> CreateDraftAsync()
     {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync()
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Common_SessionExpired"));
         var displayName = await SecureStorage.GetAsync("display_name");
         var tradeFair = await _tradeFairSelectionService.GetSelectedAsync();
 
@@ -45,7 +48,7 @@ public sealed class LocalLeadService
             CreatedUtc = DateTime.UtcNow,
             UpdatedUtc = DateTime.UtcNow,
             OwnerUser = displayName,
-            OwnerKey = await _authSessionService.GetOwnerKeyAsync(),
+            OwnerKey = ownerKey,
             TradeFairKey = tradeFair?.Key,
             TradeFair = tradeFair?.Label,
             // Der Messetag haengt am Kalendertag der Erfassung, nicht an UTC:
@@ -335,36 +338,30 @@ public sealed class LocalLeadService
             SELECT COUNT(*)
             FROM LocalLead
             WHERE (SyncStatus = 'PendingUpload' OR SyncStatus = 'PendingUpdate')
-              AND (OwnerKey IS NULL OR OwnerKey <> ?)
+              AND OwnerKey LIKE 'id:%' AND OwnerKey <> ?
             """,
             ownerKey);
     }
 
     /// <summary>
-    /// Ordnet Leads ohne Besitzer dem angemeldeten Benutzer zu.
+    /// Zeigt nur an, ob lokale Altdaten ohne verlässliche Konto-ID existieren.
     /// </summary>
-    /// <remarks>
-    /// Einmalige Nachwirkung der Einfuehrung von <c>OwnerKey</c>: Alles, was
-    /// vor dem Update angelegt wurde, hat keinen Besitzer. Wuerde es
-    /// unzugeordnet bleiben, waere es fuer jeden unsichtbar und der Benutzer
-    /// stuende vor einer leeren Entwurfsliste. Es dem ersten Benutzer
-    /// zuzuschlagen, der sich nach dem Update anmeldet, trifft den Regelfall:
-    /// Auf dem Geraet war bisher genau einer unterwegs.
-    /// </remarks>
-    public async Task<int> ClaimUnassignedLeadsAsync()
+    public async Task<bool> HasUnassignedDataAsync()
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
 
         if (ownerKey is null)
         {
-            return 0;
+            return false;
         }
 
         var db = await _databaseService.GetDatabaseAsync();
 
-        return await db.ExecuteAsync(
-            "UPDATE LocalLead SET OwnerKey = ? WHERE OwnerKey IS NULL",
-            ownerKey);
+        return await db.ExecuteScalarAsync<int>(
+            """
+            SELECT EXISTS (SELECT 1 FROM LocalLead WHERE OwnerKey IS NULL OR OwnerKey NOT LIKE 'id:%')
+                OR EXISTS (SELECT 1 FROM LocalSyncHistory WHERE OwnerKey IS NULL OR OwnerKey NOT LIKE 'id:%')
+            """) != 0;
     }
 
     /// <summary>

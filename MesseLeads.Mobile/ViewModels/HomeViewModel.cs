@@ -36,10 +36,17 @@ public partial class HomeViewModel : BaseViewModel
     private string tradeFairHeaderText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLocalDataWarning))]
     private bool showForeignPendingWarning;
 
     [ObservableProperty]
     private string foreignPendingText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLocalDataWarning))]
+    private bool showUnassignedDataWarning;
+
+    public bool ShowLocalDataWarning => ShowForeignPendingWarning || ShowUnassignedDataWarning;
 
     [ObservableProperty]
     private bool showSaveBanner;
@@ -125,6 +132,7 @@ public partial class HomeViewModel : BaseViewModel
         ForeignPendingText = foreignPending == 1
             ? Texts.Get("Home_ForeignLeadsOne")
             : Texts.Format("Home_ForeignLeadsManyFormat", foreignPending);
+        ShowUnassignedDataWarning = await _localLeadService.HasUnassignedDataAsync();
 
         var lastSync = await _authSessionService.GetLastSyncUtcAsync();
 

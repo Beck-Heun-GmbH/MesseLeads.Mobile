@@ -21,6 +21,10 @@ public static partial class AppTexts
             "Sie gehen erst raus, wenn sich dieser Benutzer hier wieder anmeldet.",
             "{0} leads belonging to another user are still waiting to be uploaded. " +
             "They will only be sent once that user signs in here again."),
+        ["Home_UnassignedDataTitle"] = ("Altdaten ohne Kontozuordnung", "Older data without an assigned account"),
+        ["Home_UnassignedDataText"] = (
+            "Auf diesem Gerät sind ältere Daten gespeichert, die keinem Konto eindeutig zugeordnet werden können. Sie bleiben lokal gesperrt.",
+            "This device has older data that cannot be reliably linked to an account. It remains locked on this device."),
         ["Home_HowToCapture"] = ("Wie möchtest du den Lead erfassen?", "How would you like to capture the lead?"),
         ["Home_HowToCaptureHint"] = (
             "Wähle den passenden Erfassungsweg für den Messekontakt.",

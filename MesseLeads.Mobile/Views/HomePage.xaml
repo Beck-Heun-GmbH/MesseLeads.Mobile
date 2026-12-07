@@ -235,14 +235,14 @@
                     </Grid>
                 </Border>
 
-                <!-- Offene Leads eines anderen Benutzers auf diesem Geraet -->
+                <!-- Hinweise zu lokalen Daten auf einem gemeinsam genutzten Gerät -->
                 <Border
                     Padding="16"
                     StrokeThickness="1"
                     Stroke="#D8BB5D"
                     BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#332B16}"
                     StrokeShape="RoundRectangle 18"
-                    IsVisible="{Binding ShowForeignPendingWarning}">
+                    IsVisible="{Binding ShowLocalDataWarning}">
 
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <Border
@@ -262,17 +262,32 @@
                                 VerticalOptions="Center" />
                         </Border>
 
-                        <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <Label
-                                Text="{loc:Tr Home_ForeignLeads}"
-                                FontSize="16"
-                                FontAttributes="Bold"
-                                TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="8">
+                            <VerticalStackLayout IsVisible="{Binding ShowForeignPendingWarning}" Spacing="2">
+                                <Label
+                                    Text="{loc:Tr Home_ForeignLeads}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
 
-                            <Label
-                                Text="{Binding ForeignPendingText}"
-                                FontSize="13"
-                                TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                                <Label
+                                    Text="{Binding ForeignPendingText}"
+                                    FontSize="13"
+                                    TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout IsVisible="{Binding ShowUnassignedDataWarning}" Spacing="2">
+                                <Label
+                                    Text="{loc:Tr Home_UnassignedDataTitle}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+
+                                <Label
+                                    Text="{loc:Tr Home_UnassignedDataText}"
+                                    FontSize="13"
+                                    TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Grid>
                 </Border>

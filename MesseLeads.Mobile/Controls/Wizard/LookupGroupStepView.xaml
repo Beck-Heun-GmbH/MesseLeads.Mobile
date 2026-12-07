@@ -219,6 +219,40 @@
             Stroke="{AppThemeBinding Light=#BFCBC5, Dark=#61706A}"
             BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
             StrokeShape="RoundRectangle 16"
+            IsVisible="{Binding ShowFollowUpAppointment}">
+
+            <VerticalStackLayout Spacing="8">
+                <Label
+                    Text="{loc:Tr Lookup_FollowUpAppointment}"
+                    FontAttributes="Bold" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout>
+                        <Label Text="{loc:Tr Lookup_FollowUpDate}" />
+                        <DatePicker
+                            Date="{Binding FollowUpDate, Mode=TwoWay}"
+                            SemanticProperties.Description="{loc:Tr Lookup_FollowUpDate}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="{loc:Tr Lookup_FollowUpTime}" />
+                        <TimePicker
+                            Time="{Binding FollowUpTime, Mode=TwoWay}"
+                            SemanticProperties.Description="{loc:Tr Lookup_FollowUpTime}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Label
+                    Text="{loc:Tr Lookup_FollowUpAppointmentRequired}"
+                    TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}"
+                    IsVisible="{Binding ShowFollowUpAppointmentError}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <Border
+            Padding="14,12"
+            StrokeThickness="1"
+            Stroke="{AppThemeBinding Light=#BFCBC5, Dark=#61706A}"
+            BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
+            StrokeShape="RoundRectangle 16"
             IsVisible="{Binding ShowFollowUpNotes}">
 
             <Editor
