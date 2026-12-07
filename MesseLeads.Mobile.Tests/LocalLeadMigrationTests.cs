@@ -88,6 +88,7 @@ public sealed class LocalLeadMigrationTests : IDisposable
         Assert.True(SyncBackoff.IsDue(lead.NextRetryUtc, DateTime.UtcNow));
         Assert.Null(lead.FollowUpDate);
         Assert.Null(lead.FollowUpTime);
+        Assert.Null(lead.FollowUpDurationMinutes);
     }
 
     [Fact]
@@ -132,8 +133,10 @@ public sealed class LocalLeadMigrationTests : IDisposable
         Assert.Empty(upgraded.Table<LocalLead>().ToList());
     }
 
-    [Fact]
-    public void Folgetermin_BewahrtDatumUndUhrzeitImEntwurf()
+    [Theory]
+    [InlineData(null, 30)]
+    [InlineData(45, 45)]
+    public void Folgetermin_BewahrtStartUndDauerImEntwurf(int? durationMinutes, int expectedMinutes)
     {
         using (var old = new SQLiteConnection(_path))
         {
@@ -148,13 +151,35 @@ public sealed class LocalLeadMigrationTests : IDisposable
         var draft = upgraded.Get<LocalLead>(lead.LocalId);
         Assert.Equal(lead.FollowUpDate, draft.FollowUpDate);
         Assert.Null(draft.FollowUpAppointment);
+        Assert.Null(draft.FollowUpAppointmentEnd);
 
         draft.FollowUpTime = TimeSpan.Zero;
+        draft.FollowUpDurationMinutes = durationMinutes;
         upgraded.Update(draft);
 
-        var appointment = upgraded.Get<LocalLead>(lead.LocalId).FollowUpAppointment!.Value;
-        Assert.Equal(new DateTime(2026, 12, 14), appointment);
-        Assert.Equal(DateTimeKind.Unspecified, appointment.Kind);
+        var stored = upgraded.Get<LocalLead>(lead.LocalId);
+        var start = new DateTime(2026, 12, 14);
+        Assert.Equal(durationMinutes, stored.FollowUpDurationMinutes);
+        Assert.Equal(start, stored.FollowUpAppointment);
+        Assert.Equal(DateTimeKind.Unspecified, stored.FollowUpAppointment!.Value.Kind);
+        Assert.Equal(start.AddMinutes(expectedMinutes), stored.FollowUpAppointmentEnd);
+        Assert.Equal(DateTimeKind.Unspecified, stored.FollowUpAppointmentEnd!.Value.Kind);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void Folgetermin_BerechnetKeinEndeBeiUngueltigerDauer(int durationMinutes)
+    {
+        var lead = new LocalLead
+        {
+            FollowUpDate = new DateTime(2026, 12, 14),
+            FollowUpTime = new TimeSpan(23, 30, 0),
+            FollowUpDurationMinutes = durationMinutes
+        };
+
+        Assert.Null(lead.FollowUpAppointmentEnd);
     }
 
     public void Dispose()

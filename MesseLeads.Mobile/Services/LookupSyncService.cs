@@ -10,6 +10,7 @@ public sealed class LookupSyncService
 {
     private const string TradeFairGroup = "TradeFair";
     private const string GroupsSyncedKey = "lookup_groups_synced";
+    private const string RequiredLeadFieldsKey = "required_lead_fields";
 
     private static readonly JsonSerializerOptions SerializerOptions =
         new() { PropertyNameCaseInsensitive = true };
@@ -17,6 +18,7 @@ public sealed class LookupSyncService
     private readonly HttpClient _client;
     private readonly LocalDatabaseService _database;
     private readonly SemaphoreSlim _downloadLock = new(1, 1);
+    private readonly SemaphoreSlim _requiredFieldsDownloadLock = new(1, 1);
 
     public LookupSyncService(HttpClient client, LocalDatabaseService database)
     {
@@ -52,6 +54,7 @@ public sealed class LookupSyncService
         }
 
         var groups = await DownloadGroupsAsync(cancellationToken);
+        await TryRefreshRequiredLeadFieldsAsync(cancellationToken);
 
         var db = await _database.GetDatabaseAsync();
 
@@ -117,6 +120,50 @@ public sealed class LookupSyncService
         return items.Count;
     }
 
+    public LeadRequiredFields? GetCachedRequiredLeadFields()
+    {
+        try
+        {
+            return LeadRequiredFields.Parse(Preferences.Default.Get<string?>(RequiredLeadFieldsKey, null));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<LeadRequiredFields?> TryRefreshRequiredLeadFieldsAsync(CancellationToken cancellationToken = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            await _requiredFieldsDownloadLock.WaitAsync(timeout.Token);
+            try
+            {
+                var raw = await GetAsync("api/mobile/config/required-lead-fields", timeout.Token);
+                var fields = LeadRequiredFields.Parse(raw);
+                if (fields is not null)
+                {
+                    Preferences.Default.Set(RequiredLeadFieldsKey, raw);
+                }
+
+                return fields;
+            }
+            finally
+            {
+                _requiredFieldsDownloadLock.Release();
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+                                   ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            // Bei einem fehlgeschlagenen Abruf bleibt der zuletzt geladene Stand erhalten.
+            return null;
+        }
+    }
+
     // Ein Server ohne diesen Endpunkt darf die Stammdaten-Synchronisation nicht scheitern lassen;
     // in dem Fall bleiben die zuletzt bekannten Bereiche erhalten.
     private async Task<List<MobileLookupGroupDto>?> DownloadGroupsAsync(CancellationToken cancellationToken)
@@ -149,8 +196,8 @@ public sealed class LookupSyncService
 
         if (!httpResponse.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException(
-                $"HTTP {(int)httpResponse.StatusCode}: {raw}");
+            throw new HttpRequestException(
+                $"HTTP {(int)httpResponse.StatusCode}: {raw}", null, httpResponse.StatusCode);
         }
 
         return raw;

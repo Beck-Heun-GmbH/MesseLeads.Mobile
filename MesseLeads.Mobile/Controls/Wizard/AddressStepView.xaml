@@ -19,54 +19,56 @@
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-<!-- TEST -->
+
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="{loc:Tr Contact_Street}"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="{loc:Tr Contact_StreetPlaceholder}"
-                    Text="{Binding Street}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Street}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Street}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Street}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_StreetPlaceholder}"
+                        Text="{Binding Street}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="{loc:Tr Contact_PostalCode}"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="{loc:Tr Contact_PostalCodePlaceholder}"
-                    Keyboard="Numeric"
-                    Text="{Binding ZipCode}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel ZipCode}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired ZipCode}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke ZipCode}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_PostalCodePlaceholder}"
+                        Keyboard="Numeric"
+                        Text="{Binding ZipCode}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="{loc:Tr Contact_City}"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="{loc:Tr Contact_CityPlaceholder}"
-                    Text="{Binding City}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel City}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired City}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke City}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_CityPlaceholder}"
+                        Text="{Binding City}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="{loc:Tr Contact_Country}"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="{loc:Tr Contact_CountryPlaceholder}"
-                    Text="{Binding Country}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Country}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Country}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Country}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_CountryPlaceholder}"
+                        Text="{Binding Country}" />
+                </Border>
             </VerticalStackLayout>
 
         </VerticalStackLayout>
-
     </Border>
-
 </ContentView>

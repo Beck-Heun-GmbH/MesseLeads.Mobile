@@ -95,10 +95,34 @@ public sealed class LocalLead
     public DateTime? FollowUpDate { get; set; }
     public TimeSpan? FollowUpTime { get; set; }
 
+    // Null steht für die Standarddauer, auch bei Entwürfen aus älteren App-Versionen.
+    public int? FollowUpDurationMinutes { get; set; }
+
+    public const int DefaultFollowUpDurationMinutes = 30;
+
     [Ignore]
-    public DateTime? FollowUpAppointment => FollowUpDate is { } date && FollowUpTime is { } time
-        ? DateTime.SpecifyKind(date.Date + time, DateTimeKind.Unspecified)
-        : null;
+    public DateTime? FollowUpAppointment => CreateFollowUpAppointment(FollowUpDate, FollowUpTime);
+
+    [Ignore]
+    public DateTime? FollowUpAppointmentEnd => CalculateFollowUpAppointmentEnd(
+        FollowUpAppointment, FollowUpDurationMinutes ?? DefaultFollowUpDurationMinutes);
+
+    internal static DateTime? CreateFollowUpAppointment(DateTime? date, TimeSpan? time) =>
+        date is { } selectedDate && time is { } selectedTime
+            ? DateTime.SpecifyKind(selectedDate.Date + selectedTime, DateTimeKind.Unspecified)
+            : null;
+
+    internal static DateTime? CalculateFollowUpAppointmentEnd(DateTime? start, int durationMinutes)
+    {
+        // Der CRM-Export führt das Terminende als Uhrzeit am Startdatum.
+        if (start is not { } appointment || durationMinutes <= 0 ||
+            appointment.TimeOfDay + TimeSpan.FromMinutes(durationMinutes) >= TimeSpan.FromDays(1))
+        {
+            return null;
+        }
+
+        return appointment.AddMinutes(durationMinutes);
+    }
 
     public string SelectionsJson { get; set; } = "[]";
 }

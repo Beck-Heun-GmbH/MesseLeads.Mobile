@@ -28,6 +28,7 @@ public sealed class MobileLeadUploadRequest
     public string? Notes { get; set; }
     public string? FollowUpNotes { get; set; }
     public DateTime? FollowUpAppointment { get; set; }
+    public DateTime? FollowUpAppointmentEnd { get; set; }
 
     public List<MobileLeadSelectionDto> Selections { get; set; } = [];
 }

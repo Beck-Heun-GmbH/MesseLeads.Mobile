@@ -99,19 +99,28 @@
             Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}">
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                <Label Grid.ColumnSpan="2"
+                       Margin="0,0,0,8"
+                       Text="{Binding RequiredFieldsError}"
+                       IsVisible="{Binding HasRequiredFieldsError}"
+                       TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+
                 <Button Text="{loc:Tr Common_Back}"
+                        Grid.Row="1"
                         IsVisible="{Binding CanGoPrevious}"
                         BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
                         Command="{Binding PreviousCommand}" />
 
                 <Button Grid.Column="1"
+                        Grid.Row="1"
                         Text="{loc:Tr Common_Next}"
                         IsVisible="{Binding CanGoNext}"
                         Command="{Binding NextCommand}" />
 
                 <Button Grid.Column="1"
+                        Grid.Row="1"
                         Text="{loc:Tr Wizard_Save}"
                         IsVisible="{Binding CanFinish}"
                         BackgroundColor="#004D9D"

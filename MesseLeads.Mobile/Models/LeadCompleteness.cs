@@ -7,10 +7,8 @@ namespace MesseLeads.Mobile.Models;
 /// Beurteilt, ob ein Lead nach der Messe noch brauchbar ist.
 /// </summary>
 /// <remarks>
-/// Weder der Wizard noch der Server kennen Pflichtfelder - ein Lead geht auch
-/// voellig leer durch. Diese Regel ist deshalb eine Festlegung der App, keine
-/// uebernommene Vorgabe, und steht absichtlich an einer einzigen Stelle: Soll
-/// kuenftig etwas anderes zaehlen, wird genau hier geschraubt.
+/// Diese Bewertung dient der Entwurfsübersicht. Die Pflichtfelder des Servers
+/// werden über <see cref="LeadRequiredFields"/> beim Erfassen geprüft.
 ///
 /// Gewaehlt ist, was man am Montag nach der Messe braucht, um den Kontakt
 /// anzugehen: ein Name, ein Rueckkanal, und wofuer er sich interessiert hat.

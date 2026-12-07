@@ -214,35 +214,79 @@
         </VerticalStackLayout>
 
         <Border
-            Padding="14,12"
+            Padding="16"
             StrokeThickness="1"
-            Stroke="{AppThemeBinding Light=#BFCBC5, Dark=#61706A}"
-            BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
-            StrokeShape="RoundRectangle 16"
+            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+            StrokeShape="RoundRectangle 18"
             IsVisible="{Binding ShowFollowUpAppointment}">
 
-            <VerticalStackLayout Spacing="8">
+            <VerticalStackLayout Spacing="14">
                 <Label
                     Text="{loc:Tr Lookup_FollowUpAppointment}"
-                    FontAttributes="Bold" />
+                    FontSize="17"
+                    FontAttributes="Bold"
+                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <VerticalStackLayout>
-                        <Label Text="{loc:Tr Lookup_FollowUpDate}" />
-                        <DatePicker
-                            Date="{Binding FollowUpDate, Mode=TwoWay}"
-                            SemanticProperties.Description="{loc:Tr Lookup_FollowUpDate}" />
+                <!--
+                    Vier Felder in zwei Reihen: oben der Start, unten die Dauer
+                    und daneben, was sich daraus ergibt. Das Ende liegt immer am
+                    selben Tag, deshalb steht es in einer Zeile.
+                -->
+                <Grid
+                    ColumnDefinitions="*,*"
+                    RowDefinitions="Auto,Auto"
+                    ColumnSpacing="12"
+                    RowSpacing="12">
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{loc:Tr Lookup_FollowUpStartDate}" Style="{StaticResource FieldLabel}" />
+                        <Border
+                            Style="{StaticResource FieldBox}"
+                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                            <DatePicker
+                                Date="{Binding FollowUpDate, Mode=TwoWay}"
+                                SemanticProperties.Description="{loc:Tr Lookup_FollowUpStartDate}" />
+                        </Border>
                     </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1">
-                        <Label Text="{loc:Tr Lookup_FollowUpTime}" />
-                        <TimePicker
-                            Time="{Binding FollowUpTime, Mode=TwoWay}"
-                            SemanticProperties.Description="{loc:Tr Lookup_FollowUpTime}" />
+
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Label Text="{loc:Tr Lookup_FollowUpStartTime}" Style="{StaticResource FieldLabel}" />
+                        <Border
+                            Style="{StaticResource FieldBox}"
+                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                            <TimePicker
+                                Time="{Binding FollowUpTime, Mode=TwoWay}"
+                                Format="HH:mm"
+                                SemanticProperties.Description="{loc:Tr Lookup_FollowUpStartTime}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="1" Spacing="6">
+                        <Label Text="{loc:Tr Lookup_FollowUpDuration}" Style="{StaticResource FieldLabel}" />
+                        <Border
+                            Style="{StaticResource FieldBox}"
+                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                            <Entry
+                                Keyboard="Numeric"
+                                Text="{Binding FollowUpDurationInput, Mode=TwoWay}"
+                                SemanticProperties.Description="{loc:Tr Lookup_FollowUpDuration}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
+                        <Label Text="{loc:Tr Lookup_FollowUpEnd}" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource FieldReadOnlyBox}">
+                            <Label
+                                Style="{StaticResource FieldValue}"
+                                Text="{Binding FollowUpAppointmentEnd, StringFormat='{0:d} · {0:HH:mm}', TargetNullValue='–'}" />
+                        </Border>
                     </VerticalStackLayout>
                 </Grid>
+
                 <Label
-                    Text="{loc:Tr Lookup_FollowUpAppointmentRequired}"
-                    TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}"
+                    Text="{Binding FollowUpAppointmentError}"
+                    Style="{StaticResource FieldError}"
                     IsVisible="{Binding ShowFollowUpAppointmentError}" />
             </VerticalStackLayout>
         </Border>

@@ -56,22 +56,23 @@
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
 
-            <Border
-                Padding="14,12"
-                StrokeThickness="1"
-                Stroke="{AppThemeBinding Light=#BFCBC5, Dark=#61706A}"
-                BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
-                StrokeShape="RoundRectangle 16">
-
-                <Editor
-                    Placeholder="{loc:Tr Summary_NotesPlaceholder}"
-                    AutoSize="TextChanges"
-                    MinimumHeightRequest="130"
-                    Text="{Binding Notes}"
-                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
-                    PlaceholderColor="{AppThemeBinding Light=#6F7A74, Dark=#9DAAA4}"
-                    BackgroundColor="Transparent" />
-            </Border>
+            <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Notes}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Notes}" />
+                </HorizontalStackLayout>
+                <Border
+                    Padding="12,4"
+                    Style="{StaticResource FieldBox}"
+                    Stroke="{loc:LeadFieldStroke Notes}">
+                    <Editor
+                        AutoSize="TextChanges"
+                        MinimumHeightRequest="130"
+                        Text="{Binding Notes}"
+                        TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
+                        BackgroundColor="Transparent" />
+                </Border>
+            </VerticalStackLayout>
 
             <Label
                 Text="{loc:Tr Summary_Hint}"

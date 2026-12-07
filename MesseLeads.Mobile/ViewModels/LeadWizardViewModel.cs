@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -48,6 +49,68 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string stepTitle = "";
     [ObservableProperty] private string progressText = "";
     [ObservableProperty] private string leadTitle = "";
+
+    [ObservableProperty] private LeadRequiredFields? requiredFields;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRequiredFieldsError))]
+    private string? requiredFieldsError;
+
+    /// <summary>
+    /// Pflichtfelder, die beim letzten Prüfen leer waren. Daran hängt der rote
+    /// Rahmen am Feld selbst; der Text unten nennt dieselben noch einmal.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<string> missingRequiredFields = [];
+
+    public bool HasRequiredFieldsError => !string.IsNullOrEmpty(RequiredFieldsError);
+
+    // Ein neuer Schritt beginnt ohne Beanstandung: Der rote Rahmen gehört zu
+    // dem Versuch weiterzublättern, der ihn ausgelöst hat.
+    partial void OnCurrentStepKindChanged(LeadWizardStepKind? value) => ClearRequiredFieldsNotice();
+
+    private void ClearRequiredFieldsNotice()
+    {
+        RequiredFieldsError = null;
+        MissingRequiredFields = [];
+    }
+
+    /// <summary>
+    /// Nimmt die Beanstandung von einem Feld, sobald etwas darin steht.
+    /// </summary>
+    /// <remarks>
+    /// Der rote Rahmen gehört zu dem Versuch weiterzublättern, der ihn
+    /// ausgelöst hat. Wer daraufhin tippt, hat ihn erledigt und soll das sofort
+    /// sehen - nicht erst beim nächsten "Weiter". Beanstandet bleibt dabei nur,
+    /// was schon beanstandet war: Ein Feld, das der Benutzer gerade erst leert,
+    /// wird hier nicht rot.
+    /// </remarks>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (MissingRequiredFields.Count == 0 ||
+            e.PropertyName is null or nameof(MissingRequiredFields) or nameof(RequiredFieldsError) ||
+            RequiredFields is not { } fields ||
+            Lead is not { } lead)
+        {
+            return;
+        }
+
+        ApplyEditsToLead(lead);
+
+        var stillMissing = fields.FindMissing(lead);
+        var remaining = MissingRequiredFields.Where(stillMissing.Contains).ToArray();
+
+        if (remaining.Length == MissingRequiredFields.Count)
+        {
+            return;
+        }
+
+        MissingRequiredFields = remaining;
+        RequiredFieldsError = remaining.Length == 0
+            ? null
+            : LeadRequiredFields.FormatMissing(Texts.Language, remaining);
+    }
 
     [ObservableProperty] private bool showBusinessCardStep;
     [ObservableProperty] private bool showCropImageStep;
@@ -105,26 +168,46 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string? followUpNotes;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
     private DateTime? followUpDate;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
     private TimeSpan? followUpTime;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
+    private string? followUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
     private bool showFollowUpAppointment;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
     private bool followUpAppointmentValidationRequested;
 
-    public bool HasFollowUpAppointment => FollowUpDate.HasValue && FollowUpTime.HasValue;
+    private int FollowUpDurationMinutes => int.TryParse(FollowUpDurationInput, out var minutes) && minutes > 0
+        ? minutes
+        : 0;
+    private DateTime? FollowUpAppointmentStart => LocalLead.CreateFollowUpAppointment(FollowUpDate, FollowUpTime);
+    public DateTime? FollowUpAppointmentEnd => LocalLead.CalculateFollowUpAppointmentEnd(
+        FollowUpAppointmentStart, FollowUpDurationMinutes);
+
+    public bool HasFollowUpAppointment => FollowUpAppointmentEnd.HasValue;
     public bool ShowFollowUpAppointmentError =>
         FollowUpAppointmentValidationRequested && ShowFollowUpAppointment && !HasFollowUpAppointment;
-    public string? FollowUpAppointmentSummary => FollowUpDate is { } date && FollowUpTime is { } time
-        ? Texts.Format("Summary_FollowUpAppointmentFormat", date.Date + time)
+    public string FollowUpAppointmentError => Texts.Get((FollowUpAppointmentStart, FollowUpDurationMinutes) switch
+    {
+        (null, _) => "Lookup_FollowUpAppointmentRequired",
+        (_, 0) => "Lookup_FollowUpDurationRequired",
+        _ => "Lookup_FollowUpSameDayRequired"
+    });
+    public string? FollowUpAppointmentSummary => FollowUpAppointmentStart is { } start && FollowUpAppointmentEnd is { } end
+        ? Texts.Format("Summary_FollowUpAppointmentFormat", start, end)
         : null;
 
     [ObservableProperty]
@@ -569,6 +652,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         LoadFromLead();
         _savedSignature = BuildLeadSignature(lead);
+        await RefreshRequiredFieldsAsync();
         await LoadImagesAsync();
 
         _hasLoaded = true;
@@ -1553,6 +1637,37 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
     }
 
+    /// <summary>
+    /// Schreibt die eingetippten Werte in den Lead - ohne ihn zu speichern.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="SaveAsync"/>, weil die Pflichtfeldprüfung
+    /// während des Tippens denselben Stand braucht: Sie liest den Lead, nicht
+    /// die Eingabefelder, und sähe sonst immer den Stand von vorhin.
+    /// </remarks>
+    private void ApplyEditsToLead(LocalLead lead)
+    {
+        lead.Gender = Salutation;
+        lead.FirstName = FirstName;
+        lead.LastName = LastName;
+        lead.Company = Company;
+        lead.JobTitle = JobTitle;
+        lead.Email = Email;
+        lead.Phone = Phone;
+        lead.Mobile = Mobile;
+        lead.Website = Website;
+
+        lead.Street = Street;
+        lead.ZipCode = ZipCode;
+        lead.City = City;
+        lead.Country = Country;
+
+        lead.VisitDay = VisitDay;
+        lead.WantsNewsletter = WantsNewsletter;
+        lead.Notes = Notes;
+        lead.FollowUpNotes = FollowUpNotes;
+    }
+
     public async Task SaveAsync()
     {
         if (Lead is null)
@@ -1560,25 +1675,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        Lead.Gender = Salutation;
-        Lead.FirstName = FirstName;
-        Lead.LastName = LastName;
-        Lead.Company = Company;
-        Lead.JobTitle = JobTitle;
-        Lead.Email = Email;
-        Lead.Phone = Phone;
-        Lead.Mobile = Mobile;
-        Lead.Website = Website;
+        ApplyEditsToLead(Lead);
 
-        Lead.Street = Street;
-        Lead.ZipCode = ZipCode;
-        Lead.City = City;
-        Lead.Country = Country;
-
-        Lead.VisitDay = VisitDay;
-        Lead.WantsNewsletter = WantsNewsletter;
-        Lead.Notes = Notes;
-        Lead.FollowUpNotes = FollowUpNotes;
         if (_lookupItemsLoaded)
         {
             Lead.SelectionsJson = BuildSelectionsJson();
@@ -1587,12 +1685,17 @@ public partial class LeadWizardViewModel : BaseViewModel
             {
                 FollowUpDate = null;
                 FollowUpTime = null;
+                FollowUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
                 FollowUpAppointmentValidationRequested = false;
             }
         }
 
         Lead.FollowUpDate = FollowUpDate?.Date;
         Lead.FollowUpTime = FollowUpTime;
+        var durationMinutes = FollowUpDurationMinutes;
+        Lead.FollowUpDurationMinutes = durationMinutes == LocalLead.DefaultFollowUpDurationMinutes
+            ? null
+            : durationMinutes;
         var signature = BuildLeadSignature(Lead);
 
         if (_savedSignature == signature)
@@ -1613,14 +1716,37 @@ public partial class LeadWizardViewModel : BaseViewModel
             lead.Email, lead.Phone, lead.Mobile, lead.Website,
             lead.Street, lead.ZipCode, lead.City, lead.Country,
             lead.VisitDay, lead.WantsNewsletter, lead.Notes, lead.FollowUpNotes,
-            lead.FollowUpDate?.Ticks, lead.FollowUpTime?.Ticks,
+            lead.FollowUpDate?.Ticks, lead.FollowUpTime?.Ticks, lead.FollowUpDurationMinutes,
             lead.SelectionsJson);
     }
 
     [RelayCommand]
     private async Task NextAsync()
     {
+        if (CurrentStepKind is not { } step)
+        {
+            return;
+        }
+
+        if (step is LeadWizardStepKind.Contact or LeadWizardStepKind.Address)
+        {
+            await RefreshRequiredFieldsAsync();
+            if (CurrentStepKind != step)
+            {
+                return;
+            }
+        }
+
         await SaveAsync();
+        if (Lead is { } lead && RequiredFields?.FindMissing(lead, step) is { Count: > 0 } missing)
+        {
+            RequiredFieldsError = LeadRequiredFields.FormatMissing(Texts.Language, missing);
+            MissingRequiredFields = missing;
+            return;
+        }
+
+        ClearRequiredFieldsNotice();
+
         if (ShowFollowUpAppointment && !HasFollowUpAppointment)
         {
             FollowUpAppointmentValidationRequested = true;
@@ -1628,6 +1754,15 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         await MoveStepAsync(1);
+    }
+
+    private async Task RefreshRequiredFieldsAsync()
+    {
+        var fields = Connectivity.Current.NetworkAccess == NetworkAccess.None
+            ? null
+            : await _lookupSyncService.TryRefreshRequiredLeadFieldsAsync();
+
+        RequiredFields = fields ?? _lookupSyncService.GetCachedRequiredLeadFields();
     }
 
     [RelayCommand]
@@ -1687,24 +1822,61 @@ public partial class LeadWizardViewModel : BaseViewModel
     [RelayCommand]
     private async Task FinishAsync()
     {
-        if (IsFinishing)
+        if (IsFinishing || CurrentStepKind != LeadWizardStepKind.Summary || Lead is not { } lead)
+        {
+            return;
+        }
+
+        await RefreshRequiredFieldsAsync();
+        if (CurrentStepKind != LeadWizardStepKind.Summary)
+        {
+            return;
+        }
+
+        await SaveAsync();
+        if (CurrentStepKind != LeadWizardStepKind.Summary || !await CheckRequiredFieldsBeforeFinishAsync(lead))
         {
             return;
         }
 
         IsFinishing = true;
-
-        await SaveAsync();
-
-        if (Lead is not null && Lead.SyncStatus == "Draft")
+        if (lead.SyncStatus == "Draft")
         {
-            Lead.SyncStatus = "PendingUpload";
-            await _localLeadService.SaveAsync(Lead);
+            lead.SyncStatus = "PendingUpload";
+            await _localLeadService.SaveAsync(lead);
         }
 
         LeadSaveNotificationState.Set(LeadSaveNotificationKind.Syncing);
         await _navigationService.GoToHomeAsync();
         _ = SyncAfterFinishAsync();
+    }
+
+    private async Task<bool> CheckRequiredFieldsBeforeFinishAsync(LocalLead lead)
+    {
+        if (RequiredFields is not { } fields)
+        {
+            RequiredFieldsError = Texts.Get("Wizard_RequiredFieldsUnavailable");
+            return false;
+        }
+
+        var missing = fields.FindMissing(lead);
+        if (missing.Count == 0)
+        {
+            return true;
+        }
+
+        var index = _steps.FindIndex(candidate => missing.Any(key => LeadRequiredFields.StepFor(key) == candidate.Kind));
+        if (index >= 0 && StepIndex != index)
+        {
+            StepIndex = index;
+            UpdateStep();
+            await EnsureCurrentStepDataLoadedAsync();
+            missing = fields.FindMissing(lead, _steps[index].Kind);
+        }
+
+        RequiredFieldsError = LeadRequiredFields.FormatMissing(Texts.Language, missing);
+        MissingRequiredFields = missing;
+        return false;
     }
 
     private async Task SyncAfterFinishAsync()
@@ -1841,6 +2013,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         FollowUpNotes = Lead.FollowUpNotes;
         FollowUpDate = Lead.FollowUpDate;
         FollowUpTime = Lead.FollowUpTime;
+        var durationMinutes = Lead.FollowUpDurationMinutes ?? LocalLead.DefaultFollowUpDurationMinutes;
+        FollowUpDurationInput = durationMinutes > 0 ? durationMinutes.ToString() : string.Empty;
         TradeFairHeaderText = string.IsNullOrWhiteSpace(Lead.TradeFair)
             ? Texts.Get("App_Name")
             : Texts.Format("Home_TradeFairHeaderFormat", Lead.TradeFair);

@@ -16,6 +16,7 @@ public sealed class LeadSyncService
     private readonly SyncHistoryService _syncHistoryService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly AuthSessionService _authSessionService;
+    private readonly LookupSyncService _lookupSyncService;
 
     /// <summary>Meldungen dieses Dienstes in der aktiven Sprache.</summary>
     private static LocalizationService Text => LocalizationService.Current;
@@ -26,7 +27,8 @@ public sealed class LeadSyncService
         LocalLeadImageService imageService,
         SyncHistoryService syncHistoryService,
         TradeFairSelectionService tradeFairSelectionService,
-        AuthSessionService authSessionService)
+        AuthSessionService authSessionService,
+        LookupSyncService lookupSyncService)
     {
         _client = client;
         _localLeadService = localLeadService;
@@ -34,6 +36,7 @@ public sealed class LeadSyncService
         _syncHistoryService = syncHistoryService;
         _tradeFairSelectionService = tradeFairSelectionService;
         _authSessionService = authSessionService;
+        _lookupSyncService = lookupSyncService;
     }
 
     public Task<LeadSyncResult> SyncPendingAsync(CancellationToken cancellationToken = default)
@@ -237,6 +240,22 @@ public sealed class LeadSyncService
         IProgress<LeadSyncProgress>? progress,
         CancellationToken cancellationToken)
     {
+        if (leads.Count == 0)
+        {
+            return SyncAbortReason.None;
+        }
+
+        // Vor dem Upload gelten die aktuellen Serverregeln, auch für offline erfasste Leads.
+        //
+        // Scheitert allein diese Abfrage - im Messe-WLAN der Normalfall, sie hat
+        // nur fünf Sekunden -, dann gilt der zuletzt geholte Stand weiter. Sonst
+        // bliebe der ganze Lauf stehen, obwohl die Leitung für die Uploads
+        // gereicht hätte. Gesperrt wird erst, wenn noch nie ein Stand ankam:
+        // ungeprüft geht kein Lead raus.
+        var requiredFields = await _lookupSyncService.TryRefreshRequiredLeadFieldsAsync(cancellationToken)
+            ?? _lookupSyncService.GetCachedRequiredLeadFields()
+            ?? throw new InvalidOperationException(Text.Get("Wizard_RequiredFieldsUnavailable"));
+
         for (var index = 0; index < leads.Count; index++)
         {
             // Zwischen zwei Aufrufen gibt es sonst keinen Punkt, an dem ein
@@ -264,7 +283,13 @@ public sealed class LeadSyncService
 
             try
             {
-                var leadResult = await UploadLeadAsync(lead, token, cancellationToken);
+                var missing = requiredFields.FindMissing(lead);
+                var leadResult = missing.Count == 0
+                    ? await UploadLeadAsync(lead, token, cancellationToken)
+                    : new MobileLeadUploadResponse
+                    {
+                        Error = LeadRequiredFields.FormatMissing(Text.Language, missing)
+                    };
 
                 if (!leadResult.Success || leadResult.ServerId is null)
                 {
@@ -651,6 +676,7 @@ public sealed class LeadSyncService
             ? selectedTradeFair?.Label
             : lead.TradeFair;
         var selections = DeserializeSelections(lead.SelectionsJson);
+        var hasFollowUp = selections.Any(x => x.Group == "FollowUp");
 
         // Leads aus der Zeit vor dem Messezeitraum - oder von einer Messe, deren
         // Zeitraum erst spaeter gepflegt wurde - haben noch keinen Messetag.
@@ -693,9 +719,8 @@ public sealed class LeadSyncService
             WantsNewsletter = lead.WantsNewsletter,
             Notes = lead.Notes,
             FollowUpNotes = lead.FollowUpNotes,
-            FollowUpAppointment = selections.Any(x => x.Group == "FollowUp")
-                ? lead.FollowUpAppointment
-                : null,
+            FollowUpAppointment = hasFollowUp ? lead.FollowUpAppointment : null,
+            FollowUpAppointmentEnd = hasFollowUp ? lead.FollowUpAppointmentEnd : null,
 
             Selections = selections
         };

@@ -11,6 +11,7 @@
             <converters:InvertedBoolConverter x:Key="InvertedBoolConverter" />
             <converters:SelectionBackgroundConverter x:Key="SelectionBackgroundConverter" />
             <converters:SelectionTextColorConverter x:Key="SelectionTextColorConverter" />
+            <converters:FieldStrokeConverter x:Key="FieldStrokeConverter" />
 
             <Color x:Key="BhBlue">#004D9D</Color>
             <Color x:Key="BhRed">#CD1719</Color>
@@ -35,6 +36,49 @@
                 <Setter Property="TextColor" Value="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                 <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light=#7A827D, Dark=#94A39A}" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
+            </Style>
+
+            <!--
+                Ein Eingabefeld im Formular: Beschriftung, optional ein rotes
+                Sternchen, darunter der Rahmen um das eigentliche Feld. Die
+                Pinsel liegen als Ressource vor, damit der Konverter fuer den
+                Fehlerfall sie nachschlagen kann, ohne Farben festzuschreiben.
+            -->
+            <SolidColorBrush x:Key="FieldStrokeBrush" Color="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" />
+            <SolidColorBrush x:Key="FieldStrokeErrorBrush" Color="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+
+            <Style x:Key="FieldLabel" TargetType="Label">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+            </Style>
+
+            <Style x:Key="FieldRequiredMark" TargetType="Label" BasedOn="{StaticResource FieldLabel}">
+                <Setter Property="TextColor" Value="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+            </Style>
+
+            <Style x:Key="FieldBox" TargetType="Border">
+                <Setter Property="Padding" Value="12,2" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="Stroke" Value="{StaticResource FieldStrokeBrush}" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#141D1A}" />
+            </Style>
+
+            <!-- Abgeleiteter Wert, den niemand tippt: gleiche Form, ruhiger Grund. -->
+            <Style x:Key="FieldReadOnlyBox" TargetType="Border" BasedOn="{StaticResource FieldBox}">
+                <Setter Property="Padding" Value="12,13" />
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F2F6F4, Dark=#17211E}" />
+            </Style>
+
+            <Style x:Key="FieldValue" TargetType="Label">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="TextColor" Value="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+            </Style>
+
+            <Style x:Key="FieldError" TargetType="Label">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextColor" Value="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
             </Style>
 
         </ResourceDictionary>

@@ -18,6 +18,8 @@
     <Compile Include="..\MesseLeads.Mobile\Services\VCardParserService.cs" Link="Services\VCardParserService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\QrContactData.cs" Link="Models\QrContactData.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LeadCompleteness.cs" Link="Models\LeadCompleteness.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadRequiredFields.cs" Link="Models\LeadRequiredFields.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadWizardStepKind.cs" Link="Models\LeadWizardStepKind.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LocalLead.cs" Link="Models\LocalLead.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LocalSelection.cs" Link="Models\LocalSelection.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\SyncBackoff.cs" Link="Models\SyncBackoff.cs" />
