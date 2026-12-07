@@ -5,6 +5,7 @@ public sealed class MobileLeadUploadRequest
     public Guid MobileLocalId { get; set; }
     public string DeviceId { get; set; } = "";
 
+    public string? Gender { get; set; }
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public string? Company { get; set; }
@@ -26,6 +27,7 @@ public sealed class MobileLeadUploadRequest
     public bool WantsNewsletter { get; set; }
     public string? Notes { get; set; }
     public string? FollowUpNotes { get; set; }
+    public DateTime? FollowUpAppointment { get; set; }
 
     public List<MobileLeadSelectionDto> Selections { get; set; } = [];
 }

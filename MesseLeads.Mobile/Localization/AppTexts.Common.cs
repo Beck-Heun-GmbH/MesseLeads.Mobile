@@ -49,6 +49,7 @@ public static partial class AppTexts
             "The privacy notice could not be opened. Please check your internet connection. " +
             "You can reach it at {0}. For data protection and deletion requests: info@beck-heun.de."),
 
+        ["Contact_Salutation"] = ("Anrede", "Salutation"),
         ["Contact_FirstName"] = ("Vorname", "First name"),
         ["Contact_LastName"] = ("Nachname", "Last name"),
         ["Contact_Company"] = ("Firma", "Company"),

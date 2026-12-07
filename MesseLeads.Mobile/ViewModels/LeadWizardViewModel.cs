@@ -81,6 +81,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string lookupDownloadText = "";
     [ObservableProperty] private string tradeFairHeaderText = "FoxyLeads";
 
+    [ObservableProperty] private string? salutation;
     [ObservableProperty] private string? firstName;
     [ObservableProperty] private string? lastName;
     [ObservableProperty] private string? company;
@@ -89,6 +90,9 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string? phone;
     [ObservableProperty] private string? mobile;
     [ObservableProperty] private string? website;
+
+    /// <summary>Auswahlwerte fuer die Anrede, feste Liste wie am Server.</summary>
+    public IReadOnlyList<string> SalutationOptions { get; } = Salutations.All;
 
     [ObservableProperty] private string? street;
     [ObservableProperty] private string? zipCode;
@@ -99,6 +103,29 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private bool wantsNewsletter;
     [ObservableProperty] private string? notes;
     [ObservableProperty] private string? followUpNotes;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    private DateTime? followUpDate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    private TimeSpan? followUpTime;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError))]
+    private bool showFollowUpAppointment;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError))]
+    private bool followUpAppointmentValidationRequested;
+
+    public bool HasFollowUpAppointment => FollowUpDate.HasValue && FollowUpTime.HasValue;
+    public bool ShowFollowUpAppointmentError =>
+        FollowUpAppointmentValidationRequested && ShowFollowUpAppointment && !HasFollowUpAppointment;
+    public string? FollowUpAppointmentSummary => FollowUpDate is { } date && FollowUpTime is { } time
+        ? Texts.Format("Summary_FollowUpAppointmentFormat", date.Date + time)
+        : null;
 
     [ObservableProperty]
     private string imageStatusText = "";
@@ -1533,6 +1560,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
+        Lead.Gender = Salutation;
         Lead.FirstName = FirstName;
         Lead.LastName = LastName;
         Lead.Company = Company;
@@ -1554,8 +1582,17 @@ public partial class LeadWizardViewModel : BaseViewModel
         if (_lookupItemsLoaded)
         {
             Lead.SelectionsJson = BuildSelectionsJson();
+            if (_itemsByGroup.TryGetValue(FollowUpGroupKey, out var items) && items.Count > 0 &&
+                !items.Any(IsFollowUpSelected))
+            {
+                FollowUpDate = null;
+                FollowUpTime = null;
+                FollowUpAppointmentValidationRequested = false;
+            }
         }
 
+        Lead.FollowUpDate = FollowUpDate?.Date;
+        Lead.FollowUpTime = FollowUpTime;
         var signature = BuildLeadSignature(Lead);
 
         if (_savedSignature == signature)
@@ -1572,10 +1609,11 @@ public partial class LeadWizardViewModel : BaseViewModel
     private static string BuildLeadSignature(LocalLead lead)
     {
         return string.Join("~|~",
-            lead.FirstName, lead.LastName, lead.Company, lead.JobTitle,
+            lead.Gender, lead.FirstName, lead.LastName, lead.Company, lead.JobTitle,
             lead.Email, lead.Phone, lead.Mobile, lead.Website,
             lead.Street, lead.ZipCode, lead.City, lead.Country,
             lead.VisitDay, lead.WantsNewsletter, lead.Notes, lead.FollowUpNotes,
+            lead.FollowUpDate?.Ticks, lead.FollowUpTime?.Ticks,
             lead.SelectionsJson);
     }
 
@@ -1583,6 +1621,12 @@ public partial class LeadWizardViewModel : BaseViewModel
     private async Task NextAsync()
     {
         await SaveAsync();
+        if (ShowFollowUpAppointment && !HasFollowUpAppointment)
+        {
+            FollowUpAppointmentValidationRequested = true;
+            return;
+        }
+
         await MoveStepAsync(1);
     }
 
@@ -1774,6 +1818,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
+        Salutation = Lead.Gender;
         FirstName = Lead.FirstName;
         LastName = Lead.LastName;
         Company = Lead.Company;
@@ -1794,6 +1839,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         WantsNewsletter = Lead.WantsNewsletter;
         Notes = Lead.Notes;
         FollowUpNotes = Lead.FollowUpNotes;
+        FollowUpDate = Lead.FollowUpDate;
+        FollowUpTime = Lead.FollowUpTime;
         TradeFairHeaderText = string.IsNullOrWhiteSpace(Lead.TradeFair)
             ? Texts.Get("App_Name")
             : Texts.Format("Home_TradeFairHeaderFormat", Lead.TradeFair);
@@ -1830,7 +1877,20 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         CurrentGroupIsSingleSelection = CurrentLookupItems.Any(x => x.IsSingleSelection);
         ShowFollowUpNotes = groupKey == FollowUpGroupKey;
+        UpdateFollowUpAppointmentVisibility();
     }
+
+    private void UpdateFollowUpAppointmentVisibility()
+    {
+        ShowFollowUpAppointment = ShowFollowUpNotes && CurrentLookupItems.Any(IsFollowUpSelected);
+        if (!ShowFollowUpAppointment)
+        {
+            FollowUpAppointmentValidationRequested = false;
+        }
+    }
+
+    private static bool IsFollowUpSelected(SelectableLookupItem item) =>
+        item.ShowText ? !string.IsNullOrWhiteSpace(item.TextValue) : item.IsSelected;
 
     private async Task EnsureCurrentStepDataLoadedAsync()
     {
@@ -1946,6 +2006,17 @@ public partial class LeadWizardViewModel : BaseViewModel
                 LocalLookupItem.ParseOptions(item.Options),
                 LocalLookupItem.ParseOptionsKeepEmpty(item.OptionsEn));
 
+            if (group.Key == FollowUpGroupKey)
+            {
+                selectable.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName is nameof(SelectableLookupItem.IsSelected) or nameof(SelectableLookupItem.TextValue))
+                    {
+                        UpdateFollowUpAppointmentVisibility();
+                    }
+                };
+            }
+
             target.Add(selectable);
         }
     }
@@ -1957,25 +2028,24 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        List<LocalSelection>? selections;
-
-        try
-        {
-            selections = JsonSerializer.Deserialize<List<LocalSelection>>(Lead.SelectionsJson);
-        }
-        catch
-        {
-            selections = [];
-        }
-
-        if (selections is null)
-        {
-            return;
-        }
-
+        var selections = ReadSavedSelections();
         foreach (var items in _itemsByGroup.Values)
         {
             ApplySelections(items, selections);
+        }
+
+        UpdateFollowUpAppointmentVisibility();
+    }
+
+    private List<LocalSelection> ReadSavedSelections()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<LocalSelection>>(Lead?.SelectionsJson ?? "[]") ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
         }
     }
 
@@ -2064,6 +2134,11 @@ public partial class LeadWizardViewModel : BaseViewModel
         foreach (var items in _itemsByGroup.Values)
         {
             AddSelected(items, selections);
+        }
+
+        if (!_itemsByGroup.TryGetValue(FollowUpGroupKey, out var followUpItems) || followUpItems.Count == 0)
+        {
+            selections.AddRange(ReadSavedSelections().Where(x => x.Group == FollowUpGroupKey));
         }
 
         return JsonSerializer.Serialize(selections);

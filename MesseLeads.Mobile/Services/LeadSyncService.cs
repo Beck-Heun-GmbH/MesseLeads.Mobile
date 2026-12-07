@@ -671,6 +671,7 @@ public sealed class LeadSyncService
             MobileLocalId = lead.LocalId,
             DeviceId = deviceId,
 
+            Gender = lead.Gender,
             FirstName = lead.FirstName,
             LastName = lead.LastName,
             Company = lead.Company,
@@ -692,6 +693,9 @@ public sealed class LeadSyncService
             WantsNewsletter = lead.WantsNewsletter,
             Notes = lead.Notes,
             FollowUpNotes = lead.FollowUpNotes,
+            FollowUpAppointment = selections.Any(x => x.Group == "FollowUp")
+                ? lead.FollowUpAppointment
+                : null,
 
             Selections = selections
         };

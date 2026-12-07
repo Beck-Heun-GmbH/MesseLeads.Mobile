@@ -33,6 +33,12 @@ public sealed class LocalLead
     /// </remarks>
     public DateTime? NextRetryUtc { get; set; }
 
+    /// <summary>
+    /// Anrede der Person (Herr / Frau / Divers). Optionales CRM-Matchup-Feld.
+    /// Der Server normalisiert den Wert und verwirft Unbekanntes.
+    /// </summary>
+    public string? Gender { get; set; }
+
     public string? FirstName { get; set; }
 
     public string? LastName { get; set; }
@@ -86,6 +92,13 @@ public sealed class LocalLead
     public string? Notes { get; set; }
 
     public string? FollowUpNotes { get; set; }
+    public DateTime? FollowUpDate { get; set; }
+    public TimeSpan? FollowUpTime { get; set; }
+
+    [Ignore]
+    public DateTime? FollowUpAppointment => FollowUpDate is { } date && FollowUpTime is { } time
+        ? DateTime.SpecifyKind(date.Date + time, DateTimeKind.Unspecified)
+        : null;
 
     public string SelectionsJson { get; set; } = "[]";
 }

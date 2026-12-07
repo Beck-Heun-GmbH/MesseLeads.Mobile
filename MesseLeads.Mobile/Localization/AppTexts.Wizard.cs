@@ -308,6 +308,7 @@ public static partial class AppTexts
             "The image could not be read: {0}"),
 
         ["Contact_Title"] = ("Kontaktdaten", "Contact details"),
+        ["Contact_SalutationPlaceholder"] = ("Anrede wählen", "Select salutation"),
         ["Contact_FirstNamePlaceholder"] = ("Vorname eingeben", "Enter first name"),
         ["Contact_LastNamePlaceholder"] = ("Nachname eingeben", "Enter last name"),
         ["Contact_CompanyPlaceholder"] = ("Firma eingeben", "Enter company"),
@@ -335,6 +336,11 @@ public static partial class AppTexts
             "Bitte höchstens einen Eintrag wählen.",
             "Please choose at most one entry."),
         ["Lookup_FollowUpNote"] = ("Notiz zur Folgeaktion", "Note on the follow-up"),
+        ["Lookup_FollowUpAppointment"] = ("Folgetermin", "Follow-up appointment"),
+        ["Lookup_FollowUpDate"] = ("Datum", "Date"),
+        ["Lookup_FollowUpTime"] = ("Uhrzeit", "Time"),
+        ["Lookup_FollowUpAppointmentRequired"] = ("Wähle Datum und Uhrzeit für den Folgetermin.", "Choose a date and time for the follow-up appointment."),
+        ["Summary_FollowUpAppointmentFormat"] = ("Folgetermin: {0:g}", "Follow-up appointment: {0:g}"),
 
         ["Summary_Title"] = ("Zusammenfassung", "Summary"),
         ["Summary_NotesPlaceholder"] = ("Allgemeine Notizen", "General notes"),

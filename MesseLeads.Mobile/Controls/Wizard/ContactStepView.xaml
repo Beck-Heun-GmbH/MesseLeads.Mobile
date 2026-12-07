@@ -22,6 +22,18 @@
 
             <VerticalStackLayout Spacing="6">
                 <Label
+                    Text="{loc:Tr Contact_Salutation}"
+                    FontSize="13"
+                    FontAttributes="Bold"
+                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                <Picker
+                    Title="{loc:Tr Contact_SalutationPlaceholder}"
+                    ItemsSource="{Binding SalutationOptions}"
+                    SelectedItem="{Binding Salutation, Mode=TwoWay}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="6">
+                <Label
                     Text="{loc:Tr Contact_FirstName}"
                     FontSize="13"
                     FontAttributes="Bold"
