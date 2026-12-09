@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -29,6 +29,7 @@ public sealed class QwenBusinessCardService
 
     public async Task<BusinessCardAiResult> ReadBusinessCardAsync(
         string ocrText,
+        BusinessCardSide side = BusinessCardSide.Front,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ocrText);
@@ -50,7 +51,7 @@ public sealed class QwenBusinessCardService
             throw new InvalidOperationException(model.StatusText);
         }
 
-        var prompt = _promptBuilder.Build(ocrText);
+        var prompt = _promptBuilder.Build(ocrText, side);
 
         var inferenceWatch = Stopwatch.StartNew();
         var generated = await _runtime.GenerateAsync(

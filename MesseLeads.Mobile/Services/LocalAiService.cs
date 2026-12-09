@@ -25,6 +25,7 @@ public sealed class LocalAiService : ILocalAiService
 
     public async Task<BusinessCardAiResult> ReadBusinessCardAsync(
         string? ocrText,
+        BusinessCardSide side = BusinessCardSide.Front,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ocrText))
@@ -43,7 +44,7 @@ public sealed class LocalAiService : ILocalAiService
         {
             try
             {
-                return await _qwenService.ReadBusinessCardAsync(ocrText, cancellationToken);
+                return await _qwenService.ReadBusinessCardAsync(ocrText, side, cancellationToken);
             }
             catch (OperationCanceledException)
             {

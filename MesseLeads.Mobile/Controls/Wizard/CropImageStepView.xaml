@@ -28,6 +28,16 @@
                     LineBreakMode="WordWrap"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
+                <!--
+                    Das Auslesen der Rueckseite dauert Sekunden, und der
+                    Benutzer bleibt solange auf diesem Schritt.
+                -->
+                <ActivityIndicator
+                    Color="#004D9D"
+                    HorizontalOptions="Start"
+                    IsRunning="{Binding IsReadingBusinessCardBack}"
+                    IsVisible="{Binding IsReadingBusinessCardBack}" />
+
                 <Border
                     Padding="0"
                     HeightRequest="{OnIdiom Phone=320, Tablet=430, Desktop=460}"

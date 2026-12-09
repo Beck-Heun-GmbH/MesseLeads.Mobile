@@ -304,6 +304,17 @@ public partial class LeadWizardViewModel : BaseViewModel
     private string cropStatusText = "";
 
     /// <summary>
+    /// Der Text der Rueckseite wird gerade ausgelesen.
+    /// </summary>
+    /// <remarks>
+    /// OCR und Sprachmodell brauchen Sekunden, und der Benutzer steht
+    /// solange vor dem Zuschnittschritt. Ohne sichtbares Zeichen haelt er die
+    /// App fuer haengen geblieben und tippt die Schaltflaeche erneut an.
+    /// </remarks>
+    [ObservableProperty]
+    private bool isReadingBusinessCardBack;
+
+    /// <summary>
     /// Beschriftung der Zuschnitt-Schaltflaechen.
     /// </summary>
     /// <remarks>
@@ -1636,33 +1647,47 @@ public partial class LeadWizardViewModel : BaseViewModel
         }.Count(value => !string.IsNullOrWhiteSpace(value));
 
     /// <summary>
-    /// Uebernimmt die Kontaktdaten der Rueckseite und liefert, wie viele
-    /// Felder dadurch dazugekommen sind.
+    /// Uebernimmt Angaben der Rueckseite und liefert, wie viele Felder dadurch
+    /// dazugekommen sind.
     /// </summary>
     /// <remarks>
     /// Nur in leere Felder: Die Vorderseite ist die Seite, die der Benutzer
     /// bewusst fotografiert hat, und ihr Ergebnis hat er auf dem Kontaktschritt
-    /// bereits gesehen. Ein Code haette hier sonst stillschweigend ueberschrieben,
-    /// was dort schon richtig stand.
+    /// bereits gesehen. Die Rueckseite haette sonst stillschweigend
+    /// ueberschrieben, was dort schon richtig stand - und sie ist die
+    /// unsicherere Quelle, der Code noch am ehesten, der gelesene Text am
+    /// wenigsten.
     ///
     /// Das Land zaehlt dabei nie mit: Es ist vorbelegt und damit nie leer.
     /// </remarks>
-    private int ApplyBackCardContact(QrContactData contact)
+    private int FillEmptyContactFields(
+        string? firstName,
+        string? lastName,
+        string? company,
+        string? jobTitle,
+        string? email,
+        string? phone,
+        string? mobile,
+        string? website,
+        string? street,
+        string? zipCode,
+        string? city,
+        string? country)
     {
         (Func<string?> Read, Action<string?> Write, string? Value)[] fields =
         [
-            (() => FirstName, value => FirstName = value, contact.FirstName),
-            (() => LastName, value => LastName = value, contact.LastName),
-            (() => Company, value => Company = value, contact.Company),
-            (() => JobTitle, value => JobTitle = value, contact.JobTitle),
-            (() => Email, value => Email = value, contact.Email),
-            (() => Phone, value => Phone = value, contact.Phone),
-            (() => Mobile, value => Mobile = value, contact.Mobile),
-            (() => Website, value => Website = value, contact.Website),
-            (() => Street, value => Street = value, contact.Street),
-            (() => ZipCode, value => ZipCode = value, contact.ZipCode),
-            (() => City, value => City = value, contact.City),
-            (() => Country, value => Country = value, contact.Country)
+            (() => FirstName, value => FirstName = value, firstName),
+            (() => LastName, value => LastName = value, lastName),
+            (() => Company, value => Company = value, company),
+            (() => JobTitle, value => JobTitle = value, jobTitle),
+            (() => Email, value => Email = value, email),
+            (() => Phone, value => Phone = value, phone),
+            (() => Mobile, value => Mobile = value, mobile),
+            (() => Website, value => Website = value, website),
+            (() => Street, value => Street = value, street),
+            (() => ZipCode, value => ZipCode = value, zipCode),
+            (() => City, value => City = value, city),
+            (() => Country, value => Country = value, country)
         ];
 
         var filled = 0;
@@ -1679,6 +1704,76 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         return filled;
+    }
+
+    /// <summary>
+    /// Ist ueberhaupt noch etwas zu gewinnen?
+    /// </summary>
+    /// <remarks>
+    /// Der Textlauf kostet Sekunden auf dem Geraet. Steht alles schon da,
+    /// waere er verschenkte Wartezeit am Messestand. Das Land bleibt
+    /// aussen vor, es ist vorbelegt.
+    /// </remarks>
+    private bool HasEmptyContactField() =>
+        new[]
+        {
+            FirstName, LastName, Company, JobTitle, Email, Phone, Mobile, Website,
+            Street, ZipCode, City
+        }.Any(string.IsNullOrWhiteSpace);
+
+    /// <summary>
+    /// Liest den Text der Rueckseite und fuellt damit, was noch leer ist.
+    /// </summary>
+    /// <remarks>
+    /// Derselbe Weg wie bei der Vorderseite - OCR, dann das Sprachmodell -
+    /// nur mit der Prompt-Fassung fuer Rueckseiten und auf dem zugeschnittenen
+    /// Bild, das der Benutzer gerade festgelegt hat.
+    ///
+    /// Die Diagnosewerte bleiben unberuehrt: Sie gehoeren im Admin-Schritt zur
+    /// Vorderseite, und ein Lauf ueber die Rueckseite wuerde dort stillschweigend
+    /// andere Zahlen hinterlassen.
+    ///
+    /// Scheitert etwas, bleibt es dabei. Die Rueckseite ist eine Zugabe; ihr
+    /// Fehlschlag darf die Aufnahme nicht zu einem Fehler machen.
+    /// </remarks>
+    private async Task<int> FillEmptyFieldsFromBackTextAsync()
+    {
+        if (Lead is null)
+        {
+            return 0;
+        }
+
+        var image = await _imageService.GetLatestBusinessCardImageAsync(
+            Lead.LocalId,
+            LocalLeadImageService.BusinessCardBackImageType);
+
+        if (image is null ||
+            string.IsNullOrWhiteSpace(image.LocalFilePath) ||
+            !File.Exists(image.LocalFilePath))
+        {
+            return 0;
+        }
+
+        try
+        {
+            var rawText = await _visionService.ReadBusinessCardAsync(image.LocalFilePath);
+
+            if (string.IsNullOrWhiteSpace(rawText))
+            {
+                return 0;
+            }
+
+            var result = await _localAiService.ReadBusinessCardAsync(rawText, BusinessCardSide.Back);
+
+            return FillEmptyContactFields(
+                result.FirstName, result.LastName, result.Company, result.JobTitle,
+                result.Email, result.Phone, result.Mobile, result.Website,
+                result.Street, result.ZipCode, result.City, result.Country);
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
     }
 
     /// <summary>
@@ -1705,7 +1800,10 @@ public partial class LeadWizardViewModel : BaseViewModel
     [RelayCommand]
     private async Task CropBusinessCardImageAsync()
     {
-        if (Lead is null)
+        // Waehrend die Rueckseite ausgelesen wird, steht der Benutzer weiter
+        // vor diesem Schritt. Ein zweiter Tipper wuerde denselben Lauf noch
+        // einmal anstossen.
+        if (Lead is null || IsReadingBusinessCardBack)
         {
             return;
         }
@@ -1740,6 +1838,11 @@ public partial class LeadWizardViewModel : BaseViewModel
     [RelayCommand]
     private async Task UseOriginalBusinessCardImageAsync()
     {
+        if (IsReadingBusinessCardBack)
+        {
+            return;
+        }
+
         CropStatusText = Texts.Get("Crop_UsingOriginal");
         await ContinueWithCapturedImageAsync();
     }
@@ -1861,7 +1964,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         if (IsCapturingBusinessCardBack)
         {
-            await ReturnFromBackCaptureAsync(await TakeOverBackCardContactAsync());
+            await ReturnFromBackCaptureAsync(await TakeOverBackCardDataAsync());
             return;
         }
 
@@ -1869,32 +1972,58 @@ public partial class LeadWizardViewModel : BaseViewModel
     }
 
     /// <summary>
-    /// Uebernimmt, was ein Code auf der Rueckseite hergab, und formuliert die
-    /// Rueckmeldung dazu.
+    /// Uebernimmt, was die Rueckseite hergab, und formuliert die Rueckmeldung
+    /// dazu.
     /// </summary>
     /// <remarks>
-    /// Drei Faelle, die der Benutzer auseinanderhalten koennen muss: kein
-    /// lesbarer Kontakt auf der Rueckseite, einer der nichts Neues brachte,
-    /// und einer der Felder gefuellt hat. "Gespeichert" allein liesse ihn im
-    /// zweiten Fall vergeblich nach den Angaben suchen.
+    /// Zwei Quellen in fester Reihenfolge: zuerst ein Code, dann der gelesene
+    /// Text. Der Code liefert strukturierte Felder, der Text geratene - was
+    /// der Code schon gefuellt hat, soll der Text nicht anfassen. Der Textlauf
+    /// faellt ganz aus, wenn ohnehin nichts mehr fehlt.
+    ///
+    /// Der Benutzer muss vier Faelle auseinanderhalten koennen: nichts
+    /// gefunden, etwas gefunden das nichts Neues brachte, aus dem Code
+    /// ergaenzt und von der Rueckseite gelesen. "Gespeichert" allein liesse ihn
+    /// im zweiten Fall vergeblich nach den Angaben suchen, und ein gelesener
+    /// Wert verdient einen anderen Blick als ein Wert aus einem Code.
     /// </remarks>
-    private async Task<string> TakeOverBackCardContactAsync()
+    private async Task<string> TakeOverBackCardDataAsync()
     {
-        if (_backCardContact is not { } contact)
+        var fromCode = _backCardContact is { } contact
+            ? FillEmptyContactFields(
+                contact.FirstName, contact.LastName, contact.Company, contact.JobTitle,
+                contact.Email, contact.Phone, contact.Mobile, contact.Website,
+                contact.Street, contact.ZipCode, contact.City, contact.Country)
+            : 0;
+
+        var fromText = 0;
+
+        if (HasEmptyContactField())
         {
-            return Texts.Get("Photo_BackStored");
+            try
+            {
+                IsReadingBusinessCardBack = true;
+                CropStatusText = Texts.Get("Crop_BackReadingText");
+                fromText = await FillEmptyFieldsFromBackTextAsync();
+            }
+            finally
+            {
+                IsReadingBusinessCardBack = false;
+            }
         }
 
-        var filled = ApplyBackCardContact(contact);
-
-        if (filled == 0)
+        if (fromCode + fromText == 0)
         {
-            return Texts.Get("Photo_BackCodeNothingNew");
+            return Texts.Get(_backCardContact is null
+                ? "Photo_BackStored"
+                : "Photo_BackCodeNothingNew");
         }
 
         await SaveAsync();
 
-        return Texts.Format("Photo_BackContactFilledFormat", filled);
+        return fromText > 0
+            ? Texts.Format("Photo_BackTextFilledFormat", fromCode + fromText)
+            : Texts.Format("Photo_BackContactFilledFormat", fromCode);
     }
 
     private async Task ContinueWithBusinessCardImageAsync()

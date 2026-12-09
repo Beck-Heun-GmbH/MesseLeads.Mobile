@@ -130,6 +130,11 @@ public static partial class AppTexts
             "Rückseite gespeichert. Aus dem Code darauf wurden {0} leere Feld(er) ergänzt – " +
             "bitte kurz prüfen.",
             "Back of the card saved. Its code filled {0} empty field(s) – please check them."),
+        ["Photo_BackTextFilledFormat"] = (
+            "Rückseite gespeichert. Von ihr wurden {0} leere Feld(er) ergänzt – " +
+            "sie stammen teils aus gelesenem Text, bitte prüfen.",
+            "Back of the card saved. It filled {0} empty field(s) – some come from " +
+            "recognised text, please check them."),
         ["Photo_BackCodeNothingNew"] = (
             "Rückseite gespeichert. Der Code darauf enthält nichts, was hier noch gefehlt hätte.",
             "Back of the card saved. Its code holds nothing that was still missing here."),
@@ -175,6 +180,9 @@ public static partial class AppTexts
             "ungefähr. Nimm im Zweifel „Original speichern“.",
             "The image dimensions could not be read – the frame therefore only roughly matches the crop. " +
             "If in doubt, choose “Save the original”."),
+        ["Crop_BackReadingText"] = (
+            "Die Rückseite wird ausgelesen...",
+            "Reading the back of the card..."),
         ["Crop_ApplyBack"] = ("Zuschneiden und speichern", "Crop and save"),
         ["Crop_UseOriginalBack"] = ("Original speichern", "Save the original"),
 
