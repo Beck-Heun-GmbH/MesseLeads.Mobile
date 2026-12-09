@@ -1,4 +1,4 @@
-namespace MesseLeads.Mobile.Services;
+﻿namespace MesseLeads.Mobile.Services;
 
 /// <summary>
 /// Platzhalter fuer Plattformen ohne Bildauswertung. Meldet sich als nicht
@@ -9,8 +9,8 @@ public sealed class UnavailableBarcodeImageService : IBarcodeImageService
 {
     public bool IsSupported => false;
 
-    public Task<string?> ReadFirstBarcodeAsync(
+    public Task<IReadOnlyList<string>> ReadBarcodesAsync(
         string imagePath,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult<string?>(null);
+        Task.FromResult<IReadOnlyList<string>>([]);
 }

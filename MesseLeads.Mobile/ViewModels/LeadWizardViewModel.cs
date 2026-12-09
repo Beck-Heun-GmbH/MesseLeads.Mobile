@@ -60,6 +60,16 @@ public partial class LeadWizardViewModel : BaseViewModel
     /// </summary>
     private int _backCaptureReturnIndex = -1;
 
+    /// <summary>
+    /// Kontaktdaten aus einem Code auf der zuletzt aufgenommenen Rueckseite.
+    /// </summary>
+    /// <remarks>
+    /// Gelesen wird direkt nach der Aufnahme, uebernommen erst bei der
+    /// Rueckkehr: Dazwischen liegt der Zuschnitt, und wer ihn abbricht, soll
+    /// keine halb uebernommenen Felder vorfinden.
+    /// </remarks>
+    private QrContactData? _backCardContact;
+
     public bool IsFinishing { get; private set; }
 
     [ObservableProperty] private int stepIndex;
@@ -1007,7 +1017,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             QrStatusText = Texts.Get("Qr_SearchingImage");
 
             importedPath = await CopyToCacheAsync(photo);
-            var value = await _barcodeImageService.ReadFirstBarcodeAsync(importedPath);
+            var codes = await _barcodeImageService.ReadBarcodesAsync(importedPath);
+            var value = codes.FirstOrDefault();
 
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -1514,6 +1525,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         _captureImageType = LocalLeadImageService.BusinessCardImageType;
         _backCaptureReturnIndex = -1;
+        _backCardContact = null;
     }
 
     /// <summary>
@@ -1543,6 +1555,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             _captureImageType = LocalLeadImageService.BusinessCardBackImageType;
             _backCaptureReturnIndex = StepIndex;
+            _backCardContact = null;
             BusinessCardBackStatusText = "";
             ImageStatusText = Texts.Get(fromGallery ? "Photo_OpeningGallery" : "Photo_OpeningCamera");
 
@@ -1563,12 +1576,109 @@ public partial class LeadWizardViewModel : BaseViewModel
                 _captureImageType,
                 image.LocalImageId);
 
+            _backCardContact = await ReadContactFromCodeAsync(image.LocalFilePath);
+
             await MoveToCropImageStepAsync(image);
         }
         catch (Exception ex)
         {
             await ReturnFromBackCaptureAsync(Texts.Format("Photo_BackErrorFormat", ex.Message));
         }
+    }
+
+    /// <summary>
+    /// Sucht auf der Rueckseite einen Code mit Kontaktdaten.
+    /// </summary>
+    /// <remarks>
+    /// Sehr viele Karten tragen den QR-Code hinten, und ein vCard-Code liefert
+    /// strukturierte Felder statt geratener OCR-Zeilen. Gelesen wird das
+    /// gespeicherte Bild vor dem Zuschnitt: Es zeigt die ganze Karte, der
+    /// Zuschnitt kann den Code nur noch wegschneiden.
+    ///
+    /// Haeufig stehen zwei Codes nebeneinander, etwa einer mit den
+    /// Kontaktdaten und einer mit einem Link. Genommen wird nicht der erste
+    /// deutbare, sondern der inhaltsreichste: Ein blosser Link wird als
+    /// Webseite gedeutet und gilt damit bereits als Kontakt - er wuerde die
+    /// vCard daneben verdraengen, wenn der Dekoder ihn zuerst findet.
+    ///
+    /// Findet sich nichts, bleibt es dabei: Das Foto ist gespeichert, und
+    /// gescheiterte Codesuche ist kein Fehler, den der Benutzer sehen muesste.
+    /// </remarks>
+    private async Task<QrContactData?> ReadContactFromCodeAsync(string imagePath)
+    {
+        if (!_barcodeImageService.IsSupported || string.IsNullOrWhiteSpace(imagePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var codes = await _barcodeImageService.ReadBarcodesAsync(imagePath);
+
+            return codes
+                .Select(_vCardParserService.Parse)
+                .Where(contact => contact.HasContactData)
+                .OrderByDescending(CountContactFields)
+                .FirstOrDefault();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static int CountContactFields(QrContactData contact) =>
+        new[]
+        {
+            contact.FirstName, contact.LastName, contact.Company, contact.JobTitle,
+            contact.Email, contact.Phone, contact.Mobile, contact.Website,
+            contact.Street, contact.ZipCode, contact.City, contact.Country
+        }.Count(value => !string.IsNullOrWhiteSpace(value));
+
+    /// <summary>
+    /// Uebernimmt die Kontaktdaten der Rueckseite und liefert, wie viele
+    /// Felder dadurch dazugekommen sind.
+    /// </summary>
+    /// <remarks>
+    /// Nur in leere Felder: Die Vorderseite ist die Seite, die der Benutzer
+    /// bewusst fotografiert hat, und ihr Ergebnis hat er auf dem Kontaktschritt
+    /// bereits gesehen. Ein Code haette hier sonst stillschweigend ueberschrieben,
+    /// was dort schon richtig stand.
+    ///
+    /// Das Land zaehlt dabei nie mit: Es ist vorbelegt und damit nie leer.
+    /// </remarks>
+    private int ApplyBackCardContact(QrContactData contact)
+    {
+        (Func<string?> Read, Action<string?> Write, string? Value)[] fields =
+        [
+            (() => FirstName, value => FirstName = value, contact.FirstName),
+            (() => LastName, value => LastName = value, contact.LastName),
+            (() => Company, value => Company = value, contact.Company),
+            (() => JobTitle, value => JobTitle = value, contact.JobTitle),
+            (() => Email, value => Email = value, contact.Email),
+            (() => Phone, value => Phone = value, contact.Phone),
+            (() => Mobile, value => Mobile = value, contact.Mobile),
+            (() => Website, value => Website = value, contact.Website),
+            (() => Street, value => Street = value, contact.Street),
+            (() => ZipCode, value => ZipCode = value, contact.ZipCode),
+            (() => City, value => City = value, contact.City),
+            (() => Country, value => Country = value, contact.Country)
+        ];
+
+        var filled = 0;
+
+        foreach (var field in fields)
+        {
+            if (string.IsNullOrWhiteSpace(field.Value) || !string.IsNullOrWhiteSpace(field.Read()))
+            {
+                continue;
+            }
+
+            field.Write(field.Value);
+            filled++;
+        }
+
+        return filled;
     }
 
     /// <summary>
@@ -1751,11 +1861,40 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         if (IsCapturingBusinessCardBack)
         {
-            await ReturnFromBackCaptureAsync(Texts.Get("Photo_BackStored"));
+            await ReturnFromBackCaptureAsync(await TakeOverBackCardContactAsync());
             return;
         }
 
         await ContinueWithBusinessCardImageAsync();
+    }
+
+    /// <summary>
+    /// Uebernimmt, was ein Code auf der Rueckseite hergab, und formuliert die
+    /// Rueckmeldung dazu.
+    /// </summary>
+    /// <remarks>
+    /// Drei Faelle, die der Benutzer auseinanderhalten koennen muss: kein
+    /// lesbarer Kontakt auf der Rueckseite, einer der nichts Neues brachte,
+    /// und einer der Felder gefuellt hat. "Gespeichert" allein liesse ihn im
+    /// zweiten Fall vergeblich nach den Angaben suchen.
+    /// </remarks>
+    private async Task<string> TakeOverBackCardContactAsync()
+    {
+        if (_backCardContact is not { } contact)
+        {
+            return Texts.Get("Photo_BackStored");
+        }
+
+        var filled = ApplyBackCardContact(contact);
+
+        if (filled == 0)
+        {
+            return Texts.Get("Photo_BackCodeNothingNew");
+        }
+
+        await SaveAsync();
+
+        return Texts.Format("Photo_BackContactFilledFormat", filled);
     }
 
     private async Task ContinueWithBusinessCardImageAsync()

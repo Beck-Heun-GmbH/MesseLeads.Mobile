@@ -1,4 +1,4 @@
-#if IOS || MACCATALYST
+﻿#if IOS || MACCATALYST
 using Foundation;
 using Vision;
 
@@ -14,16 +14,16 @@ public sealed class AppleVisionBarcodeService : IBarcodeImageService
 {
     public bool IsSupported => true;
 
-    public Task<string?> ReadFirstBarcodeAsync(
+    public Task<IReadOnlyList<string>> ReadBarcodesAsync(
         string imagePath,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
         {
-            return Task.FromResult<string?>(null);
+            return Task.FromResult<IReadOnlyList<string>>([]);
         }
 
-        return Task.Run<string?>(
+        return Task.Run<IReadOnlyList<string>>(
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -31,10 +31,10 @@ public sealed class AppleVisionBarcodeService : IBarcodeImageService
                 using var imageUrl = NSUrl.FromFilename(imagePath);
                 if (imageUrl is null)
                 {
-                    return null;
+                    return [];
                 }
 
-                string? payload = null;
+                IReadOnlyList<string> payloads = [];
 
                 using var request = new VNDetectBarcodesRequest((visionRequest, error) =>
                 {
@@ -45,15 +45,17 @@ public sealed class AppleVisionBarcodeService : IBarcodeImageService
 
                     var observations = visionRequest.GetResults<VNBarcodeObservation>() ?? [];
 
-                    payload = observations
+                    payloads = observations
                         .Select(observation => observation.PayloadStringValue)
-                        .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+                        .Where(value => !string.IsNullOrWhiteSpace(value))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray()!;
                 });
 
                 using var handler = new VNImageRequestHandler(imageUrl, new VNImageOptions());
                 handler.Perform([request], out _);
 
-                return payload;
+                return payloads;
             },
             cancellationToken);
     }

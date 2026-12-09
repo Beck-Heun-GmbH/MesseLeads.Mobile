@@ -126,6 +126,13 @@ public static partial class AppTexts
             "die Angaben darauf stehen im Portal am Lead.",
             "Back of the card saved. It is transferred with the lead but not analysed – " +
             "you will find its details on the lead in the portal."),
+        ["Photo_BackContactFilledFormat"] = (
+            "Rückseite gespeichert. Aus dem Code darauf wurden {0} leere Feld(er) ergänzt – " +
+            "bitte kurz prüfen.",
+            "Back of the card saved. Its code filled {0} empty field(s) – please check them."),
+        ["Photo_BackCodeNothingNew"] = (
+            "Rückseite gespeichert. Der Code darauf enthält nichts, was hier noch gefehlt hätte.",
+            "Back of the card saved. Its code holds nothing that was still missing here."),
         ["Photo_BackCancelled"] = (
             "Aufnahme der Rückseite abgebrochen.",
             "Capturing the back was cancelled."),

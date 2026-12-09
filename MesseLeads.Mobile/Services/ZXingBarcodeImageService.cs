@@ -1,4 +1,4 @@
-#if ANDROID
+﻿#if ANDROID
 using Android.Graphics;
 using ZXing;
 using ZXing.Common;
@@ -24,16 +24,16 @@ public sealed class ZXingBarcodeImageService : IBarcodeImageService
 
     public bool IsSupported => true;
 
-    public Task<string?> ReadFirstBarcodeAsync(
+    public Task<IReadOnlyList<string>> ReadBarcodesAsync(
         string imagePath,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
         {
-            return Task.FromResult<string?>(null);
+            return Task.FromResult<IReadOnlyList<string>>([]);
         }
 
-        return Task.Run<string?>(
+        return Task.Run<IReadOnlyList<string>>(
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -41,14 +41,14 @@ public sealed class ZXingBarcodeImageService : IBarcodeImageService
                 var image = ReadLuminance(imagePath);
                 if (image is null)
                 {
-                    return null;
+                    return [];
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // Beim Standbild darf es gruendlich sein. Anders als im
-                // Live-Bild zaehlt hier nicht die Bildrate, sondern dass der
-                // eine vorhandene Code gefunden wird.
+                // Live-Bild zaehlt hier nicht die Bildrate, sondern dass die
+                // vorhandenen Codes gefunden werden.
                 var reader = new BarcodeReaderGeneric
                 {
                     AutoRotate = true,
@@ -59,13 +59,20 @@ public sealed class ZXingBarcodeImageService : IBarcodeImageService
                     }
                 };
 
-                var result = reader.Decode(CreateSource(image.Value, inverted: false));
+                var results = reader.DecodeMultiple(CreateSource(image.Value, inverted: false));
 
                 // Helle Codes auf dunklem Grund stehen auf Messeausweisen
                 // regelmaessig und scheitern am normalen Durchlauf.
-                result ??= reader.Decode(CreateSource(image.Value, inverted: true));
+                if (results is null || results.Length == 0)
+                {
+                    results = reader.DecodeMultiple(CreateSource(image.Value, inverted: true));
+                }
 
-                return result?.Text;
+                return results?
+                    .Select(result => result.Text)
+                    .Where(text => !string.IsNullOrWhiteSpace(text))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray() ?? [];
             },
             cancellationToken);
     }
