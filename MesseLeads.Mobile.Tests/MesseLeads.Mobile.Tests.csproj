@@ -27,6 +27,8 @@
     <Compile Include="..\MesseLeads.Mobile\Models\PendingUploadCounts.cs" Link="Models\PendingUploadCounts.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\SyncFailure.cs" Link="Models\SyncFailure.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\SyncRunLog.cs" Link="Models\SyncRunLog.cs" />
+    <!-- Haengt nur an System.Security.Cryptography, nicht an MAUI. -->
+    <Compile Include="..\MesseLeads.Mobile\Models\OfflineLoginCredential.cs" Link="Models\OfflineLoginCredential.cs" />
     <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->
     <Compile Include="..\MesseLeads.Mobile\Localization\AppLanguage.cs" Link="Localization\AppLanguage.cs" />
     <Compile Include="..\MesseLeads.Mobile\Localization\MasterDataLabels.cs" Link="Localization\MasterDataLabels.cs" />

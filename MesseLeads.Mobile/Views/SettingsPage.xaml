@@ -99,6 +99,45 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Anmeldung ohne Passwort. Der Abschnitt bleibt verborgen, wenn
+                 das Geraet keinen Sensor hat. -->
+            <Border
+                Padding="18"
+                IsVisible="{Binding IsBiometricSupported}"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                StrokeShape="RoundRectangle 22">
+
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label
+                            Grid.Column="0"
+                            Text="{Binding BiometricTitle}"
+                            FontAttributes="Bold"
+                            FontSize="17"
+                            VerticalOptions="Center"
+                            TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                        <Switch
+                            Grid.Column="1"
+                            IsToggled="{Binding IsBiometricLoginEnabled}"
+                            VerticalOptions="Center"
+                            SemanticProperties.Hint="{loc:Tr Biometric_SwitchHint}" />
+                    </Grid>
+
+                    <Label
+                        Text="{Binding BiometricStatusText}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                    <Label
+                        Text="{Binding OfflineLoginText}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Padding="18" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 22">
                 <VerticalStackLayout Spacing="6">
                     <Label Text="{loc:Tr Settings_Version}" FontAttributes="Bold" FontSize="17" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />

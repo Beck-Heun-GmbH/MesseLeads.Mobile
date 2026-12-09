@@ -46,6 +46,13 @@ public static class SessionExpiredNotice
 ///
 /// Der Login selbst schickt keinen Authorization-Header. Ein falsches Passwort
 /// - ebenfalls HTTP 401 - loest hier deshalb nichts aus.
+///
+/// Nicht jede 401 kommt allerdings von der mobilen Schnittstelle. Das Portal
+/// verlangt fuer alles, wofuer es keinen eigenen Endpunkt kennt, eine
+/// Windows-Anmeldung und antwortet mit 401 samt "WWW-Authenticate: Negotiate" -
+/// auch auf einen Pfad, den es gar nicht gibt. Ein Aufruf gegen einen noch
+/// nicht ausgelieferten Endpunkt sieht damit aus wie eine abgelaufene Sitzung
+/// und wuerde den Benutzer mitten in der Arbeit hinauswerfen.
 /// </remarks>
 public sealed class SessionExpiredHandler : DelegatingHandler
 {
@@ -65,12 +72,28 @@ public sealed class SessionExpiredHandler : DelegatingHandler
         var response = await base.SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Unauthorized &&
+            !IsAuthenticationChallenge(response) &&
             request.Headers.Authorization?.Parameter is { } rejectedToken)
         {
             await HandleSessionExpiredAsync(rejectedToken);
         }
 
         return response;
+    }
+
+    /// <summary>
+    /// Die 401 kommt nicht von der mobilen Schnittstelle, sondern vom Portal,
+    /// das eine Windows-Anmeldung verlangt.
+    /// </summary>
+    /// <remarks>
+    /// Die mobile Schnittstelle fordert nie eine Anmeldung an, sie lehnt nur
+    /// ab - ihre Ablehnung traegt deshalb keinen WWW-Authenticate-Kopf. Steht
+    /// dort einer, war der Pfad fuer uns nie erreichbar, etwa weil der Server
+    /// den Endpunkt noch nicht kennt.
+    /// </remarks>
+    private static bool IsAuthenticationChallenge(HttpResponseMessage response)
+    {
+        return response.Headers.WwwAuthenticate.Count > 0;
     }
 
     private async Task HandleSessionExpiredAsync(string rejectedToken)
@@ -87,7 +110,7 @@ public sealed class SessionExpiredHandler : DelegatingHandler
             return;
         }
 
-        session.Logout();
+        session.EndSession();
         SessionExpiredNotice.Raise();
 
         var dispatcher = Application.Current?.Dispatcher;

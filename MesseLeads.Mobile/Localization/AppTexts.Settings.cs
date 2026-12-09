@@ -70,7 +70,29 @@ public static partial class AppTexts
         ["Settings_OwnDataDeleteFailedFormat"] = (
             "Löschen fehlgeschlagen: {0}",
             "Deletion failed: {0}"),
+        ["Settings_OfflineLoginUntilFormat"] = (
+            "Ohne Internetverbindung ist die Anmeldung auf diesem Gerät noch bis zum {0} möglich.",
+            "Without an internet connection you can still sign in on this device until {0}."),
+        ["Settings_OfflineLoginNone"] = (
+            "Ohne Internetverbindung ist auf diesem Gerät noch keine Anmeldung möglich.",
+            "Signing in without an internet connection is not possible on this device yet."),
         ["Settings_Logout"] = ("Abmelden", "Sign out"),
+        ["Settings_LogoutKeepQuestion"] = (
+            "Soll die Anmeldung ohne Passwort auf diesem Gerät erhalten bleiben? " +
+            "Behalte sie auf deinem eigenen Gerät. Gib das Gerät an jemand anderen weiter, " +
+            "entferne sie – sonst kommt der nächste Fingerabdruck in dein Konto.",
+            "Should password-free sign-in stay on this device? " +
+            "Keep it on your own device. If you hand the device to someone else, remove it – " +
+            "otherwise the next fingerprint opens your account."),
+        ["Settings_LogoutKeep"] = ("Beibehalten", "Keep"),
+        ["Settings_LogoutRemove"] = ("Entfernen", "Remove"),
+        ["Settings_LogoutOfflineWarning"] = (
+            "Dieses Gerät hat gerade keine Internetverbindung. Die Anmeldung braucht den Server – " +
+            "nach dem Abmelden kommst du erst wieder in die App, wenn eine Verbindung besteht. " +
+            "Noch nicht übertragene Leads bleiben gespeichert.",
+            "This device has no internet connection right now. Signing in needs the server – " +
+            "after signing out you can only get back into the app once there is a connection. " +
+            "Leads that have not been uploaded yet are kept."),
         ["Settings_LogoutServerUnavailable"] = (
             "Du bist auf diesem Gerät abgemeldet. Der Server konnte die Sitzung nicht bestätigen. Sie läuft spätestens 24 Stunden nach der Anmeldung ab.",
             "You are signed out on this device. The server could not confirm sign-out. The session expires within 24 hours of sign-in.")

@@ -15,6 +15,7 @@ public sealed class AuthSessionService
     private const string MustChangePasswordKey = "must_change_password";
     private const string IsAdminKey = "is_admin";
     private const string LastSyncUtcKey = "last_sync_utc";
+    private const string OfflineSessionKey = "session_offline";
 
     private static readonly TimeSpan SessionDuration = TimeSpan.FromDays(1);
 
@@ -44,6 +45,74 @@ public sealed class AuthSessionService
         await SecureStorage.SetAsync(
             IsAdminKey,
             IsAdminLogin(response, fallbackDisplayName) ? "true" : "false");
+        await SecureStorage.SetAsync(OfflineSessionKey, "false");
+    }
+
+    /// <summary>
+    /// Oeffnet die App ohne Serverkontakt, gestuetzt auf einen lokal
+    /// hinterlegten Nachweis.
+    /// </summary>
+    /// <remarks>
+    /// Ein Sitzungs-Token entsteht dabei ausdruecklich nicht. Alles, was den
+    /// Server braucht - der Abgleich voran - bleibt deshalb von allein
+    /// liegen, bis wieder eine echte Anmeldung zustande kommt.
+    ///
+    /// Die Sitzung laeuft wie eine normale nach einem Tag ab. Weiter reicht
+    /// sie hoechstens bis zum Ende der Offline-Frist, die am letzten
+    /// Online-Login haengt: Wer seit sieben Tagen keine Verbindung hatte, kann
+    /// sich auch nicht mehr lokal entsperren.
+    /// </remarks>
+    public async Task SaveOfflineSessionAsync(OfflineLoginCredential credential)
+    {
+        var now = DateTime.UtcNow;
+        var maximumExpiry = now.Add(SessionDuration);
+        var validUntil = credential.ValidUntilUtc < maximumExpiry
+            ? credential.ValidUntilUtc
+            : maximumExpiry;
+
+        RemoveSecureStorage(TokenKey);
+
+        await SecureStorage.SetAsync(DisplayNameKey, credential.DisplayName);
+        await SecureStorage.SetAsync(
+            UserIdKey,
+            credential.UserId.ToString(CultureInfo.InvariantCulture));
+        await SecureStorage.SetAsync(LoginUtcKey, now.ToString("O"));
+        await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
+        await SecureStorage.SetAsync(MustChangePasswordKey, "false");
+        await SecureStorage.SetAsync(IsAdminKey, credential.IsAdmin ? "true" : "false");
+        await SecureStorage.SetAsync(OfflineSessionKey, "true");
+    }
+
+    /// <summary>
+    /// Die App ist offen, aber ohne gueltiges Sitzungs-Token.
+    /// </summary>
+    public async Task<bool> IsOfflineSessionAsync()
+    {
+        var raw = await ReadSecureStorageAsync(OfflineSessionKey);
+        return string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Darf die App ihre Seiten zeigen - mit oder ohne Serversitzung?
+    /// </summary>
+    /// <remarks>
+    /// Bewusst getrennt von <see cref="HasValidSessionAsync"/>: Diese Frage
+    /// entscheidet ueber die Oberflaeche, jene ueber jeden Aufruf, der ein
+    /// Token braucht.
+    /// </remarks>
+    public async Task<bool> IsUnlockedAsync()
+    {
+        if (await HasValidSessionAsync())
+        {
+            return true;
+        }
+
+        if (!await IsOfflineSessionAsync() || await GetUserIdAsync() is null)
+        {
+            return false;
+        }
+
+        return await GetExpirationUtcAsync() > DateTime.UtcNow;
     }
 
     public async Task<bool> HasValidSessionAsync()
@@ -172,7 +241,20 @@ public sealed class AuthSessionService
             : $"{LastSyncUtcKey}:{ownerKey}";
     }
 
-    public void Logout()
+    /// <summary>
+    /// Beendet die laufende Sitzung und schickt zurueck zur Anmeldung.
+    /// </summary>
+    /// <remarks>
+    /// Geraete-Token und Offline-Nachweis bleiben ausdruecklich liegen. Ein
+    /// abgelaufenes Sitzungs-Token ist der Normalfall - jeden Morgen einer -
+    /// und genau dafuer gibt es die biometrische Anmeldung. Wuerde sie hier
+    /// mit abgeraeumt, waere sie nach dem ersten Tag wieder weg.
+    ///
+    /// Ein vom Server zurueckgewiesenes Token kommt hier ebenfalls an. Auch
+    /// dann bleibt das Geraete-Token: Ist es seinerseits widerrufen, scheitert
+    /// der naechste Versuch damit, und erst dann wird es geloescht.
+    /// </remarks>
+    public void EndSession()
     {
         RemoveSecureStorage(TokenKey);
         RemoveSecureStorage(DisplayNameKey);
@@ -181,6 +263,7 @@ public sealed class AuthSessionService
         RemoveSecureStorage(ValidUntilUtcKey);
         RemoveSecureStorage(MustChangePasswordKey);
         RemoveSecureStorage(IsAdminKey);
+        RemoveSecureStorage(OfflineSessionKey);
     }
 
     private static bool IsAdminLogin(

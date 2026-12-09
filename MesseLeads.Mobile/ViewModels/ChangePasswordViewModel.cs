@@ -8,6 +8,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
 {
     private readonly MobileAuthClient _authClient;
     private readonly AuthSessionService _sessionService;
+    private readonly AppLoginService _loginService;
     private readonly INavigationService _navigationService;
 
     [ObservableProperty]
@@ -24,10 +25,12 @@ public partial class ChangePasswordViewModel : BaseViewModel
     public ChangePasswordViewModel(
         MobileAuthClient authClient,
         AuthSessionService sessionService,
+        AppLoginService loginService,
         INavigationService navigationService)
     {
         _authClient = authClient;
         _sessionService = sessionService;
+        _loginService = loginService;
         _navigationService = navigationService;
 
         Title = Texts.Get("Password_Title");
@@ -86,7 +89,11 @@ public partial class ChangePasswordViewModel : BaseViewModel
                 return;
             }
 
-            _sessionService.Logout();
+            // Der Offline-Nachweis haengt am alten Passwort, die Geraete-Token
+            // hat der Server beim Wechsel bereits zurueckgezogen. Beides muss
+            // weg, sonst liesse sich mit dem alten Passwort weiterarbeiten.
+            _loginService.ForgetPasswordlessSignIn();
+            _sessionService.EndSession();
 
             NewPassword = string.Empty;
             ConfirmPassword = string.Empty;

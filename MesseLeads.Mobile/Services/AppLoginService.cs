@@ -1,0 +1,471 @@
+﻿using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
+using MesseLeads.Mobile.Models;
+
+namespace MesseLeads.Mobile.Services;
+
+/// <summary>
+/// Wie eine Anmeldung ausgegangen ist.
+/// </summary>
+public enum LoginOutcome
+{
+    /// <summary>Sitzung am Server steht.</summary>
+    Success,
+
+    /// <summary>Lokal entsperrt, ohne Sitzung am Server.</summary>
+    OfflineUnlocked,
+
+    /// <summary>Der Server hat die Anmeldung abgelehnt.</summary>
+    Rejected,
+
+    /// <summary>Kein Netz und die Offline-Frist ist abgelaufen.</summary>
+    OfflineExpired,
+
+    /// <summary>Kein Netz und auf diesem Geraet liegt kein Nachweis.</summary>
+    OfflineUnavailable,
+
+    /// <summary>Biometrie nicht verfuegbar oder nicht eingerichtet.</summary>
+    BiometricUnavailable,
+
+    /// <summary>Die Pruefung wurde abgebrochen oder schlug fehl.</summary>
+    BiometricFailed,
+
+    /// <summary>Fuer dieses Geraet ist keine Anmeldung ohne Passwort eingerichtet.</summary>
+    NotConfigured,
+
+    /// <summary>Unerwarteter Fehler.</summary>
+    Failed
+}
+
+/// <summary>Ergebnis samt Text fuer die Oberflaeche.</summary>
+public sealed record LoginAttempt(LoginOutcome Outcome, string? Message = null)
+{
+    /// <summary>Die App darf aufgehen.</summary>
+    public bool IsUnlocked =>
+        Outcome is LoginOutcome.Success or LoginOutcome.OfflineUnlocked;
+}
+
+/// <summary>
+/// Fuehrt die drei Wege in die App zusammen: Passwort, Biometrie und
+/// Anmeldung ohne Verbindung.
+/// </summary>
+/// <remarks>
+/// Die Regeln dahinter stehen bewusst an einer Stelle und nicht in der
+/// Loginseite, weil auch die Einstellungen sie brauchen - und weil sich
+/// sonst kaum nachlesen laesst, wann die App ohne Serverkontakt aufgeht.
+///
+/// Grundsatz: Ohne Verbindung wird nur entsperrt, was vorher mit Verbindung
+/// bestaetigt wurde. Das Geraete-Token holt eine echte Sitzung, der
+/// Offline-Nachweis oeffnet nur die lokalen Daten.
+/// </remarks>
+public sealed class AppLoginService
+{
+    private readonly MobileAuthClient _authClient;
+    private readonly AuthSessionService _sessionService;
+    private readonly OfflineLoginService _offlineLoginService;
+    private readonly DeviceTokenStore _deviceTokenStore;
+    private readonly IBiometricService _biometricService;
+
+    public AppLoginService(
+        MobileAuthClient authClient,
+        AuthSessionService sessionService,
+        OfflineLoginService offlineLoginService,
+        DeviceTokenStore deviceTokenStore,
+        IBiometricService biometricService)
+    {
+        _authClient = authClient;
+        _sessionService = sessionService;
+        _offlineLoginService = offlineLoginService;
+        _deviceTokenStore = deviceTokenStore;
+        _biometricService = biometricService;
+    }
+
+    private static LocalizationService Texts => LocalizationService.Current;
+
+    /// <summary>
+    /// Anmeldung mit Benutzername und Passwort, mit Rueckfall auf die
+    /// Offline-Anmeldung, wenn der Server nicht erreichbar ist.
+    /// </summary>
+    public async Task<LoginAttempt> SignInAsync(
+        string userName,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await _authClient.LoginAsync(userName, password, cancellationToken);
+
+        if (response.Success && !string.IsNullOrWhiteSpace(response.Token))
+        {
+            await SaveOnlineLoginAsync(response, userName, password);
+            return new LoginAttempt(LoginOutcome.Success);
+        }
+
+        if (!response.NetworkUnavailable)
+        {
+            return new LoginAttempt(
+                LoginOutcome.Rejected,
+                response.Error ?? Texts.Get("Login_Failed"));
+        }
+
+        var (result, credential) = await _offlineLoginService.VerifyAsync(userName, password);
+
+        return result switch
+        {
+            OfflineLoginResult.Success when credential is not null =>
+                await StartOfflineSessionAsync(credential),
+            OfflineLoginResult.Expired =>
+                new LoginAttempt(LoginOutcome.OfflineExpired, Texts.Get("Login_OfflineExpired")),
+            OfflineLoginResult.NoCredential =>
+                new LoginAttempt(
+                    LoginOutcome.OfflineUnavailable,
+                    Texts.Get("Login_OfflineUnavailable")),
+            _ => new LoginAttempt(LoginOutcome.Rejected, Texts.Get("Login_OfflineWrongCredentials"))
+        };
+    }
+
+    /// <summary>
+    /// Anmeldung per Fingerabdruck oder Gesichtserkennung.
+    /// </summary>
+    /// <remarks>
+    /// Mit Verbindung endet das in einer vollwertigen Sitzung, ohne Verbindung
+    /// im Offline-Betrieb. Wird das Geraete-Token vom Server zurueckgewiesen -
+    /// widerrufen, Benutzer deaktiviert, Passwort geaendert -, loescht die App
+    /// es und verlangt wieder das Passwort.
+    /// </remarks>
+    public async Task<LoginAttempt> SignInWithBiometricsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
+        {
+            return new LoginAttempt(
+                LoginOutcome.BiometricUnavailable,
+                Texts.Get("Biometric_Unavailable"));
+        }
+
+        var deviceToken = await _deviceTokenStore.GetTokenAsync();
+        var hasOfflineCredential = await _offlineLoginService.GetAsync() is not null;
+
+        if (deviceToken is null && !hasOfflineCredential)
+        {
+            return new LoginAttempt(
+                LoginOutcome.NotConfigured,
+                Texts.Get("Biometric_NotConfigured"));
+        }
+
+        if (!await _biometricService.AuthenticateAsync(
+                Texts.Get("Biometric_Reason"),
+                cancellationToken))
+        {
+            return new LoginAttempt(LoginOutcome.BiometricFailed);
+        }
+
+        if (deviceToken is not null)
+        {
+            var response = await _authClient.RefreshAsync(deviceToken, cancellationToken);
+
+            if (response.Success && !string.IsNullOrWhiteSpace(response.Token))
+            {
+                await _sessionService.SaveLoginAsync(
+                    response,
+                    await _deviceTokenStore.GetUserNameAsync() ?? "");
+
+                await _deviceTokenStore.UpdateExpiryAsync(response.DeviceTokenExpiresUtc);
+                await _offlineLoginService.TouchAsync();
+
+                return new LoginAttempt(LoginOutcome.Success);
+            }
+
+            if (!response.NetworkUnavailable)
+            {
+                _deviceTokenStore.Clear();
+
+                return new LoginAttempt(
+                    LoginOutcome.Rejected,
+                    response.Error ?? Texts.Get("Biometric_Revoked"));
+            }
+        }
+
+        var (result, credential) = await _offlineLoginService.UnlockAsync();
+
+        return result switch
+        {
+            OfflineLoginResult.Success when credential is not null =>
+                await StartOfflineSessionAsync(credential),
+            OfflineLoginResult.Expired =>
+                new LoginAttempt(LoginOutcome.OfflineExpired, Texts.Get("Login_OfflineExpired")),
+            _ => new LoginAttempt(
+                LoginOutcome.OfflineUnavailable,
+                Texts.Get("Login_OfflineUnavailable"))
+        };
+    }
+
+    /// <summary>
+    /// Zeigt die Loginseite den Knopf fuer die biometrische Anmeldung?
+    /// </summary>
+    public async Task<bool> IsBiometricSignInReadyAsync()
+    {
+        if (await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
+        {
+            return false;
+        }
+
+        return await _deviceTokenStore.HasTokenAsync();
+    }
+
+    public Task<string?> GetBiometricUserNameAsync()
+    {
+        return _deviceTokenStore.GetUserNameAsync();
+    }
+
+    public Task<BiometricAvailability> GetBiometricAvailabilityAsync()
+    {
+        return _biometricService.GetAvailabilityAsync();
+    }
+
+    public Task<BiometricMethod> GetBiometricMethodAsync()
+    {
+        return _biometricService.GetMethodAsync();
+    }
+
+    public Task<bool> IsBiometricLoginEnabledAsync()
+    {
+        return _deviceTokenStore.HasTokenAsync();
+    }
+
+    public Task<DateTime?> GetDeviceTokenExpiryAsync()
+    {
+        return _deviceTokenStore.GetExpiresUtcAsync();
+    }
+
+    /// <summary>
+    /// Bis wann auf diesem Geraet ohne Verbindung gearbeitet werden kann.
+    /// </summary>
+    public async Task<DateTime?> GetOfflineValidUntilAsync()
+    {
+        return (await _offlineLoginService.GetAsync())?.ValidUntilUtc;
+    }
+
+    /// <summary>
+    /// Schaltet die biometrische Anmeldung fuer dieses Geraet ein.
+    /// </summary>
+    /// <remarks>
+    /// Nur aus einer laufenden Sitzung heraus moeglich: Das Geraete-Token
+    /// bekommt nur, wer gerade sein Passwort eingegeben hat. Die
+    /// Biometrie-Abfrage davor stellt sicher, dass der Finger auch dem
+    /// Angemeldeten gehoert und nicht dem Kollegen, dem das Geraet kurz in
+    /// die Hand gedrueckt wurde.
+    /// </remarks>
+    public async Task<LoginAttempt> EnableBiometricLoginAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var availability = await _biometricService.GetAvailabilityAsync();
+
+        if (availability != BiometricAvailability.Available)
+        {
+            return new LoginAttempt(
+                LoginOutcome.BiometricUnavailable,
+                availability == BiometricAvailability.NotEnrolled
+                    ? Texts.Get("Biometric_NotEnrolled")
+                    : Texts.Get("Biometric_Unavailable"));
+        }
+
+        if (!await _sessionService.HasValidSessionAsync())
+        {
+            return new LoginAttempt(
+                LoginOutcome.NotConfigured,
+                Texts.Get("Biometric_NeedsSession"));
+        }
+
+        if (!await _biometricService.AuthenticateAsync(
+                Texts.Get("Biometric_EnableReason"),
+                cancellationToken))
+        {
+            return new LoginAttempt(LoginOutcome.BiometricFailed);
+        }
+
+        var response = await _authClient.RequestDeviceTokenAsync(cancellationToken);
+
+        if (!response.Success || string.IsNullOrWhiteSpace(response.DeviceToken))
+        {
+            return new LoginAttempt(
+                LoginOutcome.Failed,
+                response.Error ?? Texts.Get("Biometric_EnableFailed"));
+        }
+
+        // Der Benutzername kommt aus dem Offline-Nachweis, nicht aus dem
+        // Anzeigenamen: Auf der Loginseite steht er spaeter im Eingabefeld,
+        // und "Max Mustermann" liesse sich dort nicht anmelden. Fehlt er,
+        // bleibt das Feld leer.
+        var userName = (await _offlineLoginService.GetAsync())?.UserName ?? "";
+
+        await _deviceTokenStore.SaveAsync(
+            response.DeviceToken,
+            response.ExpiresUtc,
+            userName);
+
+        return new LoginAttempt(LoginOutcome.Success);
+    }
+
+    /// <summary>
+    /// Schaltet die biometrische Anmeldung wieder ab und zieht das Token am
+    /// Server zurueck.
+    /// </summary>
+    /// <remarks>
+    /// Lokal geloescht wird in jedem Fall. Ohne Verbindung bleibt das Token am
+    /// Server zwar stehen, nuetzt aber niemandem mehr, weil es hier nicht mehr
+    /// liegt - und laeuft von allein ab.
+    /// </remarks>
+    public async Task DisableBiometricLoginAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _authClient.RevokeDeviceTokenAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Geraete-Token konnte nicht widerrufen werden: " + ex);
+        }
+
+        _deviceTokenStore.Clear();
+    }
+
+    /// <summary>
+    /// Abmelden auf ausdruecklichen Wunsch.
+    /// </summary>
+    /// <param name="keepPasswordlessSignIn">
+    /// Geraete-Token und Offline-Nachweis behalten, sodass die naechste
+    /// Anmeldung wieder per Biometrie geht.
+    /// </param>
+    /// <remarks>
+    /// Die Entscheidung gehoert dem Benutzer und wird deshalb hier
+    /// hereingereicht statt hier getroffen. Beide Faelle kommen vor: Auf einem
+    /// Standgeraet, das reihum geht, muss die Anmeldung ohne Passwort mit dem
+    /// Abmelden verschwinden - sonst liesse der naechste Finger den Kollegen
+    /// in ein fremdes Konto. Auf dem eigenen Geraet ist das Abmelden dagegen
+    /// der uebliche Weg zur Loginseite, und die eben erst eingeschaltete
+    /// Biometrie still wieder abzuraeumen, macht sie unbenutzbar.
+    /// </remarks>
+    /// <returns>Falsch, wenn der Server die Abmeldung nicht bestaetigt hat.</returns>
+    public async Task<bool> SignOutAsync(
+        bool keepPasswordlessSignIn,
+        CancellationToken cancellationToken = default)
+    {
+        var token = await _sessionService.GetTokenAsync();
+        var revokedDeviceToken = true;
+
+        if (!keepPasswordlessSignIn)
+        {
+            // Der Widerruf braucht die noch laufende Sitzung, also vor
+            // EndSession.
+            if (await _deviceTokenStore.HasTokenAsync())
+            {
+                revokedDeviceToken = await _authClient.RevokeDeviceTokenAsync(cancellationToken);
+            }
+
+            _deviceTokenStore.Clear();
+            _offlineLoginService.Clear();
+        }
+
+        _sessionService.EndSession();
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return true;
+        }
+
+        var revokedSession = await _authClient.RevokeSessionAsync(token);
+
+        return revokedSession && revokedDeviceToken;
+    }
+
+    /// <summary>
+    /// Entwertet die Anmeldung ohne Passwort nach einem Passwortwechsel.
+    /// </summary>
+    /// <remarks>
+    /// Der Offline-Nachweis haengt am alten Passwort und wuerde es sonst
+    /// weiter akzeptieren. Die Geraete-Token zieht der Server beim Wechsel
+    /// selbst zurueck; lokal muessen sie trotzdem weg, sonst laeuft der
+    /// naechste Versuch in eine unnoetige Fehlermeldung.
+    /// </remarks>
+    public void ForgetPasswordlessSignIn()
+    {
+        _deviceTokenStore.Clear();
+        _offlineLoginService.Clear();
+    }
+
+    /// <summary>
+    /// Versucht, aus einer Offline-Sitzung wieder eine echte zu machen.
+    /// </summary>
+    /// <remarks>
+    /// Ohne erneute Biometrie-Abfrage, und das ist richtig so: Die App ist zu
+    /// diesem Zeitpunkt bereits entsperrt. Hier wird nur nachgeholt, was ohne
+    /// Netz nicht ging.
+    /// </remarks>
+    public async Task<bool> TryRestoreServerSessionAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _sessionService.IsOfflineSessionAsync() ||
+            !await _sessionService.IsUnlockedAsync())
+        {
+            return false;
+        }
+
+        if (await _deviceTokenStore.GetTokenAsync() is not { } deviceToken)
+        {
+            return false;
+        }
+
+        var response = await _authClient.RefreshAsync(deviceToken, cancellationToken);
+
+        if (!response.Success || string.IsNullOrWhiteSpace(response.Token))
+        {
+            if (!response.NetworkUnavailable)
+            {
+                _deviceTokenStore.Clear();
+            }
+
+            return false;
+        }
+
+        await _sessionService.SaveLoginAsync(
+            response,
+            await _deviceTokenStore.GetUserNameAsync() ?? "");
+
+        await _deviceTokenStore.UpdateExpiryAsync(response.DeviceTokenExpiresUtc);
+        await _offlineLoginService.TouchAsync();
+
+        return true;
+    }
+
+    private async Task SaveOnlineLoginAsync(
+        MobileLoginResponse response,
+        string userName,
+        string password)
+    {
+        await _sessionService.SaveLoginAsync(response, userName);
+
+        // Solange das Passwort noch gewechselt werden muss, ist es kein
+        // Passwort, mit dem sich spaeter jemand offline anmelden soll.
+        if (response.MustChangePassword || response.UserId is not int userId)
+        {
+            return;
+        }
+
+        await _offlineLoginService.SaveAsync(
+            userName,
+            password,
+            userId,
+            response.DisplayName ?? userName,
+            response.IsAdmin);
+    }
+
+    private async Task<LoginAttempt> StartOfflineSessionAsync(OfflineLoginCredential credential)
+    {
+        await _sessionService.SaveOfflineSessionAsync(credential);
+
+        return new LoginAttempt(
+            LoginOutcome.OfflineUnlocked,
+            Texts.Format(
+                "Login_OfflineUnlockedFormat",
+                credential.ValidUntilUtc.ToLocalTime().ToString("dd.MM.yyyy")));
+    }
+}

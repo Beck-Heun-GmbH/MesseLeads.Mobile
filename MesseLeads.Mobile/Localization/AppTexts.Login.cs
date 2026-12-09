@@ -26,6 +26,88 @@ public static partial class AppTexts
         ["Login_FailedFormat"] = (
             "Login konnte nicht ausgeführt werden: {0}",
             "Sign-in could not be completed: {0}"),
+        ["Login_ServerUnreachable"] = (
+            "Der Server ist nicht erreichbar.",
+            "The server cannot be reached."),
+
+        ["Login_OfflineTitle"] = ("Ohne Verbindung angemeldet", "Signed in offline"),
+        ["Login_OfflineUnlocked"] = (
+            "Leads lassen sich erfassen. Die Übertragung startet, sobald wieder eine Verbindung besteht.",
+            "You can capture leads. Uploading starts as soon as there is a connection again."),
+        ["Login_OfflineUnlockedFormat"] = (
+            "Leads lassen sich erfassen. Die Übertragung startet, sobald wieder eine Verbindung besteht. " +
+            "Ohne Verbindung ist die Anmeldung noch bis zum {0} möglich.",
+            "You can capture leads. Uploading starts as soon as there is a connection again. " +
+            "Signing in offline stays possible until {0}."),
+        ["Login_OfflineExpired"] = (
+            "Die letzte Anmeldung mit Verbindung ist zu lange her. Bitte einmal mit Internetverbindung anmelden.",
+            "Your last sign-in with a connection is too long ago. Please sign in once with an internet connection."),
+        ["Login_OfflineUnavailable"] = (
+            "Der Server ist nicht erreichbar, und auf diesem Gerät war noch niemand angemeldet. " +
+            "Die erste Anmeldung braucht eine Internetverbindung.",
+            "The server cannot be reached, and nobody has signed in on this device yet. " +
+            "The first sign-in needs an internet connection."),
+        ["Login_OfflineWrongCredentials"] = (
+            "Der Server ist nicht erreichbar. Benutzername oder Passwort stimmen nicht mit der letzten Anmeldung auf diesem Gerät überein.",
+            "The server cannot be reached. The user name or password does not match the last sign-in on this device."),
+
+        ["Biometric_MethodFace"] = ("Face ID", "Face ID"),
+        ["Biometric_MethodFingerprint"] = ("Fingerabdruck", "fingerprint"),
+        ["Biometric_MethodGeneric"] = ("Biometrie", "biometrics"),
+        ["Biometric_SignInFormat"] = ("Mit {0} anmelden", "Sign in with {0}"),
+        ["Biometric_SignInHint"] = (
+            "Meldet dich ohne Passwort an.",
+            "Signs you in without a password."),
+        ["Biometric_TitleFormat"] = ("Anmeldung mit {0}", "Sign in with {0}"),
+        ["Biometric_SwitchHint"] = (
+            "Schaltet die Anmeldung ohne Passwort für dieses Gerät ein oder aus.",
+            "Turns password-free sign-in on or off for this device."),
+        ["Biometric_PromptTitle"] = ("FoxyLeads", "FoxyLeads"),
+        ["Biometric_Reason"] = (
+            "Anmeldung bei FoxyLeads",
+            "Sign in to FoxyLeads"),
+        ["Biometric_EnableReason"] = (
+            "Anmeldung ohne Passwort für dieses Gerät einrichten",
+            "Set up password-free sign-in for this device"),
+        ["Biometric_Hint"] = (
+            "Einschalten, um sich auf diesem Gerät künftig ohne Passwort anzumelden.",
+            "Turn on to sign in on this device without a password from now on."),
+        ["Biometric_Enabled"] = (
+            "Eingeschaltet für dieses Gerät.",
+            "Turned on for this device."),
+        ["Biometric_EnabledUntilFormat"] = (
+            "Eingeschaltet für dieses Gerät, gültig bis {0}. Jede Anmeldung verlängert den Zeitraum.",
+            "Turned on for this device, valid until {0}. Every sign-in extends that period."),
+        ["Biometric_Disabled"] = (
+            "Ausgeschaltet. Die Anmeldung läuft wieder über das Passwort.",
+            "Turned off. Sign-in goes through the password again."),
+        ["Biometric_NotEnrolled"] = (
+            "Auf diesem Gerät ist noch kein Fingerabdruck und kein Gesicht hinterlegt. Das wird in den Geräteeinstellungen eingerichtet.",
+            "No fingerprint or face is set up on this device yet. That is done in the device settings."),
+        ["Biometric_Unavailable"] = (
+            "Die biometrische Prüfung steht gerade nicht zur Verfügung.",
+            "Biometric verification is not available right now."),
+        ["Biometric_NotConfigured"] = (
+            "Für dieses Gerät ist noch keine Anmeldung ohne Passwort eingerichtet. Das geht in den Einstellungen.",
+            "Password-free sign-in is not set up on this device yet. You can do that in the settings."),
+        ["Biometric_NeedsSession"] = (
+            "Dafür ist eine gültige Anmeldung nötig. Bitte zuerst mit Passwort anmelden.",
+            "That needs a valid sign-in. Please sign in with your password first."),
+        ["Biometric_NeedsConnection"] = (
+            "Zum Einrichten ist eine Internetverbindung nötig.",
+            "Setting this up needs an internet connection."),
+        ["Biometric_Revoked"] = (
+            "Die Anmeldung ohne Passwort gilt für dieses Gerät nicht mehr. Bitte mit Passwort anmelden.",
+            "Password-free sign-in is no longer valid for this device. Please sign in with your password."),
+        ["Biometric_EnableFailed"] = (
+            "Die Anmeldung ohne Passwort konnte nicht eingerichtet werden.",
+            "Password-free sign-in could not be set up."),
+        ["Biometric_EnableFailedFormat"] = (
+            "Die Anmeldung ohne Passwort konnte nicht eingerichtet werden. HTTP {0}.",
+            "Password-free sign-in could not be set up. HTTP {0}."),
+        ["Biometric_ServerTooOld"] = (
+            "Der Server kennt die Anmeldung ohne Passwort noch nicht. Dafür ist ein Update des Portals nötig.",
+            "The server does not know password-free sign-in yet. That needs a portal update."),
 
         ["Password_Title"] = ("Passwort festlegen", "Set password"),
         ["Password_Heading"] = ("Eigenes Passwort festlegen", "Set your own password"),

@@ -54,7 +54,7 @@ public partial class App : Application
                 try
                 {
                     var sessionService = Services.GetService<AuthSessionService>();
-                    sessionService?.Logout();
+                    sessionService?.EndSession();
                     await Shell.Current.GoToAsync("//login");
                 }
                 catch (Exception navigationException)

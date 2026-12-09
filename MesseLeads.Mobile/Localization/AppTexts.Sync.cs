@@ -28,7 +28,9 @@ public static partial class AppTexts
         ["Sync_TriggerSingleLead"] = ("Einzelner Lead", "Single lead"),
         ["Sync_TriggerAfterLeadSave"] = ("Nach Lead-Speicherung", "After saving a lead"),
 
-        ["Sync_NoToken"] = ("Kein Login-Token vorhanden.", "No sign-in token available."),
+        ["Sync_NoToken"] = (
+            "Die Anmeldung gilt nur auf diesem Gerät. Zum Übertragen bitte mit Internetverbindung neu anmelden.",
+            "You are signed in on this device only. To upload, sign in again with an internet connection."),
         ["Sync_LeadNotFound"] = (
             "Der Lead wurde auf diesem Gerät nicht gefunden.",
             "The lead was not found on this device."),

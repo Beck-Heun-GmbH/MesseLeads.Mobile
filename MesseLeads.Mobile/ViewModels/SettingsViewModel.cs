@@ -12,9 +12,15 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly INavigationService _navigationService;
     private readonly LookupSyncService _lookupSyncService;
     private readonly AuthSessionService _authSessionService;
-    private readonly MobileAuthClient _authClient;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly LocalLeadService _localLeadService;
+    private readonly AppLoginService _loginService;
+
+    /// <summary>
+    /// Verhindert, dass das Zuruecksetzen des Schalters nach einem Fehlschlag
+    /// gleich den naechsten Versuch ausloest.
+    /// </summary>
+    private bool _isApplyingBiometricSetting;
 
     /// <summary>Zuletzt gezaehlte Stammdaten, um den Text nach einem
     /// Sprachwechsel ohne erneutes Laden neu zu bilden.</summary>
@@ -53,6 +59,22 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private string deleteOwnDataStatusText = "";
 
+    /// <summary>Das Geraet kann Biometrie - sonst bleibt der Abschnitt verborgen.</summary>
+    [ObservableProperty]
+    private bool isBiometricSupported;
+
+    [ObservableProperty]
+    private bool isBiometricLoginEnabled;
+
+    [ObservableProperty]
+    private string biometricTitle = "";
+
+    [ObservableProperty]
+    private string biometricStatusText = "";
+
+    [ObservableProperty]
+    private string offlineLoginText = "";
+
     public ObservableCollection<LookupGroupSummary> LookupGroups { get; } = [];
     public ObservableCollection<TradeFairSelection> TradeFairs { get; } = [];
 
@@ -60,16 +82,16 @@ public partial class SettingsViewModel : BaseViewModel
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
         AuthSessionService authSessionService,
-        MobileAuthClient authClient,
         TradeFairSelectionService tradeFairSelectionService,
-        LocalLeadService localLeadService)
+        LocalLeadService localLeadService,
+        AppLoginService loginService)
     {
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _authSessionService = authSessionService;
-        _authClient = authClient;
         _tradeFairSelectionService = tradeFairSelectionService;
         _localLeadService = localLeadService;
+        _loginService = loginService;
 
         DisplayName = Texts.Get("Common_User");
         LookupStatusText = Texts.Get("Settings_MasterDataNotLoaded");
@@ -125,6 +147,7 @@ public partial class SettingsViewModel : BaseViewModel
             : Texts.Format("Settings_MasterDataStoredFormat", count);
 
         await LoadLookupGroupsAsync();
+        await LoadBiometricStateAsync();
 
         try
         {
@@ -166,13 +189,37 @@ public partial class SettingsViewModel : BaseViewModel
         }
     }
 
+    /// <summary>
+    /// Meldet ab und fragt vorher, was mit der Anmeldung ohne Passwort
+    /// geschehen soll.
+    /// </summary>
+    /// <remarks>
+    /// Frueher raeumte das Abmelden Geraete-Token und Offline-Nachweis
+    /// wortlos mit weg. Gedacht war das fuer Standgeraete, die reihum gehen -
+    /// in der Praxis ist das Abmelden aber der uebliche Weg zur Loginseite,
+    /// und so verschwand die eben eingeschaltete Biometrie genau auf dem Weg
+    /// dorthin, wo sie haette auftauchen sollen.
+    /// </remarks>
     [RelayCommand]
     private async Task LogoutAsync()
     {
-        var token = await _authSessionService.GetTokenAsync();
-        _authSessionService.Logout();
+        var keepPasswordlessSignIn = false;
 
-        if (!string.IsNullOrWhiteSpace(token) && !await _authClient.RevokeSessionAsync(token))
+        if (await _loginService.IsBiometricLoginEnabledAsync())
+        {
+            keepPasswordlessSignIn = await Shell.Current.DisplayAlertAsync(
+                Texts.Get("Settings_Logout"),
+                Texts.Get("Settings_LogoutKeepQuestion"),
+                Texts.Get("Settings_LogoutKeep"),
+                Texts.Get("Settings_LogoutRemove"));
+        }
+
+        if (!keepPasswordlessSignIn && !await ConfirmSignOutWithoutConnectionAsync())
+        {
+            return;
+        }
+
+        if (!await _loginService.SignOutAsync(keepPasswordlessSignIn))
         {
             await Shell.Current.DisplayAlertAsync(
                 Texts.Get("Settings_Logout"),
@@ -181,6 +228,157 @@ public partial class SettingsViewModel : BaseViewModel
         }
 
         await _navigationService.GoToLoginAsync();
+    }
+
+    /// <summary>
+    /// Warnt, wenn das Abmelden ohne Verbindung in eine Sackgasse fuehrt.
+    /// </summary>
+    /// <remarks>
+    /// Die Anmeldung mit Passwort braucht den Server. Wer sich in einer Halle
+    /// ohne Netz abmeldet und dabei auch den Offline-Nachweis wegwirft, kommt
+    /// bis zur naechsten Verbindung in die App nicht mehr herein - mitten auf
+    /// der Messe der denkbar schlechteste Moment dafuer.
+    /// </remarks>
+    private static async Task<bool> ConfirmSignOutWithoutConnectionAsync()
+    {
+        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
+        {
+            return true;
+        }
+
+        return await Shell.Current.DisplayAlertAsync(
+            Texts.Get("Settings_Logout"),
+            Texts.Get("Settings_LogoutOfflineWarning"),
+            Texts.Get("Settings_Logout"),
+            Texts.Get("Common_Cancel"));
+    }
+
+    /// <summary>
+    /// Liest, was das Geraet kann und was bereits eingerichtet ist.
+    /// </summary>
+    private async Task LoadBiometricStateAsync()
+    {
+        var availability = await _loginService.GetBiometricAvailabilityAsync();
+        var method = await _loginService.GetBiometricMethodAsync();
+
+        BiometricTitle = Texts.Format(
+            "Biometric_TitleFormat",
+            Texts.Get(method switch
+            {
+                BiometricMethod.Face => "Biometric_MethodFace",
+                BiometricMethod.Fingerprint => "Biometric_MethodFingerprint",
+                _ => "Biometric_MethodGeneric"
+            }));
+
+        IsBiometricSupported = availability != BiometricAvailability.NoHardware;
+
+        _isApplyingBiometricSetting = true;
+        IsBiometricLoginEnabled = await _loginService.IsBiometricLoginEnabledAsync();
+        _isApplyingBiometricSetting = false;
+
+        BiometricStatusText = availability switch
+        {
+            BiometricAvailability.NotEnrolled => Texts.Get("Biometric_NotEnrolled"),
+            BiometricAvailability.Unavailable => Texts.Get("Biometric_Unavailable"),
+            _ when !IsBiometricLoginEnabled => Texts.Get("Biometric_Hint"),
+            _ => await _loginService.GetDeviceTokenExpiryAsync() is { } expiry
+                ? Texts.Format("Biometric_EnabledUntilFormat", expiry.ToLocalTime().ToString("dd.MM.yyyy"))
+                : Texts.Get("Biometric_Enabled")
+        };
+
+        OfflineLoginText = await _loginService.GetOfflineValidUntilAsync() is { } validUntil
+            ? Texts.Format("Settings_OfflineLoginUntilFormat", validUntil.ToLocalTime().ToString("dd.MM.yyyy"))
+            : Texts.Get("Settings_OfflineLoginNone");
+    }
+
+    /// <summary>
+    /// Schaltet die Anmeldung ohne Passwort ein oder aus.
+    /// </summary>
+    /// <remarks>
+    /// Haengt bewusst am Schalter und nicht an einem Knopf, weil beide
+    /// Richtungen Serverkontakt brauchen: Einschalten holt ein Geraete-Token,
+    /// Ausschalten zieht es zurueck. Scheitert das Einschalten, springt der
+    /// Schalter zurueck - sonst stuende dort eine Zusage, die nicht gilt.
+    /// </remarks>
+    partial void OnIsBiometricLoginEnabledChanged(bool value)
+    {
+        if (_isApplyingBiometricSetting)
+        {
+            return;
+        }
+
+        _ = ApplyBiometricLoginAsync(value);
+    }
+
+    private async Task ApplyBiometricLoginAsync(bool shouldEnable)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+
+            if (!shouldEnable)
+            {
+                await _loginService.DisableBiometricLoginAsync();
+                BiometricStatusText = Texts.Get("Biometric_Disabled");
+                return;
+            }
+
+            var attempt = await _loginService.EnableBiometricLoginAsync();
+
+            if (attempt.Outcome == LoginOutcome.Success)
+            {
+                BiometricStatusText = await _loginService.GetDeviceTokenExpiryAsync() is { } expiry
+                    ? Texts.Format("Biometric_EnabledUntilFormat", expiry.ToLocalTime().ToString("dd.MM.yyyy"))
+                    : Texts.Get("Biometric_Enabled");
+
+                return;
+            }
+
+            // Ein abgebrochener Fingerabdruck braucht keinen Dialog: Den hat
+            // der Benutzer gerade selbst weggedrueckt.
+            await FailBiometricLoginAsync(
+                attempt.Message ?? Texts.Get("Biometric_EnableFailed"),
+                withDialog: attempt.Outcome != LoginOutcome.BiometricFailed);
+        }
+        catch (Exception ex)
+        {
+            await FailBiometricLoginAsync(
+                Texts.Format("Common_ErrorFormat", ex.Message),
+                withDialog: true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Stellt den Schalter zurueck und sagt, warum.
+    /// </summary>
+    /// <remarks>
+    /// Der Dialog ist wichtiger, als er aussieht: Ohne ihn springt der
+    /// Schalter nach der bestandenen Fingerabdruckpruefung wortlos zurueck,
+    /// und das liest sich wie ein Fehler der App. Der Grund stand bisher nur
+    /// klein darunter - gerade dort, wo niemand hinsieht, der eben noch auf
+    /// den Schalter geschaut hat.
+    /// </remarks>
+    private async Task FailBiometricLoginAsync(string message, bool withDialog)
+    {
+        BiometricStatusText = message;
+
+        _isApplyingBiometricSetting = true;
+        IsBiometricLoginEnabled = false;
+        _isApplyingBiometricSetting = false;
+
+        if (withDialog)
+        {
+            await Shell.Current.DisplayAlertAsync(BiometricTitle, message, "OK");
+        }
     }
 
     /// <summary>

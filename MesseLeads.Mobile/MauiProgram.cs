@@ -126,7 +126,18 @@ public static class MauiProgram
         builder.Services.AddSingleton<IBarcodeImageService, UnavailableBarcodeImageService>();
 #endif
 
+#if ANDROID
+        builder.Services.AddSingleton<IBiometricService, AndroidBiometricService>();
+#elif IOS || MACCATALYST
+        builder.Services.AddSingleton<IBiometricService, AppleBiometricService>();
+#else
+        builder.Services.AddSingleton<IBiometricService, UnavailableBiometricService>();
+#endif
+
         builder.Services.AddSingleton<AuthSessionService>();
+        builder.Services.AddSingleton<OfflineLoginService>();
+        builder.Services.AddSingleton<DeviceTokenStore>();
+        builder.Services.AddSingleton<AppLoginService>();
         builder.Services.AddSingleton<AutoSyncService>();
         builder.Services.AddSingleton<AppStartupService>();
 

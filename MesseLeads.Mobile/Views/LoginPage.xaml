@@ -184,6 +184,21 @@
                             Clicked="OnLoginClicked"
                             Margin="0,8,0,0" />
 
+                        <!-- Erscheint nur, wenn auf diesem Geraet ein
+                             Geraete-Token liegt und der Sensor bereitsteht.
+                             Die Beschriftung nennt das Verfahren des Geraets
+                             und entsteht deshalb im Code dahinter. -->
+                        <Button
+                            x:Name="BiometricButton"
+                            Clicked="OnBiometricLoginClicked"
+                            IsVisible="False"
+                            BackgroundColor="Transparent"
+                            BorderWidth="1"
+                            BorderColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            MinimumHeightRequest="48"
+                            SemanticProperties.Hint="{loc:Tr Biometric_SignInHint}" />
+
                         <ActivityIndicator
                             x:Name="LoadingIndicator"
                             IsVisible="False"

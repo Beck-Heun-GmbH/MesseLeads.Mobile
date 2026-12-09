@@ -1,12 +1,16 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
 
 public sealed class MobileAuthClient
 {
+    private const string DeviceIdKey = "device_id";
+
     private readonly HttpClient _httpClient;
     private readonly AuthSessionService _sessionService;
 
@@ -37,42 +41,154 @@ public sealed class MobileAuthClient
             appVersion = AppInfo.VersionString
         };
 
-        using var response = await _httpClient.PostAsJsonAsync(
-            "api/mobile/auth/login",
-            request,
-            cancellationToken);
+        return await PostLoginAsync("api/mobile/auth/login", request, cancellationToken);
+    }
 
-        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+    /// <summary>
+    /// Holt mit dem Geraete-Token ein frisches Sitzungs-Token.
+    /// </summary>
+    /// <remarks>
+    /// Liefert dieselbe Antwort wie der Login, damit beide Wege danach durch
+    /// dieselbe Verarbeitung laufen koennen.
+    /// </remarks>
+    public async Task<MobileLoginResponse> RefreshAsync(
+        string deviceToken,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new
         {
-            return new MobileLoginResponse
+            deviceToken,
+            deviceId = await GetDeviceIdAsync(),
+            deviceName = DeviceInfo.Name,
+            appVersion = AppInfo.VersionString
+        };
+
+        return await PostLoginAsync("api/mobile/auth/refresh", request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Laesst fuer dieses Geraet ein langlebiges Token ausstellen.
+    /// </summary>
+    /// <remarks>
+    /// Setzt eine gueltige Sitzung voraus, also eine Anmeldung mit Passwort,
+    /// die hoechstens einen Tag her ist. Genau deshalb wird die biometrische
+    /// Anmeldung in den Einstellungen eingeschaltet und nicht beim Start.
+    /// </remarks>
+    public async Task<MobileDeviceTokenResponse> RequestDeviceTokenAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var token = await _sessionService.GetTokenAsync();
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return new MobileDeviceTokenResponse
             {
                 Success = false,
-                Error = ReadServerError(
-                    raw,
-                    $"Login fehlgeschlagen. HTTP {(int)response.StatusCode}.")
+                Error = LocalizationService.Current.Get("Common_SessionExpired")
             };
         }
 
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "api/mobile/auth/device-token");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        request.Content = JsonContent.Create(new
+        {
+            deviceId = await GetDeviceIdAsync(),
+            deviceName = DeviceInfo.Name
+        });
+
         try
         {
-            return JsonSerializer.Deserialize<MobileLoginResponse>(
-                       raw,
-                       JsonOptions)
-                   ?? new MobileLoginResponse
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (IsEndpointUnavailable(response))
+            {
+                return new MobileDeviceTokenResponse
+                {
+                    Success = false,
+                    Error = LocalizationService.Current.Get("Biometric_ServerTooOld")
+                };
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new MobileDeviceTokenResponse
+                {
+                    Success = false,
+                    Error = ReadServerError(
+                        raw,
+                        LocalizationService.Current.Format(
+                            "Biometric_EnableFailedFormat",
+                            (int)response.StatusCode))
+                };
+            }
+
+            return JsonSerializer.Deserialize<MobileDeviceTokenResponse>(raw, JsonOptions)
+                   ?? new MobileDeviceTokenResponse
                    {
                        Success = false,
                        Error = "Die Serverantwort konnte nicht gelesen werden."
                    };
         }
+        catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
+        {
+            return new MobileDeviceTokenResponse
+            {
+                Success = false,
+                Error = LocalizationService.Current.Get("Biometric_NeedsConnection")
+            };
+        }
         catch (JsonException)
         {
-            return new MobileLoginResponse
+            return new MobileDeviceTokenResponse
             {
                 Success = false,
                 Error = "Die Serverantwort hatte ein ungültiges Format."
             };
+        }
+    }
+
+    /// <summary>
+    /// Zieht die Geraete-Token dieses Geraets am Server zurueck.
+    /// </summary>
+    /// <returns>
+    /// Wahr, wenn der Server es bestaetigt hat. Falsch heisst in aller Regel
+    /// nur, dass er gerade nicht erreichbar war. Lokal wird das Token trotzdem
+    /// geloescht, sonst liesse sich die Biometrie ohne Netz nie abschalten.
+    /// </returns>
+    public async Task<bool> RevokeDeviceTokenAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var token = await _sessionService.GetTokenAsync();
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "api/mobile/auth/device-token/revoke");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        request.Content = JsonContent.Create(new
+        {
+            deviceId = await GetDeviceIdAsync()
+        });
+
+        try
+        {
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
+        {
+            return false;
         }
     }
 
@@ -158,11 +274,125 @@ public sealed class MobileAuthClient
         }
     }
 
-    private static async Task<string> GetDeviceIdAsync()
+    /// <summary>
+    /// Gemeinsamer Weg fuer Login und Refresh.
+    /// </summary>
+    /// <remarks>
+    /// Ein nicht erreichbarer Server kommt hier als Antwort zurueck statt als
+    /// Ausnahme. Die Loginseite braucht den Unterschied zwischen "abgelehnt"
+    /// und "kein Netz", um die Offline-Anmeldung ueberhaupt anbieten zu
+    /// duerfen - ein falsches Passwort darf nie offline durchgehen.
+    /// </remarks>
+    private async Task<MobileLoginResponse> PostLoginAsync(
+        string path,
+        object request,
+        CancellationToken cancellationToken)
     {
-        const string key = "device_id";
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync(
+                path,
+                request,
+                cancellationToken);
 
-        var existing = await SecureStorage.GetAsync(key);
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (IsEndpointUnavailable(response))
+            {
+                return new MobileLoginResponse
+                {
+                    Success = false,
+                    Error = LocalizationService.Current.Get("Biometric_ServerTooOld")
+                };
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new MobileLoginResponse
+                {
+                    Success = false,
+                    Error = ReadServerError(
+                        raw,
+                        $"Login fehlgeschlagen. HTTP {(int)response.StatusCode}.")
+                };
+            }
+
+            return JsonSerializer.Deserialize<MobileLoginResponse>(raw, JsonOptions)
+                   ?? new MobileLoginResponse
+                   {
+                       Success = false,
+                       Error = "Die Serverantwort konnte nicht gelesen werden."
+                   };
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
+        {
+            return new MobileLoginResponse
+            {
+                Success = false,
+                NetworkUnavailable = true,
+                Error = LocalizationService.Current.Get("Login_ServerUnreachable")
+            };
+        }
+        catch (JsonException)
+        {
+            return new MobileLoginResponse
+            {
+                Success = false,
+                Error = "Die Serverantwort hatte ein ungültiges Format."
+            };
+        }
+    }
+
+    /// <summary>
+    /// Den Endpunkt gibt es auf diesem Server nicht.
+    /// </summary>
+    /// <remarks>
+    /// Ein schlichtes 404 waere die erwartete Antwort, kommt vom Portal aber
+    /// nicht: Es verlangt fuer jeden Pfad ohne eigenen Endpunkt eine
+    /// Windows-Anmeldung und antwortet mit 401 und "WWW-Authenticate:
+    /// Negotiate". Die mobile Schnittstelle selbst fordert nie eine Anmeldung
+    /// an, ihre Ablehnungen tragen diesen Kopf also nie.
+    ///
+    /// Ohne diese Unterscheidung las sich ein noch nicht ausgelieferter
+    /// Endpunkt wie eine abgelaufene Sitzung - mit dem Ergebnis, dass das
+    /// Einschalten der biometrischen Anmeldung den Benutzer abgemeldet hat.
+    /// </remarks>
+    private static bool IsEndpointUnavailable(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return true;
+        }
+
+        return response.StatusCode == HttpStatusCode.Unauthorized &&
+               response.Headers.WwwAuthenticate.Count > 0;
+    }
+
+    /// <summary>
+    /// Trennt "der Server war nicht zu erreichen" von einem Abbruch durch den
+    /// Aufrufer. Letzterer soll weiterhin als Ausnahme durchschlagen.
+    /// </summary>
+    private static bool IsNetworkFailure(Exception exception, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        return exception is HttpRequestException or TaskCanceledException
+            or TimeoutException or IOException;
+    }
+
+    /// <summary>
+    /// Kennung dieses Geraets, einmal gezogen und dann fest.
+    /// </summary>
+    /// <remarks>
+    /// Der Server haengt das Geraete-Token daran. Oeffentlich, weil auch der
+    /// Geraete-Login sie mitschickt.
+    /// </remarks>
+    public static async Task<string> GetDeviceIdAsync()
+    {
+        var existing = await SecureStorage.GetAsync(DeviceIdKey);
 
         if (!string.IsNullOrWhiteSpace(existing))
         {
@@ -171,7 +401,7 @@ public sealed class MobileAuthClient
 
         var deviceId = Guid.NewGuid().ToString("N");
 
-        await SecureStorage.SetAsync(key, deviceId);
+        await SecureStorage.SetAsync(DeviceIdKey, deviceId);
 
         return deviceId;
     }

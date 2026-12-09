@@ -14,30 +14,38 @@ public sealed class AppStartupService
     private readonly LookupSyncService _lookupSyncService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly AutoSyncService _autoSyncService;
+    private readonly AppLoginService _loginService;
 
     public AppStartupService(
         AuthSessionService sessionService,
         INavigationService navigationService,
         LookupSyncService lookupSyncService,
         TradeFairSelectionService tradeFairSelectionService,
-        AutoSyncService autoSyncService)
+        AutoSyncService autoSyncService,
+        AppLoginService loginService)
     {
         _sessionService = sessionService;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _tradeFairSelectionService = tradeFairSelectionService;
         _autoSyncService = autoSyncService;
+        _loginService = loginService;
     }
 
     public async Task StartAsync()
     {
         if (!await TrackSessionExpiryAsync())
         {
-            _sessionService.Logout();
+            _sessionService.EndSession();
 
             await _navigationService.GoToLoginAsync();
             return;
         }
+
+        // Eine Offline-Sitzung aus dem letzten Lauf: Wenn inzwischen wieder
+        // Netz da ist, holt das hier die richtige Sitzung nach. Ohne erneute
+        // Biometrie-Abfrage, denn entsperrt ist die App bereits.
+        await TryRestoreServerSessionSafelyAsync();
 
         var mustChangePassword =
             await _sessionService.MustChangePasswordAsync();
@@ -107,16 +115,35 @@ public sealed class AppStartupService
             return;
         }
 
+        await TryRestoreServerSessionSafelyAsync();
         await RefreshLookupsOnResumeAsync();
         StartAutoSyncSafely();
+    }
+
+    /// <summary>
+    /// Macht aus einer Offline-Sitzung wieder eine echte, sobald es geht.
+    /// </summary>
+    /// <remarks>
+    /// Scheitern ist der Normalfall - meistens, weil immer noch kein Netz da
+    /// ist. Das darf den Start so wenig kippen wie den Wechsel nach vorne.
+    /// </remarks>
+    private async Task TryRestoreServerSessionSafelyAsync()
+    {
+        try
+        {
+            await _loginService.TryRestoreServerSessionAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Sitzung konnte nicht erneuert werden: " + ex);
+        }
     }
 
     private async Task<bool> TrackSessionExpiryAsync()
     {
         _sessionExpiryTimer?.Stop();
 
-        if (string.IsNullOrWhiteSpace(await _sessionService.GetTokenAsync()) ||
-            await _sessionService.GetUserIdAsync() is null ||
+        if (!await _sessionService.IsUnlockedAsync() ||
             await _sessionService.GetExpirationUtcAsync() is not { } expiration)
         {
             return false;
@@ -161,12 +188,14 @@ public sealed class AppStartupService
 
     private async Task EndExpiredSessionAsync()
     {
-        if (string.IsNullOrWhiteSpace(await _sessionService.GetTokenAsync()))
+        // Steht schon nichts mehr in der Ablage, hat ein anderer Weg - etwa
+        // der 401-Handler - bereits abgemeldet. Dann hier nicht noch einmal.
+        if (await _sessionService.GetUserIdAsync() is null)
         {
             return;
         }
 
-        _sessionService.Logout();
+        _sessionService.EndSession();
         SessionExpiredNotice.Raise();
         await _navigationService.GoToLoginAsync();
     }

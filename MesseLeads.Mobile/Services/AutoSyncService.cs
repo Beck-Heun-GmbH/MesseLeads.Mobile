@@ -41,6 +41,7 @@ public sealed class AutoSyncService : IDisposable
     private readonly LocalLeadService _localLeadService;
     private readonly LeadSyncService _leadSyncService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
+    private readonly AppLoginService _loginService;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -51,12 +52,14 @@ public sealed class AutoSyncService : IDisposable
         AuthSessionService sessionService,
         LocalLeadService localLeadService,
         LeadSyncService leadSyncService,
-        TradeFairSelectionService tradeFairSelectionService)
+        TradeFairSelectionService tradeFairSelectionService,
+        AppLoginService loginService)
     {
         _sessionService = sessionService;
         _localLeadService = localLeadService;
         _leadSyncService = leadSyncService;
         _tradeFairSelectionService = tradeFairSelectionService;
+        _loginService = loginService;
     }
 
     /// <summary>
@@ -132,6 +135,12 @@ public sealed class AutoSyncService : IDisposable
                 await Task.Delay(delay);
             }
 
+            // Wer ohne Netz hereingekommen ist, hat kein Token. Jetzt ist
+            // Verbindung da - also zuerst eine richtige Sitzung holen, sonst
+            // bliebe der Abgleich bis zum naechsten App-Start liegen. Geht
+            // nur mit Geraete-Token; ohne eines bleibt es beim Passwort.
+            await TryRestoreServerSessionAsync();
+
             if (!await ShouldRunAsync())
             {
                 return;
@@ -154,6 +163,27 @@ public sealed class AutoSyncService : IDisposable
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Holt nach, was ohne Netz nicht ging: aus der Offline-Sitzung wieder
+    /// eine echte machen.
+    /// </summary>
+    /// <remarks>
+    /// Scheitert still. Ein automatischer Lauf meldet sich nie beim Benutzer,
+    /// und ohne Sitzung faellt gleich darauf ohnehin die Entscheidung, gar
+    /// nicht erst zu laufen.
+    /// </remarks>
+    private async Task TryRestoreServerSessionAsync()
+    {
+        try
+        {
+            await _loginService.TryRestoreServerSessionAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Sitzung konnte vor dem Abgleich nicht erneuert werden: " + ex);
         }
     }
 
