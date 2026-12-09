@@ -20,6 +20,26 @@
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
+            <!--
+                Rueckmeldung der Rueckseitenaufnahme. Der Benutzer kehrt in ein
+                unveraendertes Formular zurueck; ohne diesen Satz bliebe offen,
+                ob das Foto angekommen ist.
+            -->
+            <Border
+                Padding="14,12"
+                IsVisible="{Binding HasBusinessCardBackStatus}"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#D8E4DD, Dark=#41524B}"
+                BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
+                StrokeShape="RoundRectangle 16">
+
+                <Label
+                    Text="{Binding BusinessCardBackStatusText}"
+                    FontSize="14"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+            </Border>
+
             <VerticalStackLayout Spacing="6">
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Gender}" Style="{StaticResource FieldLabel}" />
@@ -132,6 +152,19 @@
                         Text="{Binding Website}" />
                 </Border>
             </VerticalStackLayout>
+
+            <!--
+                Unter den Feldern und nicht darueber: Erst wer die Felder
+                durchgegangen ist, weiss, ob etwas fehlt.
+            -->
+            <Button
+                Text="{Binding BusinessCardBackActionText}"
+                IsVisible="{Binding ShowBusinessCardBackAction}"
+                Command="{Binding TakeBusinessCardBackPhotoCommand}"
+                BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                BorderWidth="1" />
 
         </VerticalStackLayout>
     </Border>

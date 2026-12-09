@@ -44,6 +44,24 @@ public partial class SelectableLookupItem : ObservableObject
     /// </summary>
     public bool IsSingleSelection { get; set; }
 
+    /// <summary>
+    /// Der Eintrag muss ausgefüllt sein. In Bereichen mit Einzelauswahl steht
+    /// die Pflicht am Bereich, nicht hier - dieses Feld bleibt dort unbeachtet.
+    /// </summary>
+    public bool IsRequired { get; set; }
+
+    /// <summary>Pflichtstern, nur wo die Pflicht wirklich an diesem Eintrag hängt.</summary>
+    public bool ShowRequiredMark => IsRequired && !IsSingleSelection;
+
+    /// <summary>
+    /// Der Pflichtstern als Text, leer wo keine Pflicht an diesem Eintrag hängt.
+    /// </summary>
+    /// <remarks>
+    /// Die Ansicht hängt ihn als zweiten Span an die Bezeichnung. Ein eigenes
+    /// Label daneben würde den Umbruch langer Bezeichnungen verhindern.
+    /// </remarks>
+    public string RequiredMarkText => ShowRequiredMark ? " *" : "";
+
     [ObservableProperty]
     private bool isSelected;
 
@@ -54,6 +72,45 @@ public partial class SelectableLookupItem : ObservableObject
 
     [ObservableProperty]
     private string? textValue;
+
+    /// <summary>
+    /// Beanstandung aus dem letzten Versuch weiterzublättern.
+    /// </summary>
+    /// <remarks>
+    /// Sie verschwindet, sobald der Eintrag ausgefüllt ist - wer darauf
+    /// reagiert hat, soll das sofort sehen und nicht erst beim nächsten
+    /// "Weiter".
+    /// </remarks>
+    [ObservableProperty]
+    private bool hasRequiredError;
+
+    /// <summary>
+    /// Der Eintrag trägt einen Wert - gemessen an dem, was er darstellt.
+    /// </summary>
+    /// <remarks>
+    /// Ein Ankreuzfeld zählt als ausgefüllt, wenn es gewählt ist; eine
+    /// Mehrfachauswahl, sobald eine Option gewählt ist; ein Entweder-oder mit
+    /// einer der beiden Seiten; ein Textfeld mit Text darin.
+    /// </remarks>
+    public bool HasValue =>
+        (ShowText && !string.IsNullOrWhiteSpace(TextValue)) ||
+        (ShowEitherOr && !string.IsNullOrWhiteSpace(SelectedOption)) ||
+        (ShowOptions && Options.Any(x => x.IsSelected)) ||
+        (ShowSimpleSelection && IsSelected);
+
+    partial void OnIsSelectedChanged(bool value) => ClearRequiredErrorWhenFilled();
+
+    partial void OnSelectedOptionChanged(string? value) => ClearRequiredErrorWhenFilled();
+
+    partial void OnTextValueChanged(string? value) => ClearRequiredErrorWhenFilled();
+
+    public void ClearRequiredErrorWhenFilled()
+    {
+        if (HasRequiredError && HasValue)
+        {
+            HasRequiredError = false;
+        }
+    }
 
     public bool HasOptions => Options.Count > 0;
 
@@ -98,5 +155,7 @@ public partial class SelectableLookupItem : ObservableObject
         {
             IsSelected = Options.Any(x => x.IsSelected);
         }
+
+        ClearRequiredErrorWhenFilled();
     }
 }

@@ -109,12 +109,16 @@
                     HorizontalTextAlignment="Center"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
+                <!--
+                    Beschriftung aus der ViewModel: Die Rueckseite wird nur
+                    gespeichert, nicht analysiert.
+                -->
                 <Button
-                    Text="{loc:Tr Crop_Apply}"
+                    Text="{Binding CropApplyText}"
                     Command="{Binding CropBusinessCardImageCommand}" />
 
                 <Button
-                    Text="{loc:Tr Crop_UseOriginal}"
+                    Text="{Binding CropUseOriginalText}"
                     Command="{Binding UseOriginalBusinessCardImageCommand}"
                     BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                     TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />

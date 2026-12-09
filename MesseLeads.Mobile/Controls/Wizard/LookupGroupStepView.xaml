@@ -39,6 +39,20 @@
             TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}"
             IsVisible="{Binding CurrentGroupIsSingleSelection}" />
 
+        <!--
+            Die Pflicht am Bereich trifft keinen einzelnen Eintrag - deshalb
+            steht der Hinweis hier und nicht an den Kacheln. Seinen Wortlaut
+            waehlt das ViewModel, je nachdem ob der Bereich eine Auswahl oder
+            irgendeine Angabe verlangt.
+        -->
+        <Label
+            Text="{Binding CurrentGroupRequiredHint}"
+            FontSize="14"
+            FontAttributes="Bold"
+            LineBreakMode="WordWrap"
+            TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}"
+            IsVisible="{Binding CurrentGroupIsRequired}" />
+
         <VerticalStackLayout
             Spacing="0"
             BindableLayout.ItemsSource="{Binding CurrentLookupItems}">
@@ -51,7 +65,7 @@
                             Margin="0,0,0,10"
                             Padding="16"
                             StrokeThickness="1"
-                            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                            Stroke="{Binding HasRequiredError, Converter={StaticResource FieldStrokeConverter}}"
                             BackgroundColor="{Binding IsSelected, Converter={StaticResource SelectionBackgroundConverter}}"
                             StrokeShape="RoundRectangle 18"
                             IsVisible="{Binding ShowSimpleSelection}">
@@ -63,10 +77,23 @@
                             </Border.GestureRecognizers>
 
                             <Grid ColumnDefinitions="*,Auto">
+                                <!--
+                                    Pflichtstern als Span und nicht als eigenes
+                                    Label: So bleibt es ein Textfluss, der bei
+                                    langen Bezeichnungen umbricht.
+                                -->
                                 <Label
-                                    Text="{Binding DisplayLabel}"
                                     FontSize="16"
-                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding DisplayLabel}" />
+                                            <Span
+                                                Text="{Binding RequiredMarkText}"
+                                                TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
 
                                 <Label
                                     Grid.Column="1"
@@ -83,17 +110,25 @@
                             Margin="0,0,0,12"
                             Padding="16"
                             StrokeThickness="1"
-                            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                            Stroke="{Binding HasRequiredError, Converter={StaticResource FieldStrokeConverter}}"
                             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
                             StrokeShape="RoundRectangle 18"
                             IsVisible="{Binding ShowOptions}">
 
                             <VerticalStackLayout Spacing="12">
                                 <Label
-                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
-                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding DisplayLabel}" />
+                                            <Span
+                                                Text="{Binding RequiredMarkText}"
+                                                TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
 
                                 <VerticalStackLayout
                                     Spacing="8"
@@ -141,17 +176,25 @@
                             Margin="0,0,0,12"
                             Padding="16"
                             StrokeThickness="1"
-                            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                            Stroke="{Binding HasRequiredError, Converter={StaticResource FieldStrokeConverter}}"
                             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
                             StrokeShape="RoundRectangle 18"
                             IsVisible="{Binding ShowEitherOr}">
 
                             <VerticalStackLayout Spacing="14">
                                 <Label
-                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
-                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding DisplayLabel}" />
+                                            <Span
+                                                Text="{Binding RequiredMarkText}"
+                                                TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
 
                                 <Grid
                                     ColumnDefinitions="*,*"
@@ -184,17 +227,25 @@
                             Margin="0,0,0,12"
                             Padding="16"
                             StrokeThickness="1"
-                            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                            Stroke="{Binding HasRequiredError, Converter={StaticResource FieldStrokeConverter}}"
                             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
                             StrokeShape="RoundRectangle 18"
                             IsVisible="{Binding ShowText}">
 
                             <VerticalStackLayout Spacing="10">
                                 <Label
-                                    Text="{Binding DisplayLabel}"
                                     FontSize="17"
                                     FontAttributes="Bold"
-                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding DisplayLabel}" />
+                                            <Span
+                                                Text="{Binding RequiredMarkText}"
+                                                TextColor="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
 
                                 <Editor
                                     Text="{Binding TextValue}"
@@ -241,9 +292,7 @@
 
                     <VerticalStackLayout Spacing="6">
                         <Label Text="{loc:Tr Lookup_FollowUpStartDate}" Style="{StaticResource FieldLabel}" />
-                        <Border
-                            Style="{StaticResource FieldBox}"
-                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                        <Border Style="{StaticResource FieldBox}">
                             <DatePicker
                                 Date="{Binding FollowUpDate, Mode=TwoWay}"
                                 SemanticProperties.Description="{loc:Tr Lookup_FollowUpStartDate}" />
@@ -252,9 +301,7 @@
 
                     <VerticalStackLayout Grid.Column="1" Spacing="6">
                         <Label Text="{loc:Tr Lookup_FollowUpStartTime}" Style="{StaticResource FieldLabel}" />
-                        <Border
-                            Style="{StaticResource FieldBox}"
-                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                        <Border Style="{StaticResource FieldBox}">
                             <TimePicker
                                 Time="{Binding FollowUpTime, Mode=TwoWay}"
                                 Format="HH:mm"
@@ -264,9 +311,7 @@
 
                     <VerticalStackLayout Grid.Row="1" Spacing="6">
                         <Label Text="{loc:Tr Lookup_FollowUpDuration}" Style="{StaticResource FieldLabel}" />
-                        <Border
-                            Style="{StaticResource FieldBox}"
-                            Stroke="{Binding ShowFollowUpAppointmentError, Converter={StaticResource FieldStrokeConverter}}">
+                        <Border Style="{StaticResource FieldBox}">
                             <Entry
                                 Keyboard="Numeric"
                                 Text="{Binding FollowUpDurationInput, Mode=TwoWay}"
@@ -284,10 +329,16 @@
                     </VerticalStackLayout>
                 </Grid>
 
+                <!--
+                    Hinweis statt Fehler: Der Folgetermin haelt niemanden auf,
+                    unvollstaendig gespeichert wird er aber nicht.
+                -->
                 <Label
-                    Text="{Binding FollowUpAppointmentError}"
-                    Style="{StaticResource FieldError}"
-                    IsVisible="{Binding ShowFollowUpAppointmentError}" />
+                    Text="{Binding FollowUpAppointmentHint}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    IsVisible="{Binding ShowFollowUpAppointmentHint}"
+                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
             </VerticalStackLayout>
         </Border>
 

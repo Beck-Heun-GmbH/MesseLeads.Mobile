@@ -42,6 +42,24 @@ public partial class LeadWizardViewModel : BaseViewModel
     private bool _aiDiagnosticsLoaded;
     private bool _openedExistingLead;
     private bool _initialPhotoSourceStarted;
+
+    /// <summary>
+    /// Welche Seite der Visitenkarte gerade durch Aufnahme und Zuschnitt
+    /// laeuft.
+    /// </summary>
+    /// <remarks>
+    /// Aufnahme, Zuschnitt und Rueckkehr sind fuer beide Seiten dieselben
+    /// Schritte. Nur daran haengt, welches Bild sie anfassen und ob am Ende
+    /// die Analyse laeuft.
+    /// </remarks>
+    private string _captureImageType = LocalLeadImageService.BusinessCardImageType;
+
+    /// <summary>
+    /// Schritt, auf den die Rueckseitenaufnahme zurueckkehrt; -1, wenn gerade
+    /// keine laeuft.
+    /// </summary>
+    private int _backCaptureReturnIndex = -1;
+
     public bool IsFinishing { get; private set; }
 
     [ObservableProperty] private int stepIndex;
@@ -72,6 +90,11 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         RequiredFieldsError = null;
         MissingRequiredFields = [];
+
+        foreach (var item in _itemsByGroup.Values.SelectMany(x => x))
+        {
+            item.HasRequiredError = false;
+        }
     }
 
     /// <summary>
@@ -169,26 +192,22 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private DateTime? followUpDate;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private TimeSpan? followUpTime;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private string? followUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private bool showFollowUpAppointment;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentError), nameof(FollowUpAppointmentError))]
-    private bool followUpAppointmentValidationRequested;
 
     private int FollowUpDurationMinutes => int.TryParse(FollowUpDurationInput, out var minutes) && minutes > 0
         ? minutes
@@ -198,13 +217,23 @@ public partial class LeadWizardViewModel : BaseViewModel
         FollowUpAppointmentStart, FollowUpDurationMinutes);
 
     public bool HasFollowUpAppointment => FollowUpAppointmentEnd.HasValue;
-    public bool ShowFollowUpAppointmentError =>
-        FollowUpAppointmentValidationRequested && ShowFollowUpAppointment && !HasFollowUpAppointment;
-    public string FollowUpAppointmentError => Texts.Get((FollowUpAppointmentStart, FollowUpDurationMinutes) switch
+
+    /// <summary>
+    /// Hinweis, solange der Folgetermin unvollstaendig ist.
+    /// </summary>
+    /// <remarks>
+    /// Der Termin haelt niemanden mehr auf. Gespeichert wird er aber nur
+    /// vollstaendig, und was unbemerkt verschwindet, meldet der Benutzer
+    /// spaeter als verlorene Eingabe. Der Hinweis sagt, was noch fehlt - er
+    /// fordert nichts.
+    /// </remarks>
+    public bool ShowFollowUpAppointmentHint => ShowFollowUpAppointment && !HasFollowUpAppointment;
+
+    public string FollowUpAppointmentHint => Texts.Get((FollowUpAppointmentStart, FollowUpDurationMinutes) switch
     {
-        (null, _) => "Lookup_FollowUpAppointmentRequired",
-        (_, 0) => "Lookup_FollowUpDurationRequired",
-        _ => "Lookup_FollowUpSameDayRequired"
+        (null, _) => "Lookup_FollowUpAppointmentIncomplete",
+        (_, 0) => "Lookup_FollowUpDurationIncomplete",
+        _ => "Lookup_FollowUpSameDayHint"
     });
     public string? FollowUpAppointmentSummary => FollowUpAppointmentStart is { } start && FollowUpAppointmentEnd is { } end
         ? Texts.Format("Summary_FollowUpAppointmentFormat", start, end)
@@ -215,6 +244,36 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool hasBusinessCardImage;
+
+    [ObservableProperty]
+    private bool hasBusinessCardBackImage;
+
+    /// <summary>
+    /// Steuert die Schaltflaeche fuer die Rueckseite im Kontakt- und im
+    /// Analyseschritt.
+    /// </summary>
+    /// <remarks>
+    /// Beide Schritte gibt es auch ohne Visitenkarte - im manuellen Weg und
+    /// nach einem QR-Scan. Dort gibt es keine Rueckseite zu fotografieren.
+    /// </remarks>
+    [ObservableProperty]
+    private bool showBusinessCardBackAction;
+
+    [ObservableProperty]
+    private string businessCardBackActionText = "";
+
+    /// <summary>
+    /// Rueckmeldung nach der Rueckseitenaufnahme, sichtbar im Kontaktschritt.
+    /// </summary>
+    /// <remarks>
+    /// Der Benutzer kehrt in ein Formular zurueck, das genauso aussieht wie
+    /// vorher. Ohne diesen Satz bliebe offen, ob die Aufnahme angekommen ist.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinessCardBackStatus))]
+    private string businessCardBackStatusText = "";
+
+    public bool HasBusinessCardBackStatus => !string.IsNullOrWhiteSpace(BusinessCardBackStatusText);
 
     [ObservableProperty]
     private string cropImagePath = "";
@@ -233,6 +292,19 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty]
     private string cropStatusText = "";
+
+    /// <summary>
+    /// Beschriftung der Zuschnitt-Schaltflaechen.
+    /// </summary>
+    /// <remarks>
+    /// Nicht fest im XAML: Die Rueckseite wird nur gespeichert, nicht
+    /// analysiert. "Zuschneiden und analysieren" waere dort schlicht unwahr.
+    /// </remarks>
+    [ObservableProperty]
+    private string cropApplyText = "";
+
+    [ObservableProperty]
+    private string cropUseOriginalText = "";
 
     [ObservableProperty]
     private string cropSelectionText = "";
@@ -254,6 +326,23 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool currentGroupIsSingleSelection;
+
+    /// <summary>
+    /// Im angezeigten Bereich muss etwas angegeben sein.
+    /// </summary>
+    /// <remarks>
+    /// Die Pflicht am Bereich gilt unabhaengig von der Einzelauswahl: dort
+    /// fordert sie einen gewaehlten Eintrag, sonst irgendeinen Eintrag mit
+    /// Wert. Was einzelne Eintraege fuer sich fordern, steht an ihnen.
+    /// </remarks>
+    [ObservableProperty]
+    private bool currentGroupIsRequired;
+
+    /// <summary>
+    /// Der Hinweis zur Pflicht am Bereich, passend zu seiner Art.
+    /// </summary>
+    [ObservableProperty]
+    private string currentGroupRequiredHint = "";
 
     [ObservableProperty]
     private bool showFollowUpNotes;
@@ -390,6 +479,9 @@ public partial class LeadWizardViewModel : BaseViewModel
         Country = DefaultCountry;
         ImageStatusText = Texts.Get("Photo_NoneTaken");
         CropStatusText = Texts.Get("Crop_Hint");
+        CropApplyText = Texts.Get("Crop_Apply");
+        CropUseOriginalText = Texts.Get("Crop_UseOriginal");
+        BusinessCardBackActionText = Texts.Get("Photo_CaptureBack");
         AiStatusText = Texts.Get("Analysis_NotRunYet");
         AiRuntimeStatus = Texts.Get("Analysis_RuntimeChecking");
         AiModelStatus = Texts.Get("Analysis_ModelChecking");
@@ -1356,6 +1448,11 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
+            // Diese beiden Befehle nehmen immer die Vorderseite auf. Ohne das
+            // Zuruecksetzen koennte eine abgebrochene Rueckseitenaufnahme den
+            // Zuschnitt danach auf das falsche Bild ansetzen.
+            ResetCaptureToBusinessCardFront();
+
             ImageStatusText = Texts.Get("Photo_OpeningCamera");
             ShowAutomaticBusinessCardAnalysisStep(
                 aiStatusText: Texts.Get("Photo_OpeningCamera"),
@@ -1386,6 +1483,8 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
+            ResetCaptureToBusinessCardFront();
+
             ImageStatusText = Texts.Get("Photo_OpeningGallery");
             ShowAutomaticBusinessCardAnalysisStep(
                 aiStatusText: Texts.Get("Photo_OpeningGallery"),
@@ -1408,6 +1507,91 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
     }
 
+    private bool IsCapturingBusinessCardBack =>
+        _captureImageType == LocalLeadImageService.BusinessCardBackImageType;
+
+    private void ResetCaptureToBusinessCardFront()
+    {
+        _captureImageType = LocalLeadImageService.BusinessCardImageType;
+        _backCaptureReturnIndex = -1;
+    }
+
+    /// <summary>
+    /// Nimmt die Rueckseite der Visitenkarte auf.
+    /// </summary>
+    /// <remarks>
+    /// Das Bild wird gesichert, zugeschnitten und mit dem Lead uebertragen -
+    /// ausgewertet wird es nicht. Es fuellt also kein Feld und ueberschreibt
+    /// keines. Wer die Angaben von der Rueckseite braucht, liest sie im Portal
+    /// am Lead ab.
+    ///
+    /// Die Quelle richtet sich nach dem Startmodus: Wer ueber die Galerie
+    /// eingestiegen ist, hat auf diesem Geraet in der Regel keine brauchbare
+    /// Kamera zur Hand.
+    /// </remarks>
+    [RelayCommand]
+    private async Task TakeBusinessCardBackPhotoAsync()
+    {
+        if (Lead is null)
+        {
+            return;
+        }
+
+        var fromGallery = _startMode == LeadStartMode.Gallery;
+
+        try
+        {
+            _captureImageType = LocalLeadImageService.BusinessCardBackImageType;
+            _backCaptureReturnIndex = StepIndex;
+            BusinessCardBackStatusText = "";
+            ImageStatusText = Texts.Get(fromGallery ? "Photo_OpeningGallery" : "Photo_OpeningCamera");
+
+            var image = fromGallery
+                ? await _imageService.PickBusinessCardPhotoAsync(Lead.LocalId, _captureImageType)
+                : await _imageService.AddBusinessCardPhotoAsync(Lead.LocalId, _captureImageType);
+
+            if (image is null)
+            {
+                await ReturnFromBackCaptureAsync(Texts.Get("Photo_BackCancelled"));
+                return;
+            }
+
+            // Eine erneute Aufnahme ersetzt die vorige, statt eine zweite
+            // Rueckseite an den Lead zu haengen.
+            await _imageService.DeleteOtherPendingAsync(
+                Lead.LocalId,
+                _captureImageType,
+                image.LocalImageId);
+
+            await MoveToCropImageStepAsync(image);
+        }
+        catch (Exception ex)
+        {
+            await ReturnFromBackCaptureAsync(Texts.Format("Photo_BackErrorFormat", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Beendet die Rueckseitenaufnahme und setzt den Benutzer auf den Schritt
+    /// zurueck, von dem aus er sie angestossen hat.
+    /// </summary>
+    private async Task ReturnFromBackCaptureAsync(string statusText)
+    {
+        var returnIndex = _backCaptureReturnIndex;
+
+        ResetCaptureToBusinessCardFront();
+        BusinessCardBackStatusText = statusText;
+
+        await LoadImagesAsync(updateStatusText: false);
+
+        if (returnIndex >= 0 && returnIndex < _steps.Count)
+        {
+            StepIndex = returnIndex;
+        }
+
+        UpdateStep();
+    }
+
     [RelayCommand]
     private async Task CropBusinessCardImageAsync()
     {
@@ -1421,7 +1605,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             IsBusy = true;
             CropStatusText = Texts.Get("Crop_Running");
 
-            var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
+            var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId, _captureImageType);
             if (image is null)
             {
                 CropStatusText = Texts.Get("Analysis_NoPhoto");
@@ -1430,7 +1614,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
             await _imageService.CropAsync(image, CropLeft, CropTop, CropRight, CropBottom);
             CropStatusText = Texts.Get("Crop_Done");
-            await ContinueWithBusinessCardImageAsync();
+            await ContinueWithCapturedImageAsync();
         }
         catch (Exception ex)
         {
@@ -1447,7 +1631,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private async Task UseOriginalBusinessCardImageAsync()
     {
         CropStatusText = Texts.Get("Crop_UsingOriginal");
-        await ContinueWithBusinessCardImageAsync();
+        await ContinueWithCapturedImageAsync();
     }
 
     private async Task MoveToCropImageStepAsync(LocalLeadImage image)
@@ -1456,12 +1640,14 @@ public partial class LeadWizardViewModel : BaseViewModel
         ResetCropSelection();
 
         await LoadCropImageAsync(image);
-        ImageStatusText = Texts.Get("Photo_TakenCropOptional");
+        ImageStatusText = Texts.Get(IsCapturingBusinessCardBack
+            ? "Photo_BackTakenCropOptional"
+            : "Photo_TakenCropOptional");
 
         var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
         if (cropIndex < 0)
         {
-            await ContinueWithBusinessCardImageAsync();
+            await ContinueWithCapturedImageAsync();
             return;
         }
 
@@ -1477,9 +1663,13 @@ public partial class LeadWizardViewModel : BaseViewModel
         // Ohne Seitenverhaeltnis kann die Ansicht ihre Auswahlflaeche nicht auf
         // das Foto legen; der Ausschnitt liegt dann daneben. Das soll der
         // Benutzer sehen und nicht als schlechtes Zuschneiden erleben.
-        CropStatusText = Texts.Get(CropImageAspectRatio > 0d
-            ? "Crop_Hint"
-            : "Crop_UnknownSizeHint");
+        CropStatusText = Texts.Get((CropImageAspectRatio > 0d, IsCapturingBusinessCardBack) switch
+        {
+            (true, false) => "Crop_Hint",
+            (true, true) => "Crop_BackHint",
+            (false, false) => "Crop_UnknownSizeHint",
+            (false, true) => "Crop_BackUnknownSizeHint"
+        });
     }
 
     /// <summary>
@@ -1497,12 +1687,17 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(CropImagePath) && File.Exists(CropImagePath))
+        var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId, _captureImageType);
+
+        // Gegen den Pfad pruefen und nicht nur gegen "irgendein Bild geladen":
+        // Nach einer Rueckseitenaufnahme steht hier noch deren Datei. Die ist
+        // vorhanden und lesbar - nur eben die falsche Seite.
+        if (image is not null &&
+            string.Equals(CropImagePath, image.LocalFilePath, StringComparison.Ordinal) &&
+            File.Exists(CropImagePath))
         {
             return;
         }
-
-        var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
 
         if (image is null ||
             string.IsNullOrWhiteSpace(image.LocalFilePath) ||
@@ -1546,6 +1741,21 @@ public partial class LeadWizardViewModel : BaseViewModel
     private void GoToBusinessCardPhotoStep()
     {
         MoveToBusinessCardPhotoStep();
+    }
+
+    /// <summary>
+    /// Fuehrt nach dem Zuschnitt weiter - je nach Kartenseite in die Analyse
+    /// oder zurueck zum Ausgangsschritt.
+    /// </summary>
+    private async Task ContinueWithCapturedImageAsync()
+    {
+        if (IsCapturingBusinessCardBack)
+        {
+            await ReturnFromBackCaptureAsync(Texts.Get("Photo_BackStored"));
+            return;
+        }
+
+        await ContinueWithBusinessCardImageAsync();
     }
 
     private async Task ContinueWithBusinessCardImageAsync()
@@ -1617,6 +1827,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         if (Lead is null)
         {
             HasBusinessCardImage = false;
+            HasBusinessCardBackImage = false;
             if (updateStatusText)
             {
                 ImageStatusText = Texts.Get("Photo_NoneTaken");
@@ -1625,9 +1836,13 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
 
         var images = await _imageService.GetForLeadAsync(Lead.LocalId);
-        var businessCardImages = images.Where(x => x.ImageType == "BusinessCard").ToList();
+        var businessCardImages = images
+            .Where(x => x.ImageType == LocalLeadImageService.BusinessCardImageType)
+            .ToList();
 
         HasBusinessCardImage = businessCardImages.Any();
+        HasBusinessCardBackImage = images.Any(
+            x => x.ImageType == LocalLeadImageService.BusinessCardBackImageType);
 
         if (updateStatusText)
         {
@@ -1686,7 +1901,6 @@ public partial class LeadWizardViewModel : BaseViewModel
                 FollowUpDate = null;
                 FollowUpTime = null;
                 FollowUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
-                FollowUpAppointmentValidationRequested = false;
             }
         }
 
@@ -1745,13 +1959,14 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        ClearRequiredFieldsNotice();
-
-        if (ShowFollowUpAppointment && !HasFollowUpAppointment)
+        if (step == LeadWizardStepKind.LookupGroup &&
+            FindMissingLookupEntries(_steps[StepIndex].GroupKey) is { Count: > 0 } missingEntries)
         {
-            FollowUpAppointmentValidationRequested = true;
+            RequiredFieldsError = FormatMissingLookupEntries(missingEntries);
             return;
         }
+
+        ClearRequiredFieldsNotice();
 
         await MoveStepAsync(1);
     }
@@ -1785,6 +2000,13 @@ public partial class LeadWizardViewModel : BaseViewModel
     /// </remarks>
     private async Task MoveStepAsync(int direction)
     {
+        // Wer selbst blaettert, hat die Rueckseitenaufnahme verlassen. Ohne
+        // das zeigte der Zuschnitt beim naechsten Aufruf weiter die Rueckseite
+        // und spraenge am Ende an einen Schritt zurueck, den der Benutzer
+        // laengst hinter sich gelassen hat. Das bereits gespeicherte Bild
+        // bleibt erhalten und wird uebertragen.
+        ResetCaptureToBusinessCardFront();
+
         var index = StepIndex + direction;
 
         while (index >= 0 && index < _steps.Count && ShouldSkipStep(_steps[index].Kind))
@@ -1835,6 +2057,11 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         await SaveAsync();
         if (CurrentStepKind != LeadWizardStepKind.Summary || !await CheckRequiredFieldsBeforeFinishAsync(lead))
+        {
+            return;
+        }
+
+        if (!await CheckRequiredLookupsBeforeFinishAsync())
         {
             return;
         }
@@ -2050,6 +2277,10 @@ public partial class LeadWizardViewModel : BaseViewModel
             : [];
 
         CurrentGroupIsSingleSelection = CurrentLookupItems.Any(x => x.IsSingleSelection);
+        CurrentGroupIsRequired = FindLookupGroup(groupKey)?.IsRequired == true;
+        CurrentGroupRequiredHint = Texts.Get(CurrentGroupIsSingleSelection
+            ? "Lookup_GroupRequiredHint"
+            : "Lookup_GroupRequiredAnyHint");
         ShowFollowUpNotes = groupKey == FollowUpGroupKey;
         UpdateFollowUpAppointmentVisibility();
     }
@@ -2057,10 +2288,113 @@ public partial class LeadWizardViewModel : BaseViewModel
     private void UpdateFollowUpAppointmentVisibility()
     {
         ShowFollowUpAppointment = ShowFollowUpNotes && CurrentLookupItems.Any(IsFollowUpSelected);
-        if (!ShowFollowUpAppointment)
+    }
+
+    private LocalLookupGroup? FindLookupGroup(string? groupKey) =>
+        groupKey is null ? null : _lookupGroups.FirstOrDefault(x => x.Key == groupKey);
+
+    /// <summary>
+    /// Pflichtangaben eines Auswahlbereichs, die noch fehlen.
+    /// </summary>
+    /// <remarks>
+    /// Der Bereich kann als Ganzes Pflicht sein: Dann muss irgendein Eintrag
+    /// einen Wert tragen, und die Meldung nennt den Bereich. Wo nur ein
+    /// Eintrag waehlbar ist, bleibt es dabei - dort zaehlt allein, ob etwas
+    /// gewaehlt ist.
+    ///
+    /// Davon unabhaengig traegt jeder einzelne Eintrag seine eigene Pflicht
+    /// und wird fuer sich geprueft: das Ankreuzfeld muss gesetzt, die
+    /// Mehrfachauswahl bedient, das Entweder-oder entschieden und das
+    /// Textfeld beschriftet sein.
+    ///
+    /// Ohne heruntergeladene Stammdaten gibt es nichts zu erzwingen; dann
+    /// haelt die Pruefung niemanden auf.
+    /// </remarks>
+    private IReadOnlyList<string> FindMissingLookupEntries(string? groupKey, bool markEntries = true)
+    {
+        if (groupKey is null ||
+            !_itemsByGroup.TryGetValue(groupKey, out var items) ||
+            items.Count == 0 ||
+            FindLookupGroup(groupKey) is not { } group)
         {
-            FollowUpAppointmentValidationRequested = false;
+            return [];
         }
+
+        if (group.IsSingleSelection)
+        {
+            return group.IsRequired && !items.Any(x => x.IsSelected)
+                ? [Texts.Localize(group.Label, group.LabelEn)]
+                : [];
+        }
+
+        var missing = new List<string>();
+
+        foreach (var item in items.Where(x => x.IsRequired && !x.HasValue))
+        {
+            if (markEntries)
+            {
+                item.HasRequiredError = true;
+            }
+
+            missing.Add(item.DisplayLabel);
+        }
+
+        // Der Bereich als Ganzes verlangt nur, dass irgendwo ein Wert steht.
+        // Ist schon ein einzelner Eintrag angemahnt, fuehrt dessen Wert den
+        // Bereich mit heraus - dann bleibt die Meldung ungenannt, statt
+        // dieselbe Luecke ein zweites Mal zu nennen.
+        if (group.IsRequired && missing.Count == 0 && !items.Any(x => x.HasValue))
+        {
+            missing.Add(Texts.Localize(group.Label, group.LabelEn));
+        }
+
+        return missing;
+    }
+
+    private string FormatMissingLookupEntries(IReadOnlyList<string> missing) =>
+        Texts.Format("Wizard_MissingRequiredFieldsFormat", string.Join(", ", missing));
+
+    /// <summary>
+    /// Prueft die Pflichtangaben aller Auswahlbereiche vor dem Speichern.
+    /// </summary>
+    /// <remarks>
+    /// Der Benutzer kann einen Bereich ueberspringen, indem er den Lead aus
+    /// einem spaeteren Schritt heraus speichert. Fehlt dort etwas, fuehrt ihn
+    /// die Pruefung auf den Bereich zurueck - die Meldung allein auf der
+    /// Zusammenfassung sagte ihm nicht, wohin.
+    /// </remarks>
+    private async Task<bool> CheckRequiredLookupsBeforeFinishAsync()
+    {
+        await EnsureLookupItemsLoadedAsync();
+
+        for (var index = 0; index < _steps.Count; index++)
+        {
+            if (_steps[index].Kind != LeadWizardStepKind.LookupGroup)
+            {
+                continue;
+            }
+
+            if (FindMissingLookupEntries(_steps[index].GroupKey, markEntries: false) is not { Count: > 0 })
+            {
+                continue;
+            }
+
+            if (StepIndex != index)
+            {
+                StepIndex = index;
+                UpdateStep();
+                await EnsureCurrentStepDataLoadedAsync();
+            }
+
+            // Erst nach dem Schrittwechsel markieren und melden: Ein neuer
+            // Schritt beginnt ohne Beanstandung und raeumt beides wieder weg.
+            RequiredFieldsError = FormatMissingLookupEntries(
+                FindMissingLookupEntries(_steps[index].GroupKey));
+
+            return false;
+        }
+
+        return true;
     }
 
     private static bool IsFollowUpSelected(SelectableLookupItem item) =>
@@ -2173,7 +2507,8 @@ public partial class LeadWizardViewModel : BaseViewModel
                 OptionAEn = item.OptionAEn,
                 OptionB = item.OptionB,
                 OptionBEn = item.OptionBEn,
-                IsSingleSelection = group.IsSingleSelection
+                IsSingleSelection = group.IsSingleSelection,
+                IsRequired = item.IsRequired
             };
 
             selectable.SetOptions(
@@ -2478,6 +2813,28 @@ public partial class LeadWizardViewModel : BaseViewModel
             StepTitle = Texts.Get("Analysis_StepTitleIdle");
             StepDescription = Texts.Get("Analysis_StepDescriptionIdle");
         }
+
+        if (isCropStep && IsCapturingBusinessCardBack)
+        {
+            StepTitle = Texts.Get("Crop_BackStepTitle");
+            StepDescription = Texts.Get("Crop_BackStepDescription");
+        }
+
+        CropApplyText = Texts.Get(IsCapturingBusinessCardBack ? "Crop_ApplyBack" : "Crop_Apply");
+        CropUseOriginalText = Texts.Get(
+            IsCapturingBusinessCardBack ? "Crop_UseOriginalBack" : "Crop_UseOriginal");
+
+        // Die Rueckseite ist ein Angebot, kein Schritt: Sie steht dort, wo der
+        // Benutzer die uebernommenen Felder sieht, und im stehenden
+        // Analyseschritt, also genau dann, wenn die Vorderseite nichts hergab.
+        ShowBusinessCardBackAction =
+            _startMode is LeadStartMode.Photo or LeadStartMode.Gallery &&
+            HasBusinessCardImage &&
+            (currentStep.Kind == LeadWizardStepKind.Contact || IsBusinessCardAnalysisIdle);
+
+        BusinessCardBackActionText = Texts.Get(HasBusinessCardBackImage
+            ? "Photo_RecaptureBack"
+            : "Photo_CaptureBack");
 
         // Vor dem Scan fuehrte "Weiter" auf die Pruefseite mit Erfolgsmeldung
         // und leeren Feldern. Wer nicht scannen kann oder will, nimmt den

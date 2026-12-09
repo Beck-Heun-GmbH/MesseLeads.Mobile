@@ -120,6 +120,19 @@
                     TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
                     BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                     BorderWidth="1" />
+
+                <!--
+                    Gab die Vorderseite nichts her, ist der Griff zur Rueckseite
+                    die naheliegende naechste Handlung.
+                -->
+                <Button
+                    Text="{Binding BusinessCardBackActionText}"
+                    IsVisible="{Binding ShowBusinessCardBackAction}"
+                    Command="{Binding TakeBusinessCardBackPhotoCommand}"
+                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                    BorderWidth="1" />
             </VerticalStackLayout>
 
         </VerticalStackLayout>

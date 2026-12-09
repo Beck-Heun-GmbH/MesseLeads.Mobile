@@ -27,5 +27,13 @@ public sealed class LocalLookupGroup
     /// <summary>Im Bereich ist höchstens ein Eintrag wählbar.</summary>
     public bool IsSingleSelection { get; set; }
 
+    /// <summary>
+    /// Im Bereich muss etwas angegeben sein: bei <see cref="IsSingleSelection"/>
+    /// ein gewählter Eintrag, sonst mindestens ein Eintrag mit Wert. Steht
+    /// neben der Pflicht am einzelnen Eintrag, siehe
+    /// <see cref="LocalLookupItem.IsRequired"/>, und ist von ihr unabhängig.
+    /// </summary>
+    public bool IsRequired { get; set; }
+
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }

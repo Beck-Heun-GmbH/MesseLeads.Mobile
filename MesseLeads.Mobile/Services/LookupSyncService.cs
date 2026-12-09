@@ -77,6 +77,7 @@ public sealed class LookupSyncService
                     Description = item.Description,
                     DescriptionEn = item.DescriptionEn,
                     FieldType = item.FieldType,
+                    IsRequired = item.IsRequired,
                     Options = LocalLookupItem.JoinOptions(item.Options),
                     OptionsEn = LocalLookupItem.JoinOptionsKeepEmpty(item.OptionsEn),
                     OptionA = item.OptionA,
@@ -106,6 +107,7 @@ public sealed class LookupSyncService
                     Description = group.Description,
                     DescriptionEn = group.DescriptionEn,
                     IsSingleSelection = group.IsSingleSelection,
+                    IsRequired = group.IsRequired,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }

@@ -39,6 +39,14 @@ public sealed class LocalLookupItem
     public int FieldType { get; set; }
 
     /// <summary>
+    /// Der Eintrag muss ausgefüllt sein - je nach <see cref="FieldType"/>
+    /// gewählt, mit einer Option versehen oder beschriftet. In Bereichen mit
+    /// Einzelauswahl steht die Pflicht am Bereich und dieses Feld bleibt
+    /// unbeachtet, genau wie der Feldtyp.
+    /// </summary>
+    public bool IsRequired { get; set; }
+
+    /// <summary>
     /// Optionen der Mehrfachauswahl, eine pro Zeile - so wie der Server sie pflegt.
     /// </summary>
     public string? Options { get; set; }

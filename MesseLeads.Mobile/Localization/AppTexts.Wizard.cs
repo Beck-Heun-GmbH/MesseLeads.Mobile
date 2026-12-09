@@ -116,6 +116,23 @@ public static partial class AppTexts
             "Dieses Gerät kann kein Foto aufnehmen.",
             "This device cannot take photos."),
 
+        ["Photo_CaptureBack"] = ("Rückseite erfassen", "Capture the back"),
+        ["Photo_RecaptureBack"] = ("Rückseite neu aufnehmen", "Retake the back"),
+        ["Photo_BackTakenCropOptional"] = (
+            "Rückseite aufgenommen. Optional zuschneiden.",
+            "Back of the card taken. Crop it if you like."),
+        ["Photo_BackStored"] = (
+            "Rückseite gespeichert. Sie wird mit dem Lead übertragen, aber nicht ausgewertet – " +
+            "die Angaben darauf stehen im Portal am Lead.",
+            "Back of the card saved. It is transferred with the lead but not analysed – " +
+            "you will find its details on the lead in the portal."),
+        ["Photo_BackCancelled"] = (
+            "Aufnahme der Rückseite abgebrochen.",
+            "Capturing the back was cancelled."),
+        ["Photo_BackErrorFormat"] = (
+            "Die Rückseite konnte nicht erfasst werden: {0}",
+            "The back of the card could not be captured: {0}"),
+
         ["Crop_Title"] = ("Foto zuschneiden", "Crop photo"),
         ["Crop_Hint"] = (
             "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, " +
@@ -136,6 +153,23 @@ public static partial class AppTexts
         ["Crop_UsingOriginal"] = ("Originalfoto wird verwendet.", "Using the original photo."),
         ["Crop_Apply"] = ("Zuschneiden und analysieren", "Crop and analyse"),
         ["Crop_UseOriginal"] = ("Original analysieren", "Analyse the original"),
+
+        ["Crop_BackStepTitle"] = ("Rückseite zuschneiden", "Crop the back"),
+        ["Crop_BackStepDescription"] = (
+            "Grenze das Foto auf die Rückseite der Visitenkarte ein.",
+            "Narrow the photo down to the back of the business card."),
+        ["Crop_BackHint"] = (
+            "Verschiebe den roten Rahmen mit dem Finger und zieh ihn an den Ecken auf, " +
+            "bis nur noch die Rückseite der Visitenkarte darin liegt.",
+            "Drag the red frame with your finger and pull its corners until only the " +
+            "back of the business card is inside."),
+        ["Crop_BackUnknownSizeHint"] = (
+            "Die Bildmaße konnten nicht gelesen werden – der Rahmen trifft den Ausschnitt deshalb nur " +
+            "ungefähr. Nimm im Zweifel „Original speichern“.",
+            "The image dimensions could not be read – the frame therefore only roughly matches the crop. " +
+            "If in doubt, choose “Save the original”."),
+        ["Crop_ApplyBack"] = ("Zuschneiden und speichern", "Crop and save"),
+        ["Crop_UseOriginalBack"] = ("Original speichern", "Save the original"),
 
         ["Analysis_Reading"] = ("Foto wird ausgelesen", "Reading photo"),
         ["Analysis_ReadingHint"] = (
@@ -337,15 +371,34 @@ public static partial class AppTexts
         ["Lookup_SingleSelectionHint"] = (
             "Bitte höchstens einen Eintrag wählen.",
             "Please choose at most one entry."),
+        ["Lookup_GroupRequiredHint"] = (
+            "In diesem Bereich muss eine Auswahl getroffen werden.",
+            "A choice has to be made in this area."),
+        // Ohne Einzelauswahl kann der Bereich Textfelder und Entweder-oder
+        // tragen - gefordert ist eine Angabe, nicht zwingend eine Auswahl.
+        ["Lookup_GroupRequiredAnyHint"] = (
+            "In diesem Bereich muss mindestens eine Angabe gemacht werden.",
+            "At least one entry has to be filled in this area."),
+
         ["Lookup_FollowUpNote"] = ("Notiz zur Folgeaktion", "Note on the follow-up"),
         ["Lookup_FollowUpAppointment"] = ("Folgetermin", "Follow-up appointment"),
         ["Lookup_FollowUpStartDate"] = ("Startdatum", "Start date"),
         ["Lookup_FollowUpStartTime"] = ("Startzeit", "Start time"),
         ["Lookup_FollowUpEnd"] = ("Ende", "End"),
         ["Lookup_FollowUpDuration"] = ("Dauer (Minuten)", "Duration (minutes)"),
-        ["Lookup_FollowUpAppointmentRequired"] = ("Wähle Startdatum und Startzeit für den Folgetermin.", "Choose a start date and time for the follow-up appointment."),
-        ["Lookup_FollowUpDurationRequired"] = ("Gib eine Dauer in ganzen Minuten größer als null ein.", "Enter a duration of at least one whole minute."),
-        ["Lookup_FollowUpSameDayRequired"] = ("Der Folgetermin muss am selben Tag enden. Passe die Startzeit oder die Dauer an.", "The follow-up appointment must end on the same day. Adjust the start time or duration."),
+        // Hinweise, keine Forderungen: Der Folgetermin ist freiwillig. Sie sagen
+        // nur, warum noch kein Termin gespeichert wird.
+        ["Lookup_FollowUpAppointmentIncomplete"] = (
+            "Ohne Startdatum und Startzeit wird kein Folgetermin gespeichert.",
+            "Without a start date and time no follow-up appointment is saved."),
+        ["Lookup_FollowUpDurationIncomplete"] = (
+            "Ohne Dauer in ganzen Minuten wird kein Folgetermin gespeichert.",
+            "Without a duration in whole minutes no follow-up appointment is saved."),
+        ["Lookup_FollowUpSameDayHint"] = (
+            "Der Folgetermin muss am selben Tag enden – sonst wird er nicht gespeichert. " +
+            "Passe die Startzeit oder die Dauer an.",
+            "The follow-up appointment has to end on the same day, otherwise it is not saved. " +
+            "Adjust the start time or the duration."),
         ["Summary_FollowUpAppointmentFormat"] = ("Folgetermin {0:d} {0:HH:mm} bis {1:HH:mm}", "Follow-up appointment {0:d} {0:HH:mm} to {1:HH:mm}"),
 
         ["Summary_Title"] = ("Zusammenfassung", "Summary"),

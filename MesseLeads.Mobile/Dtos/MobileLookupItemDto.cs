@@ -28,6 +28,9 @@ public sealed class MobileLookupItemDto
 
     public int FieldType { get; set; }
 
+    /// <summary>Der Eintrag muss ausgefüllt sein (nur ausserhalb der Einzelauswahl).</summary>
+    public bool IsRequired { get; set; }
+
     /// <summary>Frei definierbare Optionen der Mehrfachauswahl (FieldType 0).</summary>
     public string[] Options { get; set; } = [];
 

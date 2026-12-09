@@ -20,4 +20,7 @@ public sealed class MobileLookupGroupDto
 
     /// <summary>Im Bereich ist höchstens ein Eintrag wählbar.</summary>
     public bool IsSingleSelection { get; set; }
+
+    /// <summary>Im Bereich muss etwas gewählt sein (nur bei Einzelauswahl).</summary>
+    public bool IsRequired { get; set; }
 }

@@ -17,6 +17,20 @@ namespace MesseLeads.Mobile.Services;
 
 public sealed class LocalLeadImageService
 {
+    /// <summary>Vorderseite der Visitenkarte - die Seite, die ausgewertet wird.</summary>
+    public const string BusinessCardImageType = "BusinessCard";
+
+    /// <summary>
+    /// Rueckseite der Visitenkarte.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst ein eigener Bildtyp und nicht ein zweites Bild vom Typ
+    /// <see cref="BusinessCardImageType"/>: Zuschnitt, Analyse und die Vorschau
+    /// in der Entwurfsliste greifen jeweils das juengste Bild ihres Typs ab.
+    /// Unter gleichem Typ wuerde die Rueckseite die Vorderseite dort verdraengen.
+    /// </remarks>
+    public const string BusinessCardBackImageType = "BusinessCardBack";
+
     private const int MaxUploadImageEdge = 1800;
     private const float UploadJpegQuality = 0.78f;
     private const double MinCropFraction = 0.05d;
@@ -38,8 +52,8 @@ public sealed class LocalLeadImageService
     }
 
     /// <summary>
-    /// Je Lead der Pfad des neuesten Visitenkartenfotos, das noch auf dem
-    /// Geraet liegt.
+    /// Je Lead der Pfad des neuesten Fotos der Kartenvorderseite, das noch auf
+    /// dem Geraet liegt.
     /// </summary>
     /// <remarks>
     /// Fuer die Vorschaubilder in der Entwurfsliste. Einzeln abgefragt waere
@@ -61,7 +75,7 @@ public sealed class LocalLeadImageService
         var db = await _databaseService.GetDatabaseAsync();
 
         var images = await db.Table<LocalLeadImage>()
-            .Where(x => x.ImageType == "BusinessCard" && x.SyncStatus == "Pending")
+            .Where(x => x.ImageType == BusinessCardImageType && x.SyncStatus == "Pending")
             .OrderBy(x => x.CreatedUtc)
             .ToListAsync();
 
@@ -84,17 +98,50 @@ public sealed class LocalLeadImageService
         return previews;
     }
 
-    public async Task<LocalLeadImage?> GetLatestBusinessCardImageAsync(Guid leadLocalId)
+    public async Task<LocalLeadImage?> GetLatestBusinessCardImageAsync(
+        Guid leadLocalId,
+        string imageType = BusinessCardImageType)
     {
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLeadImage>()
-            .Where(x => x.LeadLocalId == leadLocalId && x.ImageType == "BusinessCard")
+            .Where(x => x.LeadLocalId == leadLocalId && x.ImageType == imageType)
             .OrderByDescending(x => x.CreatedUtc)
             .FirstOrDefaultAsync();
     }
 
-    public async Task<LocalLeadImage?> AddBusinessCardPhotoAsync(Guid leadLocalId)
+    /// <summary>
+    /// Entfernt aeltere, noch nicht hochgeladene Bilder desselben Typs.
+    /// </summary>
+    /// <remarks>
+    /// Eine Seite der Karte darf erneut aufgenommen werden, etwa weil die erste
+    /// Aufnahme unscharf war. Ohne dieses Aufraeumen lieferte jeder Versuch ein
+    /// weiteres Bild an den Server, und im Portal haengen drei Rueckseiten
+    /// derselben Karte am Lead.
+    ///
+    /// Bereits hochgeladene Bilder bleiben unangetastet: die liegen am Server,
+    /// und die lokale Datei ist dort ohnehin schon geloescht.
+    /// </remarks>
+    public async Task DeleteOtherPendingAsync(Guid leadLocalId, string imageType, Guid keepImageId)
+    {
+        var db = await _databaseService.GetDatabaseAsync();
+
+        var outdated = await db.Table<LocalLeadImage>()
+            .Where(x => x.LeadLocalId == leadLocalId &&
+                x.ImageType == imageType &&
+                x.SyncStatus == "Pending" &&
+                x.LocalImageId != keepImageId)
+            .ToListAsync();
+
+        foreach (var image in outdated)
+        {
+            await DeleteAsync(image);
+        }
+    }
+
+    public async Task<LocalLeadImage?> AddBusinessCardPhotoAsync(
+        Guid leadLocalId,
+        string imageType = BusinessCardImageType)
     {
         var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
 
@@ -130,17 +177,19 @@ public sealed class LocalLeadImageService
             return null;
         }
 
-        return await SaveImageAsync(leadLocalId, photo, "BusinessCard");
+        return await SaveImageAsync(leadLocalId, photo, imageType);
     }
 
-    public async Task<LocalLeadImage?> PickBusinessCardPhotoAsync(Guid leadLocalId)
+    public async Task<LocalLeadImage?> PickBusinessCardPhotoAsync(
+        Guid leadLocalId,
+        string imageType = BusinessCardImageType)
     {
         var photos = await MediaPicker.PickPhotosAsync(new MediaPickerOptions
         {
             Title = LocalizationService.Current.Get("Photo_PickTitle")
         });
 
-        // Der Wizard verarbeitet genau ein Visitenkartenbild.
+        // Der Wizard verarbeitet je Kartenseite genau ein Bild.
         var photo = photos?.FirstOrDefault();
 
         if (photo is null)
@@ -148,7 +197,7 @@ public sealed class LocalLeadImageService
             return null;
         }
 
-        return await SaveImageAsync(leadLocalId, photo, "BusinessCard");
+        return await SaveImageAsync(leadLocalId, photo, imageType);
     }
 
     private async Task<LocalLeadImage> SaveImageAsync(Guid leadLocalId, FileResult photo, string imageType)
