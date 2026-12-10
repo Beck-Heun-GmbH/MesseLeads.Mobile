@@ -5,6 +5,7 @@ using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Dtos;
 using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -20,16 +21,19 @@ public sealed class TradeFairSelectionService
     private readonly HttpClient _client;
     private readonly LocalDatabaseService _database;
 
-    public TradeFairSelectionService(HttpClient client, LocalDatabaseService database)
+    private readonly ISecureStore _secureStore;
+
+    public TradeFairSelectionService(HttpClient client, LocalDatabaseService database, ISecureStore secureStore)
     {
         _client = client;
         _database = database;
+        _secureStore = secureStore;
     }
 
     public async Task<bool> HasSelectionAsync()
     {
-        var key = await SecureStorage.GetAsync(SelectedTradeFairKey);
-        var label = await SecureStorage.GetAsync(SelectedTradeFairLabel);
+        var key = await _secureStore.GetAsync(SelectedTradeFairKey);
+        var label = await _secureStore.GetAsync(SelectedTradeFairLabel);
 
         return !string.IsNullOrWhiteSpace(key) &&
                !string.IsNullOrWhiteSpace(label);
@@ -37,8 +41,8 @@ public sealed class TradeFairSelectionService
 
     public async Task<TradeFairSelection?> GetSelectedAsync()
     {
-        var key = await SecureStorage.GetAsync(SelectedTradeFairKey);
-        var label = await SecureStorage.GetAsync(SelectedTradeFairLabel);
+        var key = await _secureStore.GetAsync(SelectedTradeFairKey);
+        var label = await _secureStore.GetAsync(SelectedTradeFairLabel);
 
         if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(label))
         {
@@ -49,9 +53,9 @@ public sealed class TradeFairSelectionService
         {
             Key = key,
             Label = label,
-            LabelEn = await SecureStorage.GetAsync(SelectedTradeFairLabelEn),
-            StartDate = ParseDate(await SecureStorage.GetAsync(SelectedTradeFairStartDate)),
-            EndDate = ParseDate(await SecureStorage.GetAsync(SelectedTradeFairEndDate))
+            LabelEn = await _secureStore.GetAsync(SelectedTradeFairLabelEn),
+            StartDate = ParseDate(await _secureStore.GetAsync(SelectedTradeFairStartDate)),
+            EndDate = ParseDate(await _secureStore.GetAsync(SelectedTradeFairEndDate))
         };
 
         // Der Zeitraum kann am Server nachgetragen worden sein, nachdem die
@@ -86,17 +90,17 @@ public sealed class TradeFairSelectionService
                 LocalizationService.Current.Get("TradeFair_PleaseSelect"));
         }
 
-        await SecureStorage.SetAsync(SelectedTradeFairKey, selection.Key);
-        await SecureStorage.SetAsync(SelectedTradeFairLabel, selection.Label);
+        await _secureStore.SetAsync(SelectedTradeFairKey, selection.Key);
+        await _secureStore.SetAsync(SelectedTradeFairLabel, selection.Label);
 
         // Leer gepflegt: der alte Wert darf nicht stehen bleiben, sonst zeigt
         // die englische Oberflaeche den Namen einer frueheren Messe.
-        await SecureStorage.SetAsync(SelectedTradeFairLabelEn, selection.LabelEn ?? "");
+        await _secureStore.SetAsync(SelectedTradeFairLabelEn, selection.LabelEn ?? "");
 
         // Aus demselben Grund auch den Zeitraum immer mitschreiben: sonst
         // zoege der Messetag den Zeitraum der zuvor gewaehlten Messe heran.
-        await SecureStorage.SetAsync(SelectedTradeFairStartDate, FormatDate(selection.StartDate));
-        await SecureStorage.SetAsync(SelectedTradeFairEndDate, FormatDate(selection.EndDate));
+        await _secureStore.SetAsync(SelectedTradeFairStartDate, FormatDate(selection.StartDate));
+        await _secureStore.SetAsync(SelectedTradeFairEndDate, FormatDate(selection.EndDate));
     }
 
     private static string FormatDate(DateOnly? value) =>
@@ -124,7 +128,7 @@ public sealed class TradeFairSelectionService
             HttpMethod.Get,
             "api/mobile/config/trade-fairs");
 
-        var token = await SecureStorage.GetAsync("auth_token");
+        var token = await _secureStore.GetAsync("auth_token");
 
         if (!string.IsNullOrWhiteSpace(token))
         {

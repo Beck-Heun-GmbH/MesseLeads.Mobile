@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 
 namespace MesseLeads.Mobile.Localization;
@@ -9,7 +9,7 @@ namespace MesseLeads.Mobile.Localization;
 /// genuegt beim Umschalten eine Meldung auf "Item[]", damit jede sichtbare
 /// Beschriftung sofort wechselt.
 /// </summary>
-public sealed class LocalizationService : INotifyPropertyChanged
+public sealed partial class LocalizationService : INotifyPropertyChanged
 {
     internal const string PreferenceKey = "app_language";
 
@@ -21,9 +21,13 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     private LocalizationService()
     {
-        Language = AppLanguage.For(Preferences.Default.Get<string?>(PreferenceKey, null));
+        Language = AppLanguage.For(ReadStoredLanguage());
         ApplyCulture();
     }
+
+    private static partial string? ReadStoredLanguage();
+
+    private static partial void StoreLanguage(string code);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -58,7 +62,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         }
 
         Language = language;
-        Preferences.Default.Set(PreferenceKey, language.Code);
+        StoreLanguage(language.Code);
         ApplyCulture();
 
         // Leerer Name heisst "alles hat sich geaendert" und wird von jeder

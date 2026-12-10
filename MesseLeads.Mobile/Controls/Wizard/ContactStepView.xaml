@@ -45,12 +45,57 @@
                     <Label Text="{loc:LeadFieldLabel Gender}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Gender}" />
                 </HorizontalStackLayout>
-                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Gender}">
-                    <Picker
-                        Title="{loc:Tr Contact_SalutationPlaceholder}"
-                        ItemsSource="{Binding SalutationOptions}"
-                        SelectedItem="{Binding Salutation, Mode=TwoWay}" />
+                <!--
+                    Antippen statt Auswahlliste, im Stil der Entweder-oder-Felder
+                    der spaeteren Schritte. Erneutes Antippen hebt die Wahl auf.
+                    Der Rahmen erscheint nur, wenn die Anrede fehlt.
+                -->
+                <Border
+                    Padding="0"
+                    BackgroundColor="Transparent"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16"
+                    Stroke="{loc:LeadFieldStroke Gender}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsSalutationHighlighted}" Value="True">
+                            <Setter Property="StrokeThickness" Value="2" />
+                            <Setter Property="Padding" Value="3" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Button
+                            Text="{Binding SalutationMale}"
+                            HeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationMale, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationMale}" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{Binding SalutationFemale}"
+                            HeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationFemale, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationFemale}" />
+                        <Button
+                            Grid.Column="2"
+                            Text="{Binding SalutationDiverse}"
+                            HeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationDiverse, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationDiverse}" />
+                    </Grid>
                 </Border>
+                <Label
+                    Text="{loc:Tr Contact_SalutationSuggested}"
+                    IsVisible="{Binding IsSalutationSuggested}"
+                    FontSize="13"
+                    TextColor="{AppThemeBinding Light=#5D6B66, Dark=#A9B8B2}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
@@ -110,9 +155,52 @@
                     <Entry
                         Placeholder="{loc:Tr Contact_EmailPlaceholder}"
                         Keyboard="Email"
+                        ClassId="Email"
+                        Unfocused="OnCheckedFieldUnfocused"
                         Text="{Binding Email}" />
                 </Border>
+                <Label
+                    Text="{Binding EmailFormatError}"
+                    IsVisible="{Binding HasEmailFormatError}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
+
+            <!--
+                Dublettenhinweis. Er haelt nichts auf: Ob der Treffer dieselbe
+                Person ist, entscheidet der Benutzer.
+            -->
+            <Border
+                Padding="14"
+                IsVisible="{Binding ShowDuplicateHint}"
+                StrokeThickness="1"
+                Stroke="#D8BB5D"
+                BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#332B16}"
+                StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="10">
+                    <Label
+                        Text="{Binding DuplicateHintText}"
+                        FontSize="14"
+                        LineBreakMode="WordWrap"
+                        TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button
+                            Text="{loc:Tr Check_DuplicateOpen}"
+                            FontSize="14"
+                            Command="{Binding OpenDuplicateCommand}"
+                            BackgroundColor="#004D9D"
+                            TextColor="#FFFFFF" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{loc:Tr Check_DuplicateIgnore}"
+                            FontSize="14"
+                            Command="{Binding IgnoreDuplicateCommand}"
+                            BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
 
             <VerticalStackLayout Spacing="6">
                 <HorizontalStackLayout Spacing="3">
@@ -123,8 +211,16 @@
                     <Entry
                         Placeholder="{loc:Tr Contact_PhonePlaceholder}"
                         Keyboard="Telephone"
+                        ClassId="Phone"
+                        Unfocused="OnCheckedFieldUnfocused"
                         Text="{Binding Phone}" />
                 </Border>
+                <Label
+                    Text="{Binding PhoneFormatError}"
+                    IsVisible="{Binding HasPhoneFormatError}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
@@ -136,8 +232,16 @@
                     <Entry
                         Placeholder="{loc:Tr Contact_MobilePlaceholder}"
                         Keyboard="Telephone"
+                        ClassId="Mobile"
+                        Unfocused="OnCheckedFieldUnfocused"
                         Text="{Binding Mobile}" />
                 </Border>
+                <Label
+                    Text="{Binding MobileFormatError}"
+                    IsVisible="{Binding HasMobileFormatError}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">

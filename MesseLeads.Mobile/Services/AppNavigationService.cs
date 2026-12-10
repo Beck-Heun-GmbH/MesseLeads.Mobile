@@ -35,6 +35,16 @@ public sealed class AppNavigationService : INavigationService
         return Shell.Current.GoToAsync("lead-wizard");
     }
 
+    public Task ReplaceLeadWizardAsync(Guid localLeadId)
+    {
+        LeadWizardRouteState.LocalLeadId = localLeadId;
+        LeadWizardRouteState.StartMode = LeadStartMode.Manual;
+
+        // ".." nimmt den offenen Wizard vom Stapel, sonst laege er unter dem
+        // neuen und "Zurueck" fuehrte in einen verworfenen Entwurf.
+        return Shell.Current.GoToAsync("../lead-wizard");
+    }
+
     public Task GoToChangePasswordAsync()
     {
         return Shell.Current.GoToAsync("//change-password");

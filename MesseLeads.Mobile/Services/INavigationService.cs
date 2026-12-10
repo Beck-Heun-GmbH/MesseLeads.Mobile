@@ -20,5 +20,10 @@ public interface INavigationService
     Task GoToSyncAsync();
     Task GoToSettingsAsync();
     Task GoToLeadWizardAsync(Guid? localLeadId = null, LeadStartMode startMode = LeadStartMode.Photo);
+
+    /// <summary>
+    /// Ersetzt den offenen Wizard durch einen mit einem anderen Lead.
+    /// </summary>
+    Task ReplaceLeadWizardAsync(Guid localLeadId);
     Task GoBackAsync();
 }

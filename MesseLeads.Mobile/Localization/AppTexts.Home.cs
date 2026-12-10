@@ -1,4 +1,4 @@
-namespace MesseLeads.Mobile.Localization;
+﻿namespace MesseLeads.Mobile.Localization;
 
 public static partial class AppTexts
 {
@@ -25,6 +25,16 @@ public static partial class AppTexts
         ["Home_UnassignedDataText"] = (
             "Auf diesem Gerät sind ältere Daten gespeichert, die keinem Konto eindeutig zugeordnet werden können. Sie bleiben lokal gesperrt.",
             "This device has older data that cannot be reliably linked to an account. It remains locked on this device."),
+        ["Home_StatsTitle"] = ("Deine Leads", "Your leads"),
+        ["Home_StatsToday"] = ("Heute", "Today"),
+        ["Home_StatsTradeFair"] = ("Diese Messe", "This trade fair"),
+        ["Home_StatsDrafts"] = ("Entwürfe", "Drafts"),
+        ["Home_FailedUploadsTitleFormat"] = ("Nicht gesendet: {0}", "Not sent: {0}"),
+        ["Home_FailedUploadsReasonFormat"] = ("Letzter Fehler: {0}", "Last error: {0}"),
+        ["Home_FailedUploadsHint"] = (
+            "Der letzte Versuch ist gescheitert. Die App versucht es später erneut.",
+            "The last attempt failed. The app will try again later."),
+        ["Home_SendNow"] = ("Jetzt senden", "Send now"),
         ["Home_HowToCapture"] = ("Wie möchtest du den Lead erfassen?", "How would you like to capture the lead?"),
         ["Home_HowToCaptureHint"] = (
             "Wähle den passenden Erfassungsweg für den Messekontakt.",

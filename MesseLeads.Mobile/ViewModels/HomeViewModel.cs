@@ -68,6 +68,24 @@ public partial class HomeViewModel : BaseViewModel
 
     private CancellationTokenSource? _saveBannerCts;
 
+    [ObservableProperty]
+    private int leadsToday;
+
+    [ObservableProperty]
+    private int leadsAtTradeFair;
+
+    [ObservableProperty]
+    private int openDrafts;
+
+    [ObservableProperty]
+    private bool showFailedUploads;
+
+    [ObservableProperty]
+    private string failedUploadsTitle = "";
+
+    [ObservableProperty]
+    private string failedUploadsMessage = "";
+
     public HomeViewModel(
         INavigationService navigationService,
         LocalLeadService localLeadService,
@@ -129,6 +147,19 @@ public partial class HomeViewModel : BaseViewModel
         var tradeFair = await _tradeFairSelectionService.GetSelectedLabelOrFallbackAsync();
         TradeFairHeaderText = Texts.Format("Home_TradeFairHeaderFormat", tradeFair);
 
+        // Der Kalendertag des Geraets, nicht der UTC-Tag: Wer abends um zehn
+        // erfasst, erwartet den Lead unter "Heute".
+        var selectedTradeFair = await _tradeFairSelectionService.GetSelectedAsync();
+        var stats = await _localLeadService.GetHomeStatsAsync(
+            DateTime.Today.ToUniversalTime(),
+            selectedTradeFair?.Key);
+
+        LeadsToday = stats.Today;
+        LeadsAtTradeFair = stats.TradeFair;
+        OpenDrafts = stats.Drafts;
+
+        await LoadFailedUploadsAsync();
+
         var drafts = await _localLeadService.CountDraftsAsync();
         var pending = await _localLeadService.CountPendingAsync();
 
@@ -162,6 +193,36 @@ public partial class HomeViewModel : BaseViewModel
 
         ApplyPendingSaveNotification();
     }
+
+    /// <summary>
+    /// Hinweis auf Uploads, die beim letzten Versuch scheiterten.
+    /// </summary>
+    /// <remarks>
+    /// Bisher stand das nur als graue Zeile auf der Sync-Karte und ging unter.
+    /// Ein Lead, der tagelang auf dem Geraet haengt, ist am Messestand aber
+    /// genau das, was niemand bemerkt, bis das Geraet verloren geht.
+    /// </remarks>
+    private async Task LoadFailedUploadsAsync()
+    {
+        var failed = await _localLeadService.GetFailedUploadsAsync();
+
+        ShowFailedUploads = failed.HasAny;
+
+        if (!failed.HasAny)
+        {
+            FailedUploadsTitle = "";
+            FailedUploadsMessage = "";
+            return;
+        }
+
+        FailedUploadsTitle = Texts.Format("Home_FailedUploadsTitleFormat", failed.Counts.Describe(Texts.Language));
+        FailedUploadsMessage = string.IsNullOrWhiteSpace(failed.LastError)
+            ? Texts.Get("Home_FailedUploadsHint")
+            : Texts.Format("Home_FailedUploadsReasonFormat", Shorten(failed.LastError.Trim(), 140));
+    }
+
+    private static string Shorten(string text, int maxLength) =>
+        text.Length <= maxLength ? text : text[..maxLength].TrimEnd() + "…";
 
     [RelayCommand]
     private Task CaptureBusinessCardAsync()

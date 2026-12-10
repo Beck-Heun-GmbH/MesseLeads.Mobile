@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -19,12 +20,19 @@ public sealed class MobileAuthClient
         PropertyNameCaseInsensitive = true
     };
 
+    private readonly ISecureStore _secureStore;
+    private readonly IAppEnvironment _environment;
+
     public MobileAuthClient(
         HttpClient httpClient,
-        AuthSessionService sessionService)
+        AuthSessionService sessionService,
+        ISecureStore secureStore,
+        IAppEnvironment environment)
     {
         _httpClient = httpClient;
         _sessionService = sessionService;
+        _secureStore = secureStore;
+        _environment = environment;
     }
 
     public async Task<MobileLoginResponse> LoginAsync(
@@ -37,8 +45,8 @@ public sealed class MobileAuthClient
             username,
             password,
             deviceId = await GetDeviceIdAsync(),
-            deviceName = DeviceInfo.Name,
-            appVersion = AppInfo.VersionString
+            deviceName = _environment.DeviceName,
+            appVersion = _environment.AppVersion
         };
 
         return await PostLoginAsync("api/mobile/auth/login", request, cancellationToken);
@@ -59,8 +67,8 @@ public sealed class MobileAuthClient
         {
             deviceToken,
             deviceId = await GetDeviceIdAsync(),
-            deviceName = DeviceInfo.Name,
-            appVersion = AppInfo.VersionString
+            deviceName = _environment.DeviceName,
+            appVersion = _environment.AppVersion
         };
 
         return await PostLoginAsync("api/mobile/auth/refresh", request, cancellationToken);
@@ -97,7 +105,7 @@ public sealed class MobileAuthClient
         request.Content = JsonContent.Create(new
         {
             deviceId = await GetDeviceIdAsync(),
-            deviceName = DeviceInfo.Name
+            deviceName = _environment.DeviceName
         });
 
         try
@@ -383,7 +391,8 @@ public sealed class MobileAuthClient
         }
 
         return response.StatusCode == HttpStatusCode.Unauthorized &&
-               response.Headers.WwwAuthenticate.Count > 0;
+               response.Headers.WwwAuthenticate.Count > 0 &&
+               !SessionRejection.IsSessionRejection(response);
     }
 
     /// <summary>
@@ -408,9 +417,9 @@ public sealed class MobileAuthClient
     /// Der Server haengt das Geraete-Token daran. Oeffentlich, weil auch der
     /// Geraete-Login sie mitschickt.
     /// </remarks>
-    public static async Task<string> GetDeviceIdAsync()
+    public async Task<string> GetDeviceIdAsync()
     {
-        var existing = await SecureStorage.GetAsync(DeviceIdKey);
+        var existing = await _secureStore.GetAsync(DeviceIdKey);
 
         if (!string.IsNullOrWhiteSpace(existing))
         {
@@ -419,7 +428,7 @@ public sealed class MobileAuthClient
 
         var deviceId = Guid.NewGuid().ToString("N");
 
-        await SecureStorage.SetAsync(DeviceIdKey, deviceId);
+        await _secureStore.SetAsync(DeviceIdKey, deviceId);
 
         return deviceId;
     }

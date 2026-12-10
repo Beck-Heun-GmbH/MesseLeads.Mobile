@@ -381,6 +381,7 @@ public static partial class AppTexts
 
         ["Contact_Title"] = ("Kontaktdaten", "Contact details"),
         ["Contact_SalutationPlaceholder"] = ("Anrede wählen", "Select salutation"),
+        ["Contact_SalutationSuggested"] = ("Aus dem Vornamen vorgeschlagen – bitte prüfen.", "Suggested from the first name – please check."),
         ["Contact_FirstNamePlaceholder"] = ("Vorname eingeben", "Enter first name"),
         ["Contact_LastNamePlaceholder"] = ("Nachname eingeben", "Enter last name"),
         ["Contact_CompanyPlaceholder"] = ("Firma eingeben", "Enter company"),
@@ -436,6 +437,30 @@ public static partial class AppTexts
             "The follow-up appointment has to end on the same day, otherwise it is not saved. " +
             "Adjust the start time or the duration."),
 
+        ["Check_EmailFormat"] = (
+            "Das sieht nicht nach einer E-Mail-Adresse aus.",
+            "This doesn't look like an email address."),
+        ["Check_PhoneFormat"] = (
+            "Bitte die Nummer prüfen: nur Ziffern, Leerzeichen und + ( ) - / erwartet, mindestens 6 Ziffern.",
+            "Check the number: only digits, spaces and + ( ) - / expected, at least 6 digits."),
+        ["Check_ZipCodeFormat"] = (
+            "Die Postleitzahl passt nicht zum Land.",
+            "The postcode doesn't match the country."),
+        ["Check_DuplicateEmailFormat"] = (
+            "Diese E-Mail-Adresse gibt es schon: {0}, erfasst am {1:d}.",
+            "This email address already exists: {0}, captured on {1:d}."),
+        ["Check_DuplicateNameFormat"] = (
+            "Name und Firma gibt es schon: {0}, erfasst am {1:d}.",
+            "This name and company already exist: {0}, captured on {1:d}."),
+        ["Check_DuplicateOpen"] = ("Vorhandenen öffnen", "Open existing"),
+        ["Check_DuplicateIgnore"] = ("Trotzdem neu anlegen", "Create new anyway"),
+        ["Check_DuplicateOpenTitle"] = ("Vorhandenen Lead öffnen?", "Open the existing lead?"),
+        ["Check_DuplicateOpenDiscards"] = (
+            "Der neue Entwurf wird verworfen, samt Fotos.",
+            "The new draft and its photos will be discarded."),
+        ["Check_DuplicateOpenKeeps"] = (
+            "Deine Änderungen an diesem Lead werden vorher gespeichert.",
+            "Your changes to this lead are saved first."),
         ["Summary_Title"] = ("Zusammenfassung", "Summary"),
         ["Summary_SectionContact"] = ("Kontakt", "Contact"),
         ["Summary_SectionAddress"] = ("Adresse", "Address"),

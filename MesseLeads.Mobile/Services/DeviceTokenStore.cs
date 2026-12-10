@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -15,6 +16,13 @@ namespace MesseLeads.Mobile.Services;
 /// </remarks>
 public sealed class DeviceTokenStore
 {
+    private readonly ISecureStore _secureStore;
+
+    public DeviceTokenStore(ISecureStore secureStore)
+    {
+        _secureStore = secureStore;
+    }
+
     private const string TokenKey = "device_login_token";
     private const string ExpiresKey = "device_login_expires";
     private const string UserNameKey = "device_login_user";
@@ -64,12 +72,12 @@ public sealed class DeviceTokenStore
 
     public async Task SaveAsync(string token, DateTime? expiresUtc, string userName)
     {
-        await SecureStorage.SetAsync(TokenKey, token);
-        await SecureStorage.SetAsync(UserNameKey, userName);
+        await _secureStore.SetAsync(TokenKey, token);
+        await _secureStore.SetAsync(UserNameKey, userName);
 
         if (expiresUtc is { } expires)
         {
-            await SecureStorage.SetAsync(ExpiresKey, expires.ToUniversalTime().ToString("O"));
+            await _secureStore.SetAsync(ExpiresKey, expires.ToUniversalTime().ToString("O"));
         }
     }
 
@@ -86,7 +94,7 @@ public sealed class DeviceTokenStore
 
         try
         {
-            await SecureStorage.SetAsync(ExpiresKey, expires.ToUniversalTime().ToString("O"));
+            await _secureStore.SetAsync(ExpiresKey, expires.ToUniversalTime().ToString("O"));
         }
         catch (Exception ex)
         {
@@ -101,11 +109,11 @@ public sealed class DeviceTokenStore
         Remove(UserNameKey);
     }
 
-    private static async Task<string?> ReadAsync(string key)
+    private async Task<string?> ReadAsync(string key)
     {
         try
         {
-            return await SecureStorage.GetAsync(key);
+            return await _secureStore.GetAsync(key);
         }
         catch (Exception ex)
         {
@@ -114,11 +122,11 @@ public sealed class DeviceTokenStore
         }
     }
 
-    private static void Remove(string key)
+    private void Remove(string key)
     {
         try
         {
-            SecureStorage.Remove(key);
+            _secureStore.Remove(key);
         }
         catch (Exception ex)
         {

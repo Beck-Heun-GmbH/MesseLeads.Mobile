@@ -38,7 +38,7 @@ public sealed class LocalLeadService
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync()
             ?? throw new InvalidOperationException(LocalizationService.Current.Get("Common_SessionExpired"));
-        var displayName = await SecureStorage.GetAsync("display_name");
+        var displayName = await _authSessionService.GetDisplayNameAsync();
         var tradeFair = await _tradeFairSelectionService.GetSelectedAsync();
 
         var lead = new LocalLead
@@ -410,6 +410,60 @@ public sealed class LocalLeadService
             """,
             nowUtc,
             ownerKey);
+    }
+
+    /// <summary>
+    /// Zaehler der Startseite fuer den angemeldeten Benutzer.
+    /// </summary>
+    /// <param name="todayStartUtc">Beginn des heutigen Kalendertags, in UTC.</param>
+    /// <param name="tradeFairKey">Die gewaehlte Messe; ohne Messe bleibt ihr Zaehler 0.</param>
+    public async Task<HomeLeadStats> GetHomeStatsAsync(DateTime todayStartUtc, string? tradeFairKey)
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return HomeLeadStats.Empty;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        var today = await db.ExecuteScalarAsync<int>(LeadStatsSql.CountCapturedSince, ownerKey, todayStartUtc);
+        var tradeFair = string.IsNullOrWhiteSpace(tradeFairKey)
+            ? 0
+            : await db.ExecuteScalarAsync<int>(LeadStatsSql.CountCapturedForTradeFair, ownerKey, tradeFairKey);
+        var drafts = await db.ExecuteScalarAsync<int>(LeadStatsSql.CountDrafts, ownerKey);
+
+        return new HomeLeadStats(today, tradeFair, drafts);
+    }
+
+    /// <summary>
+    /// Offene Leads und Fotos, deren letzter Upload scheiterte, samt dem
+    /// juengsten Fehlertext.
+    /// </summary>
+    public async Task<FailedUploads> GetFailedUploadsAsync()
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return FailedUploads.None;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        var leads = await db.ExecuteScalarAsync<int>(LeadStatsSql.CountFailedLeads, ownerKey);
+        var images = await db.ExecuteScalarAsync<int>(LeadStatsSql.CountFailedImages, ownerKey);
+
+        if (leads == 0 && images == 0)
+        {
+            return FailedUploads.None;
+        }
+
+        var error = await db.ExecuteScalarAsync<string?>(LeadStatsSql.LatestLeadError, ownerKey)
+            ?? await db.ExecuteScalarAsync<string?>(LeadStatsSql.LatestImageError, ownerKey);
+
+        return new FailedUploads(new PendingUploadCounts(leads, images), error);
     }
 
     /// <summary>

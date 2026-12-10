@@ -5,6 +5,7 @@ using System.Text.Json;
 using MesseLeads.Mobile.Dtos;
 using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -38,6 +39,9 @@ public sealed class LeadSyncService
     /// <summary>Meldungen dieses Dienstes in der aktiven Sprache.</summary>
     private static LocalizationService Text => LocalizationService.Current;
 
+    private readonly ISecureStore _secureStore;
+    private readonly INetworkState _network;
+
     public LeadSyncService(
         HttpClient client,
         LocalLeadService localLeadService,
@@ -45,8 +49,12 @@ public sealed class LeadSyncService
         SyncHistoryService syncHistoryService,
         TradeFairSelectionService tradeFairSelectionService,
         AuthSessionService authSessionService,
-        LookupSyncService lookupSyncService)
+        LookupSyncService lookupSyncService,
+        ISecureStore secureStore,
+        INetworkState network)
     {
+        _secureStore = secureStore;
+        _network = network;
         _client = client;
         _localLeadService = localLeadService;
         _imageService = imageService;
@@ -218,7 +226,7 @@ public sealed class LeadSyncService
         bool automatic,
         CancellationToken cancellationToken)
     {
-        var token = await SecureStorage.GetAsync("auth_token");
+        var token = await _secureStore.GetAsync("auth_token");
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -263,7 +271,7 @@ public sealed class LeadSyncService
         IProgress<LeadSyncProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var token = await SecureStorage.GetAsync("auth_token");
+        var token = await _secureStore.GetAsync("auth_token");
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -757,7 +765,7 @@ public sealed class LeadSyncService
 
     private async Task<MobileLeadUploadRequest> BuildRequestAsync(LocalLead lead)
     {
-        var deviceId = await SecureStorage.GetAsync("device_id") ?? "";
+        var deviceId = await _secureStore.GetAsync("device_id") ?? "";
         var selectedTradeFair = await _tradeFairSelectionService.GetSelectedAsync();
         var createdLocalDate = DateOnly.FromDateTime(
             DateTime.SpecifyKind(lead.CreatedUtc, DateTimeKind.Utc).ToLocalTime());
@@ -970,34 +978,11 @@ public sealed class LeadSyncService
     ///
     /// Die Zusage ist nicht verlaesslich - ein Hotel- oder Messe-WLAN mit
     /// Anmeldeseite meldet ebenfalls "Internet". Deshalb bleibt die Behandlung
-    /// von Verbindungsfehlern waehrend des Laufs unveraendert bestehen.
-    ///
-    /// Die Abfrage laeuft grundsaetzlich auf dem Hauptthread. Ein
-    /// Synchronisationslauf steckt zu diesem Zeitpunkt im Hintergrund, und die
-    /// Plattformimplementierung dieser Eigenschaft greift unter iOS auf
-    /// Systemdienste zu, die von dort nicht angesprochen werden duerfen. Ein
-    /// Fehlgriff dieser Art endet nicht in einer Ausnahme, die man auffangen
-    /// koennte, sondern beendet den Prozess.
+    /// von Verbindungsfehlern waehrend des Laufs unveraendert bestehen. Warum
+    /// die Abfrage auf dem Hauptthread laeuft, steht bei
+    /// <see cref="MauiNetworkState"/>.
     /// </remarks>
-    private static Task<bool> HasNetworkAsync()
-    {
-        return MainThread.IsMainThread
-            ? Task.FromResult(ReadNetworkAccess())
-            : MainThread.InvokeOnMainThreadAsync(ReadNetworkAccess);
-    }
-
-    private static bool ReadNetworkAccess()
-    {
-        try
-        {
-            return Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
-        }
-        catch (Exception)
-        {
-            // Lieber starten als einen Lauf grundlos verweigern.
-            return true;
-        }
-    }
+    private Task<bool> HasNetworkAsync() => _network.HasInternetAsync();
 
     private enum SyncAbortReason
     {

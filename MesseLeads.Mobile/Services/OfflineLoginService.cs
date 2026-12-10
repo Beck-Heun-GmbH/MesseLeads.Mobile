@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -37,6 +38,13 @@ public enum OfflineLoginResult
 /// </remarks>
 public sealed class OfflineLoginService
 {
+    private readonly ISecureStore _secureStore;
+
+    public OfflineLoginService(ISecureStore secureStore)
+    {
+        _secureStore = secureStore;
+    }
+
     private const string CredentialKey = "offline_login";
     private const string GuardKey = "offline_login_guard";
 
@@ -47,7 +55,7 @@ public sealed class OfflineLoginService
     {
         try
         {
-            var raw = await SecureStorage.GetAsync(CredentialKey);
+            var raw = await _secureStore.GetAsync(CredentialKey);
 
             return string.IsNullOrWhiteSpace(raw)
                 ? null
@@ -203,8 +211,8 @@ public sealed class OfflineLoginService
     {
         try
         {
-            SecureStorage.Remove(CredentialKey);
-            SecureStorage.Remove(GuardKey);
+            _secureStore.Remove(CredentialKey);
+            _secureStore.Remove(GuardKey);
         }
         catch (Exception ex)
         {
@@ -212,11 +220,11 @@ public sealed class OfflineLoginService
         }
     }
 
-    private static async Task<OfflineLoginGuard> ReadGuardAsync()
+    private async Task<OfflineLoginGuard> ReadGuardAsync()
     {
         try
         {
-            var raw = await SecureStorage.GetAsync(GuardKey);
+            var raw = await _secureStore.GetAsync(GuardKey);
 
             return string.IsNullOrWhiteSpace(raw)
                 ? new OfflineLoginGuard()
@@ -229,11 +237,11 @@ public sealed class OfflineLoginService
         }
     }
 
-    private static async Task WriteGuardAsync(OfflineLoginGuard guard)
+    private async Task WriteGuardAsync(OfflineLoginGuard guard)
     {
         try
         {
-            await SecureStorage.SetAsync(GuardKey, JsonSerializer.Serialize(guard));
+            await _secureStore.SetAsync(GuardKey, JsonSerializer.Serialize(guard));
         }
         catch (Exception ex)
         {
@@ -241,18 +249,18 @@ public sealed class OfflineLoginService
         }
     }
 
-    private static async Task ResetGuardAsync()
+    private async Task ResetGuardAsync()
     {
         var guard = await ReadGuardAsync();
         guard.ResetAfterOnlineLogin(DateTime.UtcNow);
         await WriteGuardAsync(guard);
     }
 
-    private static async Task WriteAsync(OfflineLoginCredential credential)
+    private async Task WriteAsync(OfflineLoginCredential credential)
     {
         try
         {
-            await SecureStorage.SetAsync(
+            await _secureStore.SetAsync(
                 CredentialKey,
                 JsonSerializer.Serialize(credential));
         }

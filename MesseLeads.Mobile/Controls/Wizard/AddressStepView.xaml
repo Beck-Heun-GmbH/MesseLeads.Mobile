@@ -41,8 +41,16 @@
                     <Entry
                         Placeholder="{loc:Tr Contact_PostalCodePlaceholder}"
                         Keyboard="Numeric"
+                        ClassId="ZipCode"
+                        Unfocused="OnCheckedFieldUnfocused"
                         Text="{Binding ZipCode}" />
                 </Border>
+                <Label
+                    Text="{Binding ZipCodeFormatError}"
+                    IsVisible="{Binding HasZipCodeFormatError}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">

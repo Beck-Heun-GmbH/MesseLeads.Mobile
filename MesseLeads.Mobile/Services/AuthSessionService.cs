@@ -2,11 +2,19 @@
 using System.Diagnostics;
 using System.Globalization;
 using MesseLeads.Mobile.Localization;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
 public sealed class AuthSessionService
 {
+    private readonly ISecureStore _secureStore;
+
+    public AuthSessionService(ISecureStore secureStore)
+    {
+        _secureStore = secureStore;
+    }
+
     private const string TokenKey = "auth_token";
     private const string DisplayNameKey = "display_name";
     private const string UserIdKey = "user_id";
@@ -36,19 +44,19 @@ public sealed class AuthSessionService
         var serverExpiry = response.ExpiresUtc?.ToUniversalTime() ?? maximumExpiry;
         var validUntil = serverExpiry < maximumExpiry ? serverExpiry : maximumExpiry;
 
-        await SecureStorage.SetAsync(TokenKey, response.Token);
-        await SecureStorage.SetAsync(DisplayNameKey, response.DisplayName ?? fallbackDisplayName);
-        await SecureStorage.SetAsync(UserIdKey, userId.ToString(CultureInfo.InvariantCulture));
-        await SecureStorage.SetAsync(LoginUtcKey, now.ToString("O"));
-        await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
-        await SecureStorage.SetAsync(MustChangePasswordKey, response.MustChangePassword ? "true" : "false");
-        await SecureStorage.SetAsync(
+        await _secureStore.SetAsync(TokenKey, response.Token);
+        await _secureStore.SetAsync(DisplayNameKey, response.DisplayName ?? fallbackDisplayName);
+        await _secureStore.SetAsync(UserIdKey, userId.ToString(CultureInfo.InvariantCulture));
+        await _secureStore.SetAsync(LoginUtcKey, now.ToString("O"));
+        await _secureStore.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
+        await _secureStore.SetAsync(MustChangePasswordKey, response.MustChangePassword ? "true" : "false");
+        await _secureStore.SetAsync(
             IsAdminKey,
             // Allein der Server entscheidet ueber Admin-Rechte. Frueher galt
             // auch jeder als Admin, der "admin" oder "administrator" hiess -
             // gleich, was der Server meldete.
             response.IsAdmin ? "true" : "false");
-        await SecureStorage.SetAsync(OfflineSessionKey, "false");
+        await _secureStore.SetAsync(OfflineSessionKey, "false");
     }
 
     /// <summary>
@@ -75,15 +83,15 @@ public sealed class AuthSessionService
 
         RemoveSecureStorage(TokenKey);
 
-        await SecureStorage.SetAsync(DisplayNameKey, credential.DisplayName);
-        await SecureStorage.SetAsync(
+        await _secureStore.SetAsync(DisplayNameKey, credential.DisplayName);
+        await _secureStore.SetAsync(
             UserIdKey,
             credential.UserId.ToString(CultureInfo.InvariantCulture));
-        await SecureStorage.SetAsync(LoginUtcKey, now.ToString("O"));
-        await SecureStorage.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
-        await SecureStorage.SetAsync(MustChangePasswordKey, "false");
-        await SecureStorage.SetAsync(IsAdminKey, credential.IsAdmin ? "true" : "false");
-        await SecureStorage.SetAsync(OfflineSessionKey, "true");
+        await _secureStore.SetAsync(LoginUtcKey, now.ToString("O"));
+        await _secureStore.SetAsync(ValidUntilUtcKey, validUntil.ToString("O"));
+        await _secureStore.SetAsync(MustChangePasswordKey, "false");
+        await _secureStore.SetAsync(IsAdminKey, credential.IsAdmin ? "true" : "false");
+        await _secureStore.SetAsync(OfflineSessionKey, "true");
     }
 
     /// <summary>
@@ -227,7 +235,7 @@ public sealed class AuthSessionService
     {
         try
         {
-            await SecureStorage.SetAsync(await BuildLastSyncKeyAsync(), utc.ToString("O"));
+            await _secureStore.SetAsync(await BuildLastSyncKeyAsync(), utc.ToString("O"));
         }
         catch (Exception ex)
         {
@@ -270,11 +278,11 @@ public sealed class AuthSessionService
         RemoveSecureStorage(OfflineSessionKey);
     }
 
-    private static async Task<string?> ReadSecureStorageAsync(string key)
+    private async Task<string?> ReadSecureStorageAsync(string key)
     {
         try
         {
-            return await SecureStorage.GetAsync(key);
+            return await _secureStore.GetAsync(key);
         }
         catch (Exception ex)
         {
@@ -283,11 +291,11 @@ public sealed class AuthSessionService
         }
     }
 
-    private static void RemoveSecureStorage(string key)
+    private void RemoveSecureStorage(string key)
     {
         try
         {
-            SecureStorage.Remove(key);
+            _secureStore.Remove(key);
         }
         catch (Exception ex)
         {

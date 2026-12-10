@@ -12,10 +12,11 @@ using AndroidMatrix = Android.Graphics.Matrix;
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
-public sealed class LocalLeadImageService
+public sealed partial class LocalLeadImageService
 {
     /// <summary>Vorderseite der Visitenkarte - die Seite, die ausgewertet wird.</summary>
     public const string BusinessCardImageType = "BusinessCard";
@@ -36,9 +37,12 @@ public sealed class LocalLeadImageService
     private const double MinCropFraction = 0.05d;
     private readonly LocalDatabaseService _databaseService;
 
-    public LocalLeadImageService(LocalDatabaseService databaseService)
+    private readonly IAppPaths _paths;
+
+    public LocalLeadImageService(LocalDatabaseService databaseService, IAppPaths paths)
     {
         _databaseService = databaseService;
+        _paths = paths;
     }
 
     public async Task<List<LocalLeadImage>> GetPendingUploadForLeadAsync(Guid leadLocalId)
@@ -139,77 +143,27 @@ public sealed class LocalLeadImageService
         }
     }
 
-    public async Task<LocalLeadImage?> AddBusinessCardPhotoAsync(
+    /// <summary>
+    /// Legt ein Kartenfoto aus einem Datenstrom ab und traegt es ein.
+    /// </summary>
+    /// <remarks>
+    /// Kamera und Fotoauswahl stehen in LocalLeadImageService.Capture.cs. Sie
+    /// brauchen das Geraet; das Ablegen selbst nicht, und so laesst es sich
+    /// ohne Geraet pruefen.
+    /// </remarks>
+    internal async Task<LocalLeadImage> SaveImageAsync(
         Guid leadLocalId,
-        string imageType = BusinessCardImageType)
+        Func<Task<Stream>> openSource,
+        string imageType)
     {
-        var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
-
-        if (status != PermissionStatus.Granted)
-        {
-            status = await Permissions.RequestAsync<Permissions.Camera>();
-        }
-
-        if (status != PermissionStatus.Granted)
-        {
-            throw new InvalidOperationException(
-                LocalizationService.Current.Get("Photo_CameraPermissionDenied"));
-        }
-
-        FileResult? photo;
-
-        try
-        {
-            photo = await MediaPicker.CapturePhotoAsync(new MediaPickerOptions
-            {
-                Title = LocalizationService.Current.Get("Start_PhotoTitle")
-            });
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException(
-                LocalizationService.Current.Format("Photo_CameraFailedFormat", ex.Message),
-                ex);
-        }
-
-        if (photo is null)
-        {
-            return null;
-        }
-
-        return await SaveImageAsync(leadLocalId, photo, imageType);
-    }
-
-    public async Task<LocalLeadImage?> PickBusinessCardPhotoAsync(
-        Guid leadLocalId,
-        string imageType = BusinessCardImageType)
-    {
-        var photos = await MediaPicker.PickPhotosAsync(new MediaPickerOptions
-        {
-            Title = LocalizationService.Current.Get("Photo_PickTitle")
-        });
-
-        // Der Wizard verarbeitet je Kartenseite genau ein Bild.
-        var photo = photos?.FirstOrDefault();
-
-        if (photo is null)
-        {
-            return null;
-        }
-
-        return await SaveImageAsync(leadLocalId, photo, imageType);
-    }
-
-    private async Task<LocalLeadImage> SaveImageAsync(Guid leadLocalId, FileResult photo, string imageType)
-    {
-        var imagesDir = Path.Combine(FileSystem.AppDataDirectory, "lead-images");
+        var imagesDir = Path.Combine(_paths.DataDirectory, "lead-images");
         Directory.CreateDirectory(imagesDir);
         BackupExclusion.Exclude(imagesDir);
 
         var fileName = $"{leadLocalId:N}_{Guid.NewGuid():N}.jpg";
         var targetPath = Path.Combine(imagesDir, fileName);
 
-        await using (var sourceStream = await photo.OpenReadAsync())
+        await using (var sourceStream = await openSource())
         {
             await SaveOptimizedImageAsync(sourceStream, targetPath);
         }
@@ -400,7 +354,7 @@ public sealed class LocalLeadImageService
             "DELETE FROM LocalLeadImage WHERE SyncStatus = 'Missing' " +
             "OR LeadLocalId NOT IN (SELECT LocalId FROM LocalLead)");
 
-        var imagesDir = Path.Combine(FileSystem.AppDataDirectory, "lead-images");
+        var imagesDir = Path.Combine(_paths.DataDirectory, "lead-images");
 
         if (!Directory.Exists(imagesDir))
         {
@@ -462,7 +416,7 @@ public sealed class LocalLeadImageService
         }
 
         var crop = NormalizeCropBounds(left, top, right, bottom);
-        var directory = Path.GetDirectoryName(image.LocalFilePath) ?? FileSystem.AppDataDirectory;
+        var directory = Path.GetDirectoryName(image.LocalFilePath) ?? _paths.DataDirectory;
         var tempPath = Path.Combine(directory, $"{Guid.NewGuid():N}.crop.jpg");
 
         try
@@ -515,7 +469,7 @@ public sealed class LocalLeadImageService
             return;
         }
 
-        var directory = Path.GetDirectoryName(image.LocalFilePath) ?? FileSystem.AppDataDirectory;
+        var directory = Path.GetDirectoryName(image.LocalFilePath) ?? _paths.DataDirectory;
         var optimizedPath = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(image.LocalFilePath)}.jpg");
         var tempPath = Path.Combine(directory, $"{Guid.NewGuid():N}.upload.jpg");
 

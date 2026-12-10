@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using MesseLeads.Mobile.Converters;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.ViewModels;
@@ -55,7 +55,7 @@ public sealed class LeadFieldRequiredExtension : IMarkupExtension<BindingBase>
 
 /// <summary>
 /// Rahmen des Eingabefelds: rot, sobald dieses Pflichtfeld beim Weiterblättern
-/// leer war.
+/// leer war oder sein Inhalt nicht die erwartete Form hat.
 /// </summary>
 [ContentProperty(nameof(Field))]
 [AcceptEmptyServiceProvider]
@@ -64,7 +64,7 @@ public sealed class LeadFieldStrokeExtension : IMarkupExtension<BindingBase>
     public string Field { get; set; } = "";
 
     public BindingBase ProvideValue(IServiceProvider serviceProvider) => new Binding(
-        nameof(LeadWizardViewModel.MissingRequiredFields),
+        nameof(LeadWizardViewModel.HighlightedFields),
         converter: new MissingStrokeConverter(),
         converterParameter: Field);
 

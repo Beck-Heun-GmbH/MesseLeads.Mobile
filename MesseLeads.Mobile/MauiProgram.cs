@@ -1,10 +1,11 @@
-using MesseLeads.Mobile.Data;
+﻿using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 using MesseLeads.Mobile.ViewModels;
 using MesseLeads.Mobile.Views;
 using Microsoft.Extensions.Logging;
 using ZXing.Net.Maui.Controls;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile;
 
@@ -90,6 +91,11 @@ public static class MauiProgram
         builder.Services.AddTransient<SyncViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
 
+        builder.Services.AddSingleton<ISecureStore, MauiSecureStore>();
+        builder.Services.AddSingleton<IPreferenceStore, MauiPreferenceStore>();
+        builder.Services.AddSingleton<IAppPaths, MauiAppPaths>();
+        builder.Services.AddSingleton<INetworkState, MauiNetworkState>();
+        builder.Services.AddSingleton<IAppEnvironment, MauiAppEnvironment>();
         builder.Services.AddSingleton<LocalDatabaseService>();
         builder.Services.AddSingleton<LocalLeadService>();
         builder.Services.AddSingleton<LookupSyncService>();

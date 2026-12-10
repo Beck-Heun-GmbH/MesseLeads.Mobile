@@ -182,6 +182,137 @@
                     </Grid>
                 </Border>
 
+                <!--
+                    Zaehler: was heute und an dieser Messe erfasst wurde, was
+                    noch als Entwurf offen ist. Alles aus der lokalen
+                    Datenbank, stimmt also auch ohne Netz.
+                -->
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="{loc:Tr Home_StatsTitle}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                    <Border
+                        Grid.Column="0"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding LeadsToday}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsToday}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border
+                        Grid.Column="1"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding LeadsAtTradeFair}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsTradeFair}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border
+                        Grid.Column="2"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding DraftsCommand}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding OpenDrafts}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsDrafts}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Uploads, die beim letzten Versuch scheiterten -->
+                <Border
+                    Padding="16"
+                    StrokeThickness="1"
+                    Stroke="{AppThemeBinding Light=#E5A3A3, Dark=#7A3434}"
+                    BackgroundColor="{AppThemeBinding Light=#FDEEEE, Dark=#3A1C1C}"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding ShowFailedUploads}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border
+                            WidthRequest="34"
+                            HeightRequest="34"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#F8D7D7, Dark=#5A2626}"
+                            StrokeShape="RoundRectangle 17"
+                            VerticalOptions="Start">
+                            <Label
+                                Text="!"
+                                FontSize="18"
+                                FontAttributes="Bold"
+                                TextColor="#B42318"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label
+                                Text="{Binding FailedUploadsTitle}"
+                                FontSize="16"
+                                FontAttributes="Bold"
+                                TextColor="{AppThemeBinding Light=#7A1C14, Dark=#FFE1DE}" />
+                            <Label
+                                Text="{Binding FailedUploadsMessage}"
+                                FontSize="13"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#9A2A20, Dark=#F3B4AD}" />
+                            <Button
+                                Margin="0,6,0,0"
+                                Padding="16,8"
+                                HorizontalOptions="Start"
+                                Text="{loc:Tr Home_SendNow}"
+                                Command="{Binding SyncCommand}"
+                                BackgroundColor="#B42318"
+                                TextColor="#FFFFFF"
+                                FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <!-- Synchronisationsstatus kompakt -->
                 <Border
                     Padding="16"

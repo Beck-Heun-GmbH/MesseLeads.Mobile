@@ -4,18 +4,6 @@ using MesseLeads.Mobile.Localization;
 namespace MesseLeads.Mobile.Services;
 
 /// <summary>
-/// Wird geworfen, wenn der Server einen authentifizierten Aufruf mit HTTP 401
-/// ablehnt. Dient dem Sync als Abbruchsignal.
-/// </summary>
-public sealed class SessionExpiredException : Exception
-{
-    public SessionExpiredException()
-        : base(LocalizationService.Current.Get("Common_SessionExpired"))
-    {
-    }
-}
-
-/// <summary>
 /// Merkt vor, dass die Sitzung unterwegs beendet wurde, damit die Loginseite
 /// den Grund nennen kann.
 /// </summary>
@@ -71,29 +59,13 @@ public sealed class SessionExpiredHandler : DelegatingHandler
     {
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized &&
-            !IsAuthenticationChallenge(response) &&
+        if (SessionRejection.EndsSession(response) &&
             request.Headers.Authorization?.Parameter is { } rejectedToken)
         {
             await HandleSessionExpiredAsync(rejectedToken);
         }
 
         return response;
-    }
-
-    /// <summary>
-    /// Die 401 kommt nicht von der mobilen Schnittstelle, sondern vom Portal,
-    /// das eine Windows-Anmeldung verlangt.
-    /// </summary>
-    /// <remarks>
-    /// Die mobile Schnittstelle fordert nie eine Anmeldung an, sie lehnt nur
-    /// ab - ihre Ablehnung traegt deshalb keinen WWW-Authenticate-Kopf. Steht
-    /// dort einer, war der Pfad fuer uns nie erreichbar, etwa weil der Server
-    /// den Endpunkt noch nicht kennt.
-    /// </remarks>
-    private static bool IsAuthenticationChallenge(HttpResponseMessage response)
-    {
-        return response.Headers.WwwAuthenticate.Count > 0;
     }
 
     private async Task HandleSessionExpiredAsync(string rejectedToken)

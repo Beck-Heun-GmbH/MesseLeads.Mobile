@@ -32,6 +32,20 @@
     <Compile Include="..\MesseLeads.Mobile\Models\OfflineLoginGuard.cs" Link="Models\OfflineLoginGuard.cs" />
     <!-- Nur SQL-Text, gegen eine echte SQLite-Datenbank geprueft. -->
     <Compile Include="..\MesseLeads.Mobile\Data\LeadSyncSql.cs" Link="Data\LeadSyncSql.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Data\LeadStatsSql.cs" Link="Data\LeadStatsSql.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\HomeLeadStats.cs" Link="Models\HomeLeadStats.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadFieldFormat.cs" Link="Models\LeadFieldFormat.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadDuplicateMatcher.cs" Link="Models\LeadDuplicateMatcher.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\ContactFields.cs" Link="Models\ContactFields.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\SalutationGuesser.cs" Link="Models\SalutationGuesser.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\Salutations.cs" Link="Models\Salutations.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Data\LocalDatabaseMigrator.cs" Link="Data\LocalDatabaseMigrator.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalLookupItem.cs" Link="Models\LocalLookupItem.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalLookupGroup.cs" Link="Models\LocalLookupGroup.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalSyncHistory.cs" Link="Models\LocalSyncHistory.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\ContactFieldMerger.cs" Link="Models\ContactFieldMerger.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\BusinessCardAiResult.cs" Link="Models\BusinessCardAiResult.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LocalLeadImage.cs" Link="Models\LocalLeadImage.cs" />
     <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->
     <Compile Include="..\MesseLeads.Mobile\Localization\AppLanguage.cs" Link="Localization\AppLanguage.cs" />
     <Compile Include="..\MesseLeads.Mobile\Localization\MasterDataLabels.cs" Link="Localization\MasterDataLabels.cs" />
@@ -45,6 +59,36 @@
     <Compile Include="..\MesseLeads.Mobile\Localization\AppTexts.Settings.cs" Link="Localization\AppTexts.Settings.cs" />
   </ItemGroup>
 
+  <!--
+    Sync und Anmeldung: Die Dienste greifen ueber Services/DeviceAccess auf
+    das Geraet zu; die Tests setzen dort Attrappen ein.
+  -->
+  <ItemGroup>
+    <Compile Include="..\MesseLeads.Mobile\Services\LeadSyncService.cs" Link="Services\LeadSyncService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\LocalLeadService.cs" Link="Services\LocalLeadService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\LocalLeadImageService.cs" Link="Services\LocalLeadImageService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\SyncHistoryService.cs" Link="Services\SyncHistoryService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\TradeFairSelectionService.cs" Link="Services\TradeFairSelectionService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\AuthSessionService.cs" Link="Services\AuthSessionService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\LookupSyncService.cs" Link="Services\LookupSyncService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Data\LocalDatabaseService.cs" Link="Data\LocalDatabaseService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\BackupExclusion.cs" Link="Services\BackupExclusion.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\AppLoginService.cs" Link="Services\AppLoginService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\MobileAuthClient.cs" Link="Services\MobileAuthClient.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\OfflineLoginService.cs" Link="Services\OfflineLoginService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\DeviceTokenStore.cs" Link="Services\DeviceTokenStore.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\IBiometricService.cs" Link="Services\IBiometricService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\DeviceAccess\PlatformAbstractions.cs" Link="Services\DeviceAccess\PlatformAbstractions.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Localization\LocalizationService.cs" Link="Localization\LocalizationService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\SessionRejection.cs" Link="Services\SessionRejection.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadDisplay.cs" Link="Models\LeadDisplay.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\LeadSyncTrigger.cs" Link="Models\LeadSyncTrigger.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\MobileChangePasswordResponse.cs" Link="Models\MobileChangePasswordResponse.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\TradeFairSelection.cs" Link="Models\TradeFairSelection.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Dtos\*.cs" Link="Dtos\%(Filename)%(Extension)" />
+    <Compile Include="..\MesseLeads.Mobile\Models\MobileLoginResponse.cs" Link="Models\MobileLoginResponse.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\MobileDeviceTokenResponse.cs" Link="Models\MobileDeviceTokenResponse.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

@@ -3,6 +3,7 @@ using System.Text.Json;
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Dtos;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -20,10 +21,19 @@ public sealed class LookupSyncService
     private readonly SemaphoreSlim _downloadLock = new(1, 1);
     private readonly SemaphoreSlim _requiredFieldsDownloadLock = new(1, 1);
 
-    public LookupSyncService(HttpClient client, LocalDatabaseService database)
+    private readonly ISecureStore _secureStore;
+    private readonly IPreferenceStore _preferences;
+
+    public LookupSyncService(
+        HttpClient client,
+        LocalDatabaseService database,
+        ISecureStore secureStore,
+        IPreferenceStore preferences)
     {
         _client = client;
         _database = database;
+        _secureStore = secureStore;
+        _preferences = preferences;
     }
 
     public async Task<int> DownloadAsync(CancellationToken cancellationToken = default)
@@ -129,7 +139,7 @@ public sealed class LookupSyncService
         if (groups is not null)
         {
             // Ab jetzt sind die Bereiche des Servers maßgeblich - auch wenn er keine mehr liefert.
-            Preferences.Set(GroupsSyncedKey, true);
+            _preferences.SetBool(GroupsSyncedKey, true);
         }
 
         return items.Count;
@@ -139,7 +149,7 @@ public sealed class LookupSyncService
     {
         try
         {
-            return LeadRequiredFields.Parse(Preferences.Default.Get<string?>(RequiredLeadFieldsKey, null));
+            return LeadRequiredFields.Parse(_preferences.GetString(RequiredLeadFieldsKey));
         }
         catch (JsonException)
         {
@@ -161,7 +171,7 @@ public sealed class LookupSyncService
                 var fields = LeadRequiredFields.Parse(raw);
                 if (fields is not null)
                 {
-                    Preferences.Default.Set(RequiredLeadFieldsKey, raw);
+                    _preferences.SetString(RequiredLeadFieldsKey, raw);
                 }
 
                 return fields;
@@ -199,7 +209,7 @@ public sealed class LookupSyncService
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
 
-        var token = await SecureStorage.GetAsync("auth_token");
+        var token = await _secureStore.GetAsync("auth_token");
 
         if (!string.IsNullOrWhiteSpace(token))
         {
@@ -250,7 +260,7 @@ public sealed class LookupSyncService
             .ThenBy(x => x.Label)
             .ToListAsync();
 
-        if (groups.Count > 0 || Preferences.Get(GroupsSyncedKey, false))
+        if (groups.Count > 0 || _preferences.GetBool(GroupsSyncedKey, false))
         {
             return groups;
         }
