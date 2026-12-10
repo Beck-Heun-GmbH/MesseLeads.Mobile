@@ -18,6 +18,23 @@ public sealed class LeadSyncService
     private readonly AuthSessionService _authSessionService;
     private readonly LookupSyncService _lookupSyncService;
 
+    /// <summary>
+    /// Laesst immer nur einen Lauf zur Zeit zu.
+    /// </summary>
+    /// <remarks>
+    /// Laeufe starten von vielen Stellen: Startseite, Sync-Seite, "Erneut
+    /// versuchen", nach dem Speichern eines Leads und automatisch. Ohne Sperre
+    /// liefen zwei davon parallel, schickten denselben Lead und dasselbe Foto
+    /// doppelt, und der eine Lauf markierte ein Foto als fehlend, dessen Datei
+    /// der andere nach dem Upload schon geloescht hatte. Ein zweiter Aufrufer
+    /// wartet deshalb, bis der laufende fertig ist, und arbeitet dann den
+    /// aktuellen Stand ab.
+    /// </remarks>
+    private readonly SemaphoreSlim _runGate = new(1, 1);
+
+    /// <summary>Ob gerade ein Lauf arbeitet.</summary>
+    public bool IsRunning => _runGate.CurrentCount == 0;
+
     /// <summary>Meldungen dieses Dienstes in der aktiven Sprache.</summary>
     private static LocalizationService Text => LocalizationService.Current;
 
@@ -85,6 +102,51 @@ public sealed class LeadSyncService
     /// Klammert jeden Lauf: Ergebnis sichern, protokollieren, Zeitstempel.
     /// </summary>
     private async Task<LeadSyncResult> RunAsync(
+        string trigger,
+        Func<SyncRunState, CancellationToken, Task<LeadSyncResult>> core,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _runGate.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new SyncRunState().ToResult(false, Text.Get("Sync_Cancelled"));
+        }
+
+        try
+        {
+            var result = await RunExclusiveAsync(trigger, core, cancellationToken);
+            await CleanUpImagesAsync();
+            return result;
+        }
+        finally
+        {
+            _runGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Raeumt nach einem Lauf verwaiste Fotos weg.
+    /// </summary>
+    /// <remarks>
+    /// Innerhalb der Sperre, damit kein Upload gleichzeitig auf eine Datei
+    /// zugreift. Scheitert still - das Aufraeumen darf keinen Lauf verderben.
+    /// </remarks>
+    private async Task CleanUpImagesAsync()
+    {
+        try
+        {
+            await _imageService.CleanUpOrphansAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Aufraeumen der Fotos fehlgeschlagen: " + ex);
+        }
+    }
+
+    private async Task<LeadSyncResult> RunExclusiveAsync(
         string trigger,
         Func<SyncRunState, CancellationToken, Task<LeadSyncResult>> core,
         CancellationToken cancellationToken)
@@ -188,6 +250,7 @@ public sealed class LeadSyncService
                 state,
                 uploadedLeadIds,
                 progress,
+                automatic,
                 cancellationToken);
         }
 
@@ -217,6 +280,14 @@ public sealed class LeadSyncService
         if (lead is null)
         {
             return state.ToResult(false, Text.Get("Sync_LeadNotFound"));
+        }
+
+        // Inzwischen von einem anderen Lauf uebertragen, oder noch gar nicht
+        // abgeschlossen: Dann gibt es hier nichts zu senden. Ein erneuter
+        // Upload eines fertigen Leads wuerde ihn nur doppelt schicken.
+        if (lead.SyncStatus is not ("PendingUpload" or "PendingUpdate"))
+        {
+            return BuildResult(state, SyncAbortReason.None);
         }
 
         state.LeadTotal = 1;
@@ -379,13 +450,19 @@ public sealed class LeadSyncService
         SyncRunState state,
         HashSet<Guid> uploadedLeadIds,
         IProgress<LeadSyncProgress>? progress,
+        bool automatic,
         CancellationToken cancellationToken)
     {
         // Eine Abfrage fuer alle offenen Fotos statt einer je Lead. Vorher lief
         // hier eine Schleife ueber saemtliche Leads des Benutzers, die fuer
         // jeden einzeln nachsah - bei 300 Leads 300 Datenbankabfragen pro Lauf,
         // nahezu immer ergebnislos.
-        var pendingImages = await _imageService.GetPendingUploadAsync();
+        //
+        // Automatische Laeufe lassen Fotos aus, deren Wartezeit nach einem
+        // Fehlschlag noch laeuft - wie bei den Leads.
+        var pendingImages = automatic
+            ? await _imageService.GetDueForUploadAsync(DateTime.UtcNow)
+            : await _imageService.GetPendingUploadAsync();
 
         if (pendingImages.Count == 0)
         {
@@ -557,6 +634,16 @@ public sealed class LeadSyncService
                 ? Text.Format("Sync_PhotoProgressFormat", leadTitle)
                 : Text.Format("Sync_PhotoProgressCountFormat", index + 1, images.Count, leadTitle));
 
+            // Der Wizard kann ein Foto inzwischen ersetzt oder verworfen haben,
+            // etwa nach einer neuen Aufnahme derselben Kartenseite. Dann gibt
+            // es nichts mehr zu tun - und vor allem keinen Fehler zu melden.
+            var current = await _imageService.GetAsync(image.LocalImageId);
+
+            if (current is null || current.SyncStatus != "Pending")
+            {
+                continue;
+            }
+
             if (!File.Exists(image.LocalFilePath))
             {
                 state.ImageFailed++;
@@ -604,12 +691,14 @@ public sealed class LeadSyncService
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    var httpError = FormatHttpError((int)response.StatusCode, raw);
                     state.ImageFailed++;
+                    await _imageService.MarkSyncFailedAsync(image, httpError);
                     state.Errors.Add(new LeadSyncError
                     {
                         LeadLocalId = lead.LocalId,
                         Title = leadTitle,
-                        Message = "Foto: " + FormatHttpError((int)response.StatusCode, raw)
+                        Message = Text.Format("Sync_PhotoPrefixFormat", httpError)
                     });
                     continue;
                 }
@@ -625,14 +714,14 @@ public sealed class LeadSyncService
                 }
                 else
                 {
+                    var imageError = result?.Error ?? Text.Get("Sync_InvalidServerResponse");
                     state.ImageFailed++;
+                    await _imageService.MarkSyncFailedAsync(image, imageError);
                     state.Errors.Add(new LeadSyncError
                     {
                         LeadLocalId = lead.LocalId,
                         Title = leadTitle,
-                        Message = Text.Format(
-                            "Sync_PhotoPrefixFormat",
-                            result?.Error ?? Text.Get("Sync_InvalidServerResponse"))
+                        Message = Text.Format("Sync_PhotoPrefixFormat", imageError)
                     });
                 }
             }
@@ -655,6 +744,7 @@ public sealed class LeadSyncService
             catch (Exception ex)
             {
                 state.ImageFailed++;
+                await _imageService.MarkSyncFailedAsync(image, ex.Message);
                 state.Errors.Add(new LeadSyncError
                 {
                     LeadLocalId = lead.LocalId,
@@ -669,11 +759,21 @@ public sealed class LeadSyncService
     {
         var deviceId = await SecureStorage.GetAsync("device_id") ?? "";
         var selectedTradeFair = await _tradeFairSelectionService.GetSelectedAsync();
+        var createdLocalDate = DateOnly.FromDateTime(
+            DateTime.SpecifyKind(lead.CreatedUtc, DateTimeKind.Utc).ToLocalTime());
+
+        // Ein Lead ohne Messe bekommt die gerade gewaehlte nur, wenn er in deren
+        // Zeitraum erfasst wurde. Vorher landete ein Lead von letzter Woche
+        // still bei der Messe, die heute eingestellt ist.
+        var fallbackTradeFair = selectedTradeFair is not null &&
+                                selectedTradeFair.CanContain(createdLocalDate)
+            ? selectedTradeFair
+            : null;
         var tradeFairKey = string.IsNullOrWhiteSpace(lead.TradeFairKey)
-            ? selectedTradeFair?.Key
+            ? fallbackTradeFair?.Key
             : lead.TradeFairKey;
         var tradeFairLabel = string.IsNullOrWhiteSpace(lead.TradeFair)
-            ? selectedTradeFair?.Label
+            ? fallbackTradeFair?.Label
             : lead.TradeFair;
         var selections = DeserializeSelections(lead.SelectionsJson);
         var hasFollowUp = selections.Any(x => x.Group == "FollowUp");
@@ -688,8 +788,7 @@ public sealed class LeadSyncService
             selectedTradeFair is not null &&
             selectedTradeFair.Key == tradeFairKey)
         {
-            var createdLocal = DateTime.SpecifyKind(lead.CreatedUtc, DateTimeKind.Utc).ToLocalTime();
-            visitDayNumber = selectedTradeFair.VisitDayNumber(DateOnly.FromDateTime(createdLocal));
+            visitDayNumber = selectedTradeFair.VisitDayNumber(createdLocalDate);
         }
 
         return new MobileLeadUploadRequest

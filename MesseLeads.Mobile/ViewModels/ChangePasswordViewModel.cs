@@ -46,13 +46,23 @@ public partial class ChangePasswordViewModel : BaseViewModel
     {
         ErrorText = string.Empty;
 
-        var password = NewPassword?.Trim() ?? string.Empty;
-        var confirmation = ConfirmPassword?.Trim() ?? string.Empty;
+        // Nicht kuerzen: Die Anmeldung nimmt das Passwort so, wie es getippt
+        // wird. Vorher wurden Leerzeichen am Rand hier still entfernt, beim
+        // Anmelden aber nicht - wer eines mitgetippt hatte, kam danach mit
+        // genau derselben Eingabe nicht mehr hinein.
+        var password = NewPassword ?? string.Empty;
+        var confirmation = ConfirmPassword ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(password) ||
             string.IsNullOrWhiteSpace(confirmation))
         {
             ErrorText = Texts.Get("Password_BothFieldsRequired");
+            return;
+        }
+
+        if (password != password.Trim())
+        {
+            ErrorText = Texts.Get("Password_EdgeWhitespace");
             return;
         }
 

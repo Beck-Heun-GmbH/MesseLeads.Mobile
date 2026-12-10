@@ -1,4 +1,4 @@
-# Datenschutzerklärung – FoxyLeads
+﻿# Datenschutzerklärung – FoxyLeads
 
 **Stand:** 9. November 2026 · **App-ID:** `de.beckheun.messeleads.mobile`
 
@@ -129,7 +129,10 @@ Die App überträgt Leads und zugehörige Bilder über HTTPS an das FoxyLeads-Sy
 Eine bestätigte Bildübertragung führt zur Löschung der zugehörigen lokalen Bilddatei durch die App. Der lokale Datensatz einschließlich vorhandener Erkennungsergebnisse kann bestehen bleiben. Lokale Lead-Daten bleiben auch nach einer Synchronisation und nach dem Abmelden gespeichert. Eine lokale Löschung über die App bewirkt keine automatische Löschung der bereits übertragenen Serverkopie.
 
 
-Je nach Geräteeinstellungen können App-Daten Bestandteil einer Gerätesicherung sein. Für Sicherungen und die Wiederherstellung gelten zusätzlich die Einstellungen und Bedingungen des jeweiligen Betriebssystem- beziehungsweise Sicherungsanbieters.
+Die lokale Lead-Datenbank und die Visitenkartenfotos sind von der Gerätesicherung (zum Beispiel iCloud-Backup) ausgenommen. Noch nicht übertragene Leads lassen sich deshalb nicht aus einer Gerätesicherung wiederherstellen. Andere App-Daten können je nach Geräteeinstellungen Bestandteil einer Gerätesicherung sein; dafür gelten zusätzlich die Einstellungen und Bedingungen des jeweiligen Betriebssystem- beziehungsweise Sicherungsanbieters.
+
+
+Damit nach einer Anmeldung mit Verbindung bis zu sieben Tage auch ohne Netz gearbeitet werden kann, speichert die App im iOS-Schlüsselbund einen gesalzenen, nicht umkehrbaren Abdruck des Passworts zusammen mit Benutzername, Anzeigename und Zeitpunkt der letzten Anmeldung. Das Passwort selbst wird nicht gespeichert. Wird die Anmeldung per Face ID oder Touch ID eingeschaltet, erhält das Gerät zusätzlich ein Geräte-Token vom Server, das ebenfalls im Schlüsselbund liegt. Die biometrische Prüfung nimmt ausschließlich das Betriebssystem vor; die App erhält nur das Ergebnis und keine biometrischen Daten. Geräte-Token und Offline-Abdruck werden beim Abmelden ohne „Anmeldung behalten“, beim Ändern des Passworts und beim Widerruf durch den Server gelöscht.
 
 
 

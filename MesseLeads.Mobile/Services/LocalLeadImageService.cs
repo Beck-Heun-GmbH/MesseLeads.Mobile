@@ -204,6 +204,7 @@ public sealed class LocalLeadImageService
     {
         var imagesDir = Path.Combine(FileSystem.AppDataDirectory, "lead-images");
         Directory.CreateDirectory(imagesDir);
+        BackupExclusion.Exclude(imagesDir);
 
         var fileName = $"{leadLocalId:N}_{Guid.NewGuid():N}.jpg";
         var targetPath = Path.Combine(imagesDir, fileName);
@@ -315,18 +316,43 @@ public sealed class LocalLeadImageService
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Offene Fotos, deren Wartezeit nach einem Fehlschlag abgelaufen ist.
+    /// </summary>
+    public async Task<List<LocalLeadImage>> GetDueForUploadAsync(DateTime nowUtc)
+    {
+        var pending = await GetPendingUploadAsync();
+
+        return pending
+            .Where(x => SyncBackoff.IsDue(x.NextRetryUtc, nowUtc))
+            .ToList();
+    }
+
     public async Task MarkSyncedAsync(LocalLeadImage image, int serverImageId)
     {
         image.ServerImageId = serverImageId;
         image.SyncStatus = "Synced";
+        image.SyncRetryCount = 0;
+        image.NextRetryUtc = null;
+        image.LastSyncError = null;
 
         var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(image);
 
-        if (File.Exists(image.LocalFilePath))
-        {
-            File.Delete(image.LocalFilePath);
-        }
+        DeleteFileQuietly(image.LocalFilePath);
+    }
+
+    /// <summary>
+    /// Vermerkt einen gescheiterten Upload und setzt die naechste Wartezeit.
+    /// </summary>
+    public async Task MarkSyncFailedAsync(LocalLeadImage image, string error)
+    {
+        image.SyncRetryCount++;
+        image.LastSyncError = error;
+        image.NextRetryUtc = SyncBackoff.GetNextRetryUtc(image.SyncRetryCount, DateTime.UtcNow);
+
+        var db = await _databaseService.GetDatabaseAsync();
+        await db.UpdateAsync(image);
     }
 
     public async Task MarkMissingAsync(LocalLeadImage image)
@@ -335,6 +361,91 @@ public sealed class LocalLeadImageService
 
         var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(image);
+    }
+
+    /// <summary>
+    /// Liest den aktuellen Stand eines Fotos aus der Datenbank.
+    /// </summary>
+    public async Task<LocalLeadImage?> GetAsync(Guid localImageId)
+    {
+        var db = await _databaseService.GetDatabaseAsync();
+
+        return await db.Table<LocalLeadImage>()
+            .FirstOrDefaultAsync(x => x.LocalImageId == localImageId);
+    }
+
+    /// <summary>
+    /// Raeumt Fotodateien und Datensaetze auf, die zu nichts mehr gehoeren.
+    /// </summary>
+    /// <remarks>
+    /// Entfernt werden:
+    /// <list type="bullet">
+    /// <item>Dateien in <c>lead-images</c>, auf die kein Datensatz zeigt - etwa
+    /// nach einem Absturz zwischen Schreiben der Datei und dem Eintrag.</item>
+    /// <item>Datensaetze, deren Lead nicht mehr existiert.</item>
+    /// <item>Datensaetze mit Status <c>Missing</c>: Die Datei ist weg, es gibt
+    /// nichts mehr hochzuladen.</item>
+    /// </list>
+    /// Fotos offener Leads - auch fremder Benutzer auf geteilten Geraeten -
+    /// bleiben unangetastet. Dateien, die juenger als eine Stunde sind, ebenfalls:
+    /// Sie koennten gerade erst geschrieben werden.
+    /// </remarks>
+    /// <returns>Zahl der entfernten Dateien und Datensaetze.</returns>
+    public async Task<int> CleanUpOrphansAsync()
+    {
+        var db = await _databaseService.GetDatabaseAsync();
+        var removed = 0;
+
+        removed += await db.ExecuteAsync(
+            "DELETE FROM LocalLeadImage WHERE SyncStatus = 'Missing' " +
+            "OR LeadLocalId NOT IN (SELECT LocalId FROM LocalLead)");
+
+        var imagesDir = Path.Combine(FileSystem.AppDataDirectory, "lead-images");
+
+        if (!Directory.Exists(imagesDir))
+        {
+            return removed;
+        }
+
+        var knownPaths = (await db.Table<LocalLeadImage>().ToListAsync())
+            .Select(x => x.LocalFilePath)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var cutoffUtc = DateTime.UtcNow.AddHours(-1);
+
+        foreach (var file in Directory.EnumerateFiles(imagesDir))
+        {
+            if (knownPaths.Contains(file) || File.GetLastWriteTimeUtc(file) > cutoffUtc)
+            {
+                continue;
+            }
+
+            if (DeleteFileQuietly(file))
+            {
+                removed++;
+            }
+        }
+
+        return removed;
+    }
+
+    private static bool DeleteFileQuietly(string? path)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                File.Delete(path);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Foto konnte nicht geloescht werden: {ex.Message}");
+        }
+
+        return false;
     }
 
     public async Task CropAsync(
@@ -347,7 +458,7 @@ public sealed class LocalLeadImageService
 #if IOS || MACCATALYST || ANDROID
         if (!File.Exists(image.LocalFilePath))
         {
-            throw new FileNotFoundException("Das Foto wurde lokal nicht gefunden.", image.LocalFilePath);
+            throw new FileNotFoundException(LocalizationService.Current.Get("Photo_FileNotFound"), image.LocalFilePath);
         }
 
         var crop = NormalizeCropBounds(left, top, right, bottom);
@@ -356,11 +467,17 @@ public sealed class LocalLeadImageService
 
         try
         {
+            // Dekodieren, Schneiden und Komprimieren dauern bei einem Kamerafoto
+            // spuerbar. Auf dem UI-Thread stand die Oberflaeche so lange still.
+            var sourcePath = image.LocalFilePath;
+            await Task.Run(() =>
+            {
 #if IOS || MACCATALYST
-            CropWithUIKit(image.LocalFilePath, tempPath, crop.Left, crop.Top, crop.Right, crop.Bottom);
+                CropWithUIKit(sourcePath, tempPath, crop.Left, crop.Top, crop.Right, crop.Bottom);
 #elif ANDROID
-            CropWithAndroidBitmap(image.LocalFilePath, tempPath, crop.Left, crop.Top, crop.Right, crop.Bottom);
+                CropWithAndroidBitmap(sourcePath, tempPath, crop.Left, crop.Top, crop.Right, crop.Bottom);
 #endif
+            });
 
             File.Move(tempPath, image.LocalFilePath, true);
             image.SyncStatus = "Pending";
@@ -441,14 +558,27 @@ public sealed class LocalLeadImageService
         using var buffer = new MemoryStream();
         await sourceStream.CopyToAsync(buffer);
 
-        using var data = NSData.FromArray(buffer.ToArray());
-        using var sourceImage = UIImage.LoadFromData(data)
-            ?? throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
-        using var resizedImage = ResizeForUpload(sourceImage);
-        using var jpegData = resizedImage.AsJPEG((nfloat)UploadJpegQuality)
-            ?? throw new InvalidOperationException("Das Foto konnte nicht als JPEG gespeichert werden.");
+        // Dekodieren und Verkleinern im Hintergrund, nicht auf dem UI-Thread.
+        // Die JPEG-Daten gehen direkt aus NSData in die Datei, ohne weitere
+        // Kopie als Byte-Array.
+        await Task.Run(() =>
+        {
+            using var data = NSData.FromArray(buffer.ToArray());
+            buffer.SetLength(0);
 
-        await File.WriteAllBytesAsync(targetPath, jpegData.ToArray());
+            using var sourceImage = UIImage.LoadFromData(data)
+                ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
+            using var resizedImage = ResizeForUpload(sourceImage);
+            using var jpegData = resizedImage.AsJPEG((nfloat)UploadJpegQuality)
+                ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_EncodeFailed"));
+
+            if (!jpegData.Save(targetPath, true, out var saveError))
+            {
+                throw new InvalidOperationException(
+                    saveError?.LocalizedDescription
+                    ?? LocalizationService.Current.Get("Photo_EncodeFailed"));
+            }
+        });
 #elif ANDROID
         // BitmapFactory und ExifInterface lesen beide von einem Dateipfad, der
         // Aufrufer liefert aber einen Stream. Der Umweg ueber eine temporaere
@@ -462,7 +592,7 @@ public sealed class LocalLeadImageService
                 await sourceStream.CopyToAsync(tempStream);
             }
 
-            WriteResizedAndroidJpeg(sourcePath, targetPath);
+            await Task.Run(() => WriteResizedAndroidJpeg(sourcePath, targetPath));
         }
         finally
         {
@@ -533,9 +663,9 @@ public sealed class LocalLeadImageService
         double bottom)
     {
         using var sourceImage = UIImage.FromFile(sourcePath)
-            ?? throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
         using var sourceCgImage = sourceImage.CGImage
-            ?? throw new InvalidOperationException("Das Foto konnte nicht zugeschnitten werden.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropFailed"));
 
         var cropRect = CreatePixelCropRect(
             (int)sourceCgImage.Width,
@@ -551,7 +681,7 @@ public sealed class LocalLeadImageService
         using var croppedImage = UIImage.FromImage(croppedCgImage, 1, UIImageOrientation.Up);
         using var resizedImage = ResizeForUpload(croppedImage);
         using var jpegData = resizedImage.AsJPEG((nfloat)UploadJpegQuality)
-            ?? throw new InvalidOperationException("Das zugeschnittene Foto konnte nicht gespeichert werden.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
 
         File.WriteAllBytes(targetPath, jpegData.ToArray());
     }
@@ -623,7 +753,7 @@ public sealed class LocalLeadImageService
 
         if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
         {
-            throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+            throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
         }
 
         var options = new AndroidBitmapFactory.Options
@@ -633,7 +763,7 @@ public sealed class LocalLeadImageService
         };
 
         using var decoded = AndroidBitmapFactory.DecodeFile(sourcePath, options)
-            ?? throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
 
         var rotation = ReadExifRotation(sourcePath);
         var scale = CalculateUploadScale(decoded.Width, decoded.Height, rotation);
@@ -663,7 +793,7 @@ public sealed class LocalLeadImageService
             decoded.Width,
             decoded.Height,
             matrix,
-            true) ?? throw new InvalidOperationException("Das Foto konnte nicht verkleinert werden.");
+            true) ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_ResizeFailed"));
 
         WriteAndroidJpeg(prepared, targetPath);
     }
@@ -677,7 +807,7 @@ public sealed class LocalLeadImageService
 
         if (!bitmap.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
         {
-            throw new InvalidOperationException("Das Foto konnte nicht als JPEG gespeichert werden.");
+            throw new InvalidOperationException(LocalizationService.Current.Get("Photo_EncodeFailed"));
         }
     }
 
@@ -739,7 +869,7 @@ public sealed class LocalLeadImageService
         double bottom)
     {
         using var sourceBitmap = AndroidBitmapFactory.DecodeFile(sourcePath)
-            ?? throw new InvalidOperationException("Das Foto konnte nicht als Bild geladen werden.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
 
         var x = Math.Clamp((int)Math.Round(sourceBitmap.Width * left), 0, sourceBitmap.Width - 1);
         var y = Math.Clamp((int)Math.Round(sourceBitmap.Height * top), 0, sourceBitmap.Height - 1);
@@ -749,11 +879,11 @@ public sealed class LocalLeadImageService
         using var croppedBitmap = AndroidBitmap.CreateBitmap(sourceBitmap, x, y, width, height);
         using var output = File.Create(targetPath);
         var jpegFormat = AndroidBitmap.CompressFormat.Jpeg
-            ?? throw new InvalidOperationException("JPEG-Komprimierung ist auf diesem Gerät nicht verfügbar.");
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_JpegUnavailable"));
 
         if (!croppedBitmap.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
         {
-            throw new InvalidOperationException("Das zugeschnittene Foto konnte nicht gespeichert werden.");
+            throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
         }
     }
 #endif

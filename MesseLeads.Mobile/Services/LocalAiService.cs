@@ -10,13 +10,16 @@ public sealed class LocalAiService : ILocalAiService
     private readonly HeuristicBusinessCardService _fallbackService;
     private readonly LocalLlmModelService _modelService;
     private readonly ILocalLlmRuntime _runtime;
+    private readonly LocalLlmOptions _options;
 
     public LocalAiService(
         QwenBusinessCardService qwenService,
         HeuristicBusinessCardService fallbackService,
         LocalLlmModelService modelService,
-        ILocalLlmRuntime runtime)
+        ILocalLlmRuntime runtime,
+        LocalLlmOptions options)
     {
+        _options = options;
         _qwenService = qwenService;
         _fallbackService = fallbackService;
         _modelService = modelService;
@@ -44,9 +47,11 @@ public sealed class LocalAiService : ILocalAiService
         {
             try
             {
-                return await _qwenService.ReadBusinessCardAsync(ocrText, side, cancellationToken);
+                return await _qwenService
+                    .ReadBusinessCardAsync(ocrText, side, cancellationToken)
+                    .WaitAsync(_options.AnalysisTimeout, cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -56,7 +61,10 @@ public sealed class LocalAiService : ILocalAiService
                 var modelState = await _modelService.GetStateAsync(cancellationToken);
                 totalWatch.Stop();
 
-                fallback.Engine = "Lokale Regeln (Qwen-Fehler)";
+                fallback.Engine = LocalizationService.Current.Get(
+                    ex is TimeoutException
+                        ? "Analysis_EngineLocalRulesAfterTimeout"
+                        : "Analysis_EngineLocalRulesAfterAiError");
                 fallback.NativeRuntimeAvailable = true;
                 fallback.UsedFallback = true;
                 fallback.ModelStatus = modelState.StatusText;

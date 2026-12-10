@@ -20,6 +20,7 @@ public partial class HomePage : ContentPage
         base.OnAppearing();
 
         LocalizationService.Current.LanguageChanged += OnLanguageChanged;
+        _viewModel.Attach();
 
         try
         {
@@ -39,6 +40,7 @@ public partial class HomePage : ContentPage
     protected override void OnDisappearing()
     {
         LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
+        _viewModel.Detach();
         base.OnDisappearing();
     }
 

@@ -29,6 +29,9 @@
     <Compile Include="..\MesseLeads.Mobile\Models\SyncRunLog.cs" Link="Models\SyncRunLog.cs" />
     <!-- Haengt nur an System.Security.Cryptography, nicht an MAUI. -->
     <Compile Include="..\MesseLeads.Mobile\Models\OfflineLoginCredential.cs" Link="Models\OfflineLoginCredential.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\OfflineLoginGuard.cs" Link="Models\OfflineLoginGuard.cs" />
+    <!-- Nur SQL-Text, gegen eine echte SQLite-Datenbank geprueft. -->
+    <Compile Include="..\MesseLeads.Mobile\Data\LeadSyncSql.cs" Link="Data\LeadSyncSql.cs" />
     <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->
     <Compile Include="..\MesseLeads.Mobile\Localization\AppLanguage.cs" Link="Localization\AppLanguage.cs" />
     <Compile Include="..\MesseLeads.Mobile\Localization\MasterDataLabels.cs" Link="Localization\MasterDataLabels.cs" />

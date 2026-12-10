@@ -44,7 +44,10 @@ public sealed class AuthSessionService
         await SecureStorage.SetAsync(MustChangePasswordKey, response.MustChangePassword ? "true" : "false");
         await SecureStorage.SetAsync(
             IsAdminKey,
-            IsAdminLogin(response, fallbackDisplayName) ? "true" : "false");
+            // Allein der Server entscheidet ueber Admin-Rechte. Frueher galt
+            // auch jeder als Admin, der "admin" oder "administrator" hiess -
+            // gleich, was der Server meldete.
+            response.IsAdmin ? "true" : "false");
         await SecureStorage.SetAsync(OfflineSessionKey, "false");
     }
 
@@ -164,7 +167,8 @@ public sealed class AuthSessionService
 
     public async Task<string> GetDisplayNameAsync()
     {
-        return await ReadSecureStorageAsync(DisplayNameKey) ?? "Benutzer";
+        return await ReadSecureStorageAsync(DisplayNameKey)
+               ?? LocalizationService.Current.Get("Common_User");
     }
 
     public async Task<int?> GetUserIdAsync()
@@ -264,26 +268,6 @@ public sealed class AuthSessionService
         RemoveSecureStorage(MustChangePasswordKey);
         RemoveSecureStorage(IsAdminKey);
         RemoveSecureStorage(OfflineSessionKey);
-    }
-
-    private static bool IsAdminLogin(
-        MobileLoginResponse response,
-        string fallbackDisplayName)
-    {
-        return response.IsAdmin ||
-               IsAdminRole(fallbackDisplayName);
-    }
-
-    private static bool IsAdminRole(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        var normalized = value.Trim();
-        return string.Equals(normalized, "admin", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(normalized, "administrator", StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task<string?> ReadSecureStorageAsync(string key)

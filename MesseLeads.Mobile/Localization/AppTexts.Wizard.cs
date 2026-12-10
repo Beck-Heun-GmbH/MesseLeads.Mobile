@@ -67,6 +67,21 @@ public static partial class AppTexts
             "The selection areas are not on this device yet."),
 
         ["Photo_Title"] = ("Visitenkarte", "Business card"),
+        ["Photo_FileNotFound"] = (
+            "Das Foto wurde lokal nicht gefunden.",
+            "The photo was not found on this device."),
+        ["Photo_DecodeFailed"] = (
+            "Das Foto konnte nicht als Bild geladen werden.",
+            "The photo could not be loaded as an image."),
+        ["Photo_EncodeFailed"] = (
+            "Das Foto konnte nicht als JPEG gespeichert werden.",
+            "The photo could not be saved as JPEG."),
+        ["Photo_CropSaveFailed"] = (
+            "Das zugeschnittene Foto konnte nicht gespeichert werden.",
+            "The cropped photo could not be saved."),
+        ["Photo_ResizeFailed"] = (
+            "Das Foto konnte nicht verkleinert werden.",
+            "The photo could not be resized."),
         ["Photo_OpenCamera"] = ("📷  Kamera öffnen", "📷  Open camera"),
         ["Photo_ChooseFromGallery"] = ("🖼  Bild aus Galerie auswählen", "🖼  Choose image from gallery"),
         ["Photo_NoneTaken"] = ("Noch kein Foto aufgenommen.", "No photo taken yet."),
@@ -262,6 +277,12 @@ public static partial class AppTexts
         ["Analysis_EngineLocalRules"] = (
             "Lokale Regeln (Runtime nicht verfügbar)",
             "Local rules (runtime unavailable)"),
+        ["Analysis_EngineLocalRulesAfterAiError"] = (
+            "Lokale Regeln (KI-Fehler)",
+            "Local rules (AI error)"),
+        ["Analysis_EngineLocalRulesAfterTimeout"] = (
+            "Lokale Regeln (KI zu langsam)",
+            "Local rules (AI too slow)"),
         ["Analysis_AiErrorFormat"] = ("KI-Fehler: {0}", "AI error: {0}"),
         ["Analysis_RuntimeStatusUnknown"] = (
             "Runtime-Status konnte nicht ermittelt werden.",

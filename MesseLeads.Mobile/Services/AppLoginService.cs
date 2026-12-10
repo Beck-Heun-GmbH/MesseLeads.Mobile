@@ -118,6 +118,13 @@ public sealed class AppLoginService
                 new LoginAttempt(
                     LoginOutcome.OfflineUnavailable,
                     Texts.Get("Login_OfflineUnavailable")),
+            OfflineLoginResult.LockedOut =>
+                new LoginAttempt(
+                    LoginOutcome.Rejected,
+                    Texts.Format(
+                        "Login_OfflineLockedFormat",
+                        Math.Max(1, (int)Math.Ceiling(
+                            (_offlineLoginService.LastLockout ?? TimeSpan.Zero).TotalMinutes)))),
             _ => new LoginAttempt(LoginOutcome.Rejected, Texts.Get("Login_OfflineWrongCredentials"))
         };
     }
@@ -141,10 +148,14 @@ public sealed class AppLoginService
                 Texts.Get("Biometric_Unavailable"));
         }
 
+        // Ohne Geraete-Token keine Anmeldung per Biometrie - auch nicht offline.
+        // Vorher genuegte dort der Offline-Nachweis, den jede Anmeldung mit
+        // Passwort anlegt. Damit liess sich die App per Fingerabdruck oder
+        // Gesicht oeffnen, obwohl die biometrische Anmeldung nie eingeschaltet
+        // oder ihr Token abgelaufen war.
         var deviceToken = await _deviceTokenStore.GetTokenAsync();
-        var hasOfflineCredential = await _offlineLoginService.GetAsync() is not null;
 
-        if (deviceToken is null && !hasOfflineCredential)
+        if (deviceToken is null)
         {
             return new LoginAttempt(
                 LoginOutcome.NotConfigured,
@@ -158,7 +169,6 @@ public sealed class AppLoginService
             return new LoginAttempt(LoginOutcome.BiometricFailed);
         }
 
-        if (deviceToken is not null)
         {
             var response = await _authClient.RefreshAsync(deviceToken, cancellationToken);
 
@@ -176,7 +186,12 @@ public sealed class AppLoginService
 
             if (!response.NetworkUnavailable)
             {
+                // Widerrufen, Benutzer gesperrt oder Passwort geaendert: Dann
+                // darf auch der Offline-Nachweis nicht mehr gelten. Er traegt
+                // womoeglich ein Passwort, das am Server nicht mehr gilt, oder
+                // gehoert einem Konto, das gar nicht mehr hinein soll.
                 _deviceTokenStore.Clear();
+                _offlineLoginService.Clear();
 
                 return new LoginAttempt(
                     LoginOutcome.Rejected,

@@ -21,6 +21,12 @@ public static partial class AppTexts
         ["Common_Loading"] = ("Wird geladen...", "Loading..."),
         ["Common_SelectImage"] = ("Bild auswählen", "Choose an image"),
         ["Common_User"] = ("Benutzer", "User"),
+        ["Common_ServerResponseUnreadable"] = (
+            "Die Serverantwort konnte nicht gelesen werden.",
+            "The server response could not be read."),
+        ["Common_ServerResponseInvalid"] = (
+            "Die Serverantwort hatte ein ungültiges Format.",
+            "The server response had an invalid format."),
         ["Common_SessionExpired"] = (
             "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
             "Your session has expired. Please sign in again."),

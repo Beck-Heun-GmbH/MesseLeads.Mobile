@@ -1244,18 +1244,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             result.OcrDurationMs = ocrWatch.ElapsedMilliseconds;
             ApplyAiDiagnostics(result);
 
-            FirstName = result.FirstName ?? FirstName;
-            LastName = result.LastName ?? LastName;
-            Company = result.Company ?? Company;
-            JobTitle = result.JobTitle ?? JobTitle;
-            Email = result.Email ?? Email;
-            Phone = result.Phone ?? Phone;
-            Mobile = result.Mobile ?? Mobile;
-            Website = result.Website ?? Website;
-            Street = result.Street ?? Street;
-            ZipCode = result.ZipCode ?? ZipCode;
-            City = result.City ?? City;
-            Country = result.Country ?? Country;
+            ApplyAnalysisResult(result);
 
             AiStatusText = Texts.Format("Analysis_DoneFormat", result.Engine);
             ImageStatusText = Texts.Get("Analysis_PhotoDone");
@@ -1289,6 +1278,60 @@ public partial class LeadWizardViewModel : BaseViewModel
             IsBusy = false;
             UpdateStep();
         }
+    }
+
+    /// <summary>
+    /// Was die letzte Auswertung in welches Feld geschrieben hat.
+    /// </summary>
+    private readonly Dictionary<string, string> _analysisValues = [];
+
+    /// <summary>
+    /// Uebernimmt das Ergebnis einer Kartenauswertung in die Felder.
+    /// </summary>
+    /// <remarks>
+    /// Frueher ueberschrieb jede Auswertung alles, was sie fand - auch Felder,
+    /// die der Benutzer gerade korrigiert hatte. Die lokalen Regeln setzen
+    /// ausserdem immer "Deutschland", eine erneute Analyse warf also auch ein
+    /// bewusst gewaehltes Land weg.
+    ///
+    /// Jetzt fuellt sie leere Felder und ersetzt nur, was eine fruehere
+    /// Auswertung eingetragen hat und seitdem unveraendert ist. Was der
+    /// Benutzer selbst eingegeben oder geaendert hat, bleibt stehen.
+    /// </remarks>
+    private void ApplyAnalysisResult(BusinessCardAiResult result)
+    {
+        FirstName = MergeAnalysed(nameof(FirstName), FirstName, result.FirstName);
+        LastName = MergeAnalysed(nameof(LastName), LastName, result.LastName);
+        Company = MergeAnalysed(nameof(Company), Company, result.Company);
+        JobTitle = MergeAnalysed(nameof(JobTitle), JobTitle, result.JobTitle);
+        Email = MergeAnalysed(nameof(Email), Email, result.Email);
+        Phone = MergeAnalysed(nameof(Phone), Phone, result.Phone);
+        Mobile = MergeAnalysed(nameof(Mobile), Mobile, result.Mobile);
+        Website = MergeAnalysed(nameof(Website), Website, result.Website);
+        Street = MergeAnalysed(nameof(Street), Street, result.Street);
+        ZipCode = MergeAnalysed(nameof(ZipCode), ZipCode, result.ZipCode);
+        City = MergeAnalysed(nameof(City), City, result.City);
+        Country = MergeAnalysed(nameof(Country), Country, result.Country);
+    }
+
+    private string? MergeAnalysed(string field, string? current, string? analysed)
+    {
+        if (string.IsNullOrWhiteSpace(analysed))
+        {
+            return current;
+        }
+
+        var replaceable = string.IsNullOrWhiteSpace(current) ||
+                          (_analysisValues.TryGetValue(field, out var previous) &&
+                           string.Equals(previous, current, StringComparison.Ordinal));
+
+        if (!replaceable)
+        {
+            return current;
+        }
+
+        _analysisValues[field] = analysed;
+        return analysed;
     }
 
     private async Task MoveAfterFailedAutomaticBusinessCardAnalysisAsync(bool shouldMove)
@@ -1341,18 +1384,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             var result = await _localAiService.ReadBusinessCardAsync(inputText);
             ApplyAiDiagnostics(result);
 
-            FirstName = result.FirstName ?? FirstName;
-            LastName = result.LastName ?? LastName;
-            Company = result.Company ?? Company;
-            JobTitle = result.JobTitle ?? JobTitle;
-            Email = result.Email ?? Email;
-            Phone = result.Phone ?? Phone;
-            Mobile = result.Mobile ?? Mobile;
-            Website = result.Website ?? Website;
-            Street = result.Street ?? Street;
-            ZipCode = result.ZipCode ?? ZipCode;
-            City = result.City ?? City;
-            Country = result.Country ?? Country;
+            ApplyAnalysisResult(result);
 
             AiStatusText = Texts.Format("Analysis_FieldsAppliedFormat", result.Engine);
 
@@ -1489,6 +1521,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                 return;
             }
 
+            // Wie bei der Rueckseite: Eine neue Aufnahme ersetzt die vorige.
+            // Sonst gingen alle Versuche hoch und im Portal hingen mehrere
+            // Vorderseiten derselben Karte am Lead.
+            await _imageService.DeleteOtherPendingAsync(
+                Lead.LocalId,
+                LocalLeadImageService.BusinessCardImageType,
+                image.LocalImageId);
+
             await MoveToCropImageStepAsync(image);
         }
         catch (Exception ex)
@@ -1521,6 +1561,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                 return;
             }
 
+            // Wie bei der Rueckseite: Eine neue Aufnahme ersetzt die vorige.
+            // Sonst gingen alle Versuche hoch und im Portal hingen mehrere
+            // Vorderseiten derselben Karte am Lead.
+            await _imageService.DeleteOtherPendingAsync(
+                Lead.LocalId,
+                LocalLeadImageService.BusinessCardImageType,
+                image.LocalImageId);
+
             await MoveToCropImageStepAsync(image);
         }
         catch (Exception ex)
@@ -1543,10 +1591,9 @@ public partial class LeadWizardViewModel : BaseViewModel
     /// Nimmt die Rueckseite der Visitenkarte auf.
     /// </summary>
     /// <remarks>
-    /// Das Bild wird gesichert, zugeschnitten und mit dem Lead uebertragen -
-    /// ausgewertet wird es nicht. Es fuellt also kein Feld und ueberschreibt
-    /// keines. Wer die Angaben von der Rueckseite braucht, liest sie im Portal
-    /// am Lead ab.
+    /// Das Bild wird gesichert, zugeschnitten und mit dem Lead uebertragen.
+    /// Ein QR- oder Barcode darauf - oder ersatzweise der gelesene Text - fuellt
+    /// nur Felder, die noch leer sind; was schon dasteht, bleibt unangetastet.
     ///
     /// Die Quelle richtet sich nach dem Startmodus: Wer ueber die Galerie
     /// eingestiegen ist, hat auf diesem Geraet in der Regel keine brauchbare
@@ -2350,8 +2397,13 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         if (RequiredFields is not { } fields)
         {
-            RequiredFieldsError = Texts.Get("Wizard_RequiredFieldsUnavailable");
-            return false;
+            // Noch nie ein Regelstand vom Server angekommen - typischerweise der
+            // erste Einsatz ohne Netz am Stand. Den Lead dort nicht
+            // abschliessen zu koennen, half niemandem. Er wird gespeichert und
+            // vor dem Upload trotzdem geprueft: Der Sync holt die Regeln und
+            // laesst keinen ungeprueften Lead raus. Fehlt etwas, steht der Lead
+            // mit Hinweis in den Entwuerfen.
+            return true;
         }
 
         var missing = fields.FindMissing(lead);

@@ -26,6 +26,9 @@ public static partial class AppTexts
         ["Login_FailedFormat"] = (
             "Login konnte nicht ausgeführt werden: {0}",
             "Sign-in could not be completed: {0}"),
+        ["Login_FailedHttpFormat"] = (
+            "Login fehlgeschlagen. HTTP {0}.",
+            "Sign-in failed. HTTP {0}."),
         ["Login_ServerUnreachable"] = (
             "Der Server ist nicht erreichbar.",
             "The server cannot be reached."),
@@ -47,6 +50,9 @@ public static partial class AppTexts
             "Die erste Anmeldung braucht eine Internetverbindung.",
             "The server cannot be reached, and nobody has signed in on this device yet. " +
             "The first sign-in needs an internet connection."),
+        ["Login_OfflineLockedFormat"] = (
+            "Zu viele Fehlversuche ohne Verbindung. Bitte in {0} Minute(n) erneut versuchen oder mit Internetverbindung anmelden.",
+            "Too many failed attempts without a connection. Please try again in {0} minute(s) or sign in with an internet connection."),
         ["Login_OfflineWrongCredentials"] = (
             "Der Server ist nicht erreichbar. Benutzername oder Passwort stimmen nicht mit der letzten Anmeldung auf diesem Gerät überein.",
             "The server cannot be reached. The user name or password does not match the last sign-in on this device."),
@@ -133,6 +139,15 @@ public static partial class AppTexts
         ["Password_Mismatch"] = (
             "Die eingegebenen Passwörter stimmen nicht überein.",
             "The passwords you entered do not match."),
+        ["Password_EdgeWhitespace"] = (
+            "Das Passwort darf nicht mit einem Leerzeichen beginnen oder enden.",
+            "The password must not begin or end with a space."),
+        ["Password_NeedsConnection"] = (
+            "Zum Ändern des Passworts ist eine Internetverbindung nötig.",
+            "Changing the password requires an internet connection."),
+        ["Password_ChangeFailedHttpFormat"] = (
+            "Das Passwort konnte nicht geändert werden. HTTP {0}.",
+            "The password could not be changed. HTTP {0}."),
         ["Password_ChangeFailed"] = (
             "Das Passwort konnte nicht geändert werden.",
             "The password could not be changed."),

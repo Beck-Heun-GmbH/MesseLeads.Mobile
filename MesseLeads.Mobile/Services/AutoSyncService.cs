@@ -211,10 +211,10 @@ public sealed class AutoSyncService : IDisposable
             return true;
         }
 
-        // Leads koennen durch sein, waehrend ihre Fotos noch offen sind.
-        var counts = await _localLeadService.CountPendingAsync();
-
-        return counts.Images > 0;
+        // Leads koennen durch sein, waehrend ihre Fotos noch offen sind. Nur
+        // Fotos, deren Wartezeit abgelaufen ist - sonst loeste ein Foto, das
+        // der Server dauerhaft ablehnt, alle zwei Minuten einen Lauf aus.
+        return await _localLeadService.CountDueImagesAsync(DateTime.UtcNow) > 0;
     }
 
     public void Dispose()

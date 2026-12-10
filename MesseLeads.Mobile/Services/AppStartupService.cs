@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -15,6 +15,7 @@ public sealed class AppStartupService
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly AutoSyncService _autoSyncService;
     private readonly AppLoginService _loginService;
+    private readonly OfflineLoginService _offlineLoginService;
 
     public AppStartupService(
         AuthSessionService sessionService,
@@ -22,8 +23,10 @@ public sealed class AppStartupService
         LookupSyncService lookupSyncService,
         TradeFairSelectionService tradeFairSelectionService,
         AutoSyncService autoSyncService,
-        AppLoginService loginService)
+        AppLoginService loginService,
+        OfflineLoginService offlineLoginService)
     {
+        _offlineLoginService = offlineLoginService;
         _sessionService = sessionService;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
@@ -34,6 +37,8 @@ public sealed class AppStartupService
 
     public async Task StartAsync()
     {
+        await ObserveClockSafelyAsync();
+
         if (!await TrackSessionExpiryAsync())
         {
             _sessionService.EndSession();
@@ -109,6 +114,8 @@ public sealed class AppStartupService
     /// </remarks>
     public async Task HandleResumeAsync()
     {
+        await ObserveClockSafelyAsync();
+
         if (!await TrackSessionExpiryAsync())
         {
             await EndExpiredSessionAsync();
@@ -118,6 +125,25 @@ public sealed class AppStartupService
         await TryRestoreServerSessionSafelyAsync();
         await RefreshLookupsOnResumeAsync();
         StartAutoSyncSafely();
+    }
+
+    /// <summary>
+    /// Haelt fest, wie spaet es schon einmal war.
+    /// </summary>
+    /// <remarks>
+    /// Damit verlaengert eine zurueckgestellte Geraeteuhr die Offline-Frist
+    /// nicht (siehe <see cref="Models.OfflineLoginGuard"/>).
+    /// </remarks>
+    private async Task ObserveClockSafelyAsync()
+    {
+        try
+        {
+            await _offlineLoginService.ObserveClockAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Uhrzeit konnte nicht vermerkt werden: " + ex);
+        }
     }
 
     /// <summary>

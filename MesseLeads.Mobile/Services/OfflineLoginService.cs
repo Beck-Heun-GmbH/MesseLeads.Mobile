@@ -19,7 +19,10 @@ public enum OfflineLoginResult
     Expired,
 
     /// <summary>Benutzername oder Passwort passen nicht zum Nachweis.</summary>
-    WrongCredentials
+    WrongCredentials,
+
+    /// <summary>Zu viele Fehlversuche; die Offline-Anmeldung ist kurz gesperrt.</summary>
+    LockedOut
 }
 
 /// <summary>
@@ -35,6 +38,10 @@ public enum OfflineLoginResult
 public sealed class OfflineLoginService
 {
     private const string CredentialKey = "offline_login";
+    private const string GuardKey = "offline_login_guard";
+
+    /// <summary>Restdauer der Sperre nach dem letzten <see cref="VerifyAsync"/>.</summary>
+    public TimeSpan? LastLockout { get; private set; }
 
     public async Task<OfflineLoginCredential?> GetAsync()
     {
@@ -72,6 +79,7 @@ public sealed class OfflineLoginService
             DateTime.UtcNow);
 
         await WriteAsync(credential);
+        await ResetGuardAsync();
     }
 
     /// <summary>
@@ -99,26 +107,70 @@ public sealed class OfflineLoginService
             Hash = credential.Hash,
             LastOnlineLoginUtc = DateTime.UtcNow
         });
+
+        await ResetGuardAsync();
+    }
+
+    /// <summary>
+    /// Merkt sich die aktuelle Uhrzeit als spaeteste gesehene.
+    /// </summary>
+    /// <remarks>
+    /// Beim Start und beim Zurueckkehren der App aufrufen. Je oefter die App
+    /// die Zeit sieht, desto weniger bringt es, die Uhr zurueckzustellen.
+    /// </remarks>
+    public async Task ObserveClockAsync()
+    {
+        var guard = await ReadGuardAsync();
+        var before = guard.LastSeenUtc;
+        guard.Observe(DateTime.UtcNow);
+
+        if (guard.LastSeenUtc != before)
+        {
+            await WriteGuardAsync(guard);
+        }
     }
 
     public async Task<(OfflineLoginResult Result, OfflineLoginCredential? Credential)> VerifyAsync(
         string userName,
         string password)
     {
+        LastLockout = null;
+
         if (await GetAsync() is not { } credential)
         {
             return (OfflineLoginResult.NoCredential, null);
         }
 
+        var nowUtc = DateTime.UtcNow;
+        var guard = await ReadGuardAsync();
+
+        // Gesperrt wird vor der Passwortpruefung: Waehrend der Sperre soll
+        // auch ein Treffer nichts verraten.
+        if (guard.IsLockedAt(nowUtc))
+        {
+            LastLockout = guard.RemainingLockout(nowUtc);
+            return (OfflineLoginResult.LockedOut, null);
+        }
+
         if (!credential.Matches(userName, password))
         {
-            return (OfflineLoginResult.WrongCredentials, null);
+            guard.RegisterFailure(nowUtc);
+            await WriteGuardAsync(guard);
+            LastLockout = guard.RemainingLockout(nowUtc);
+
+            return (LastLockout is null
+                ? OfflineLoginResult.WrongCredentials
+                : OfflineLoginResult.LockedOut, null);
         }
+
+        guard.RegisterSuccess(nowUtc);
+        await WriteGuardAsync(guard);
 
         // Die Frist erst nach dem Passwort pruefen: Sonst verraet die Meldung
         // "Offline-Frist abgelaufen" auch dem Falschen, dass hier jemand
-        // angemeldet war.
-        return credential.IsExpiredAt(DateTime.UtcNow)
+        // angemeldet war. Gerechnet wird mit der spaetesten je gesehenen Zeit,
+        // damit eine zurueckgestellte Uhr die Frist nicht verlaengert.
+        return credential.IsExpiredAt(guard.EffectiveNow(nowUtc))
             ? (OfflineLoginResult.Expired, null)
             : (OfflineLoginResult.Success, credential);
     }
@@ -137,7 +189,12 @@ public sealed class OfflineLoginService
             return (OfflineLoginResult.NoCredential, null);
         }
 
-        return credential.IsExpiredAt(DateTime.UtcNow)
+        var nowUtc = DateTime.UtcNow;
+        var guard = await ReadGuardAsync();
+        guard.Observe(nowUtc);
+        await WriteGuardAsync(guard);
+
+        return credential.IsExpiredAt(guard.EffectiveNow(nowUtc))
             ? (OfflineLoginResult.Expired, null)
             : (OfflineLoginResult.Success, credential);
     }
@@ -147,11 +204,48 @@ public sealed class OfflineLoginService
         try
         {
             SecureStorage.Remove(CredentialKey);
+            SecureStorage.Remove(GuardKey);
         }
         catch (Exception ex)
         {
             Debug.WriteLine("Offline-Nachweis konnte nicht entfernt werden: " + ex);
         }
+    }
+
+    private static async Task<OfflineLoginGuard> ReadGuardAsync()
+    {
+        try
+        {
+            var raw = await SecureStorage.GetAsync(GuardKey);
+
+            return string.IsNullOrWhiteSpace(raw)
+                ? new OfflineLoginGuard()
+                : JsonSerializer.Deserialize<OfflineLoginGuard>(raw) ?? new OfflineLoginGuard();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Offline-Sperre konnte nicht gelesen werden: " + ex);
+            return new OfflineLoginGuard();
+        }
+    }
+
+    private static async Task WriteGuardAsync(OfflineLoginGuard guard)
+    {
+        try
+        {
+            await SecureStorage.SetAsync(GuardKey, JsonSerializer.Serialize(guard));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Offline-Sperre konnte nicht gespeichert werden: " + ex);
+        }
+    }
+
+    private static async Task ResetGuardAsync()
+    {
+        var guard = await ReadGuardAsync();
+        guard.ResetAfterOnlineLogin(DateTime.UtcNow);
+        await WriteGuardAsync(guard);
     }
 
     private static async Task WriteAsync(OfflineLoginCredential credential)

@@ -58,9 +58,22 @@ public sealed class LookupSyncService
 
         var db = await _database.GetDatabaseAsync();
 
+        // Die Messen liegen in derselben Tabelle, kommen aber ueber einen
+        // eigenen Abruf (TradeFairSelectionService). Liefert dieser Abruf keine
+        // mit, duerfen sie hier nicht mit weggeloescht werden - sonst waere die
+        // Messeliste ohne Netz danach leer.
+        var includesTradeFairs = items.Any(x => x.Group == TradeFairGroup);
+
         await db.RunInTransactionAsync(connection =>
         {
-            connection.DeleteAll<LocalLookupItem>();
+            if (includesTradeFairs)
+            {
+                connection.DeleteAll<LocalLookupItem>();
+            }
+            else
+            {
+                connection.Execute("DELETE FROM LocalLookupItem WHERE [Group] <> ?", TradeFairGroup);
+            }
 
             foreach (var item in items)
             {

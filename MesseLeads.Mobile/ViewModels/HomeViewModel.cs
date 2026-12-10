@@ -88,7 +88,27 @@ public partial class HomeViewModel : BaseViewModel
         SyncButtonText = Texts.Get("Menu_Sync");
         TradeFairHeaderText = Texts.Format("Home_TradeFairHeaderFormat", Texts.Get("TradeFair_Select"));
         Title = Texts.Get("App_Name");
+    }
+
+    /// <summary>
+    /// Meldet die Startseite fuer Speichermeldungen an, solange sie sichtbar ist.
+    /// </summary>
+    /// <remarks>
+    /// Frueher geschah das im Konstruktor, ohne je wieder abzumelden. Das
+    /// statische Ereignis hielt so jedes je erzeugte ViewModel am Leben, und
+    /// nach einem erneuten Anmelden luden mehrere davon bei jeder Meldung die
+    /// Startseite nach. Was eintrifft, waehrend die Seite nicht sichtbar ist,
+    /// holt <see cref="LoadAsync"/> beim naechsten Erscheinen ab.
+    /// </remarks>
+    public void Attach()
+    {
+        LeadSaveNotificationState.Published -= OnSaveNotificationPublished;
         LeadSaveNotificationState.Published += OnSaveNotificationPublished;
+    }
+
+    public void Detach()
+    {
+        LeadSaveNotificationState.Published -= OnSaveNotificationPublished;
     }
 
     /// <summary>
@@ -270,6 +290,8 @@ public partial class HomeViewModel : BaseViewModel
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
+            // Angezeigt ist sie jetzt; beim naechsten Laden nicht noch einmal.
+            LeadSaveNotificationState.Consume();
             ShowSaveNotification(notification);
             _ = LoadAsync();
         });

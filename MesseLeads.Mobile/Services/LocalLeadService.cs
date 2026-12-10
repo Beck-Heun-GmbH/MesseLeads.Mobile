@@ -132,6 +132,28 @@ public sealed class LocalLeadService
 
     public async Task SaveAsync(LocalLead lead)
     {
+        var db = await _databaseService.GetDatabaseAsync();
+
+        // Der Synchronisationslauf schreibt seinen Stand direkt in die
+        // Datenbank (siehe MarkSyncedAsync). Das Objekt, das der Wizard in der
+        // Hand haelt, kennt ihn nicht: Ohne diesen Abgleich setzte das naechste
+        // Speichern einen gerade hochgeladenen Lead auf "PendingUpload" ohne
+        // Server-Kennung zurueck, und er ginge ein zweites Mal raus.
+        var stored = await db.Table<LocalLead>()
+            .FirstOrDefaultAsync(x => x.LocalId == lead.LocalId);
+
+        if (stored is not null)
+        {
+            lead.ServerId ??= stored.ServerId;
+            lead.LastSyncedUtc = stored.LastSyncedUtc ?? lead.LastSyncedUtc;
+
+            if (stored.SyncStatus is "Synced" or "PendingUpdate" &&
+                lead.SyncStatus is "PendingUpload" or "Synced")
+            {
+                lead.SyncStatus = stored.SyncStatus;
+            }
+        }
+
         lead.UpdatedUtc = DateTime.UtcNow;
 
         if (lead.SyncStatus == "Synced")
@@ -144,7 +166,6 @@ public sealed class LocalLeadService
         // waere die falsche Antwort.
         lead.NextRetryUtc = null;
 
-        var db = await _databaseService.GetDatabaseAsync();
         await db.UpdateAsync(lead);
     }
 
@@ -202,29 +223,71 @@ public sealed class LocalLeadService
             .ToList();
     }
 
+    /// <summary>
+    /// Vermerkt einen erfolgreichen Upload.
+    /// </summary>
+    /// <remarks>
+    /// Schreibt nur die Spalten, die der Synchronisation gehoeren - nicht die
+    /// ganze Zeile. Der Lauf haelt den Lead seit seinem Start im Speicher;
+    /// speicherte der Benutzer in der Zwischenzeit eine Aenderung, haette das
+    /// Zurueckschreiben der alten Zeile sie still ueberschrieben und den Lead
+    /// trotzdem als "Synced" gefuehrt.
+    ///
+    /// Hat sich der Lead seit dem Lesen geaendert (<c>UpdatedUtc</c> weicht ab),
+    /// ging ein veralteter Stand raus. Er bleibt dann als "PendingUpdate" offen,
+    /// und der naechste Lauf liefert die Aenderung nach.
+    /// </remarks>
     public async Task MarkSyncedAsync(LocalLead lead, int serverId)
     {
+        var nowUtc = DateTime.UtcNow;
+        var db = await _databaseService.GetDatabaseAsync();
+
+        await db.ExecuteAsync(
+            LeadSyncSql.MarkSynced,
+            serverId,
+            lead.UpdatedUtc,
+            nowUtc,
+            lead.TradeFairKey,
+            lead.TradeFair,
+            lead.LocalId);
+
+        var stored = await db.Table<LocalLead>()
+            .FirstOrDefaultAsync(x => x.LocalId == lead.LocalId);
+
         lead.ServerId = serverId;
-        lead.SyncStatus = "Synced";
         lead.LastSyncError = null;
-        lead.LastSyncedUtc = DateTime.UtcNow;
-        lead.UpdatedUtc = DateTime.UtcNow;
+        lead.LastSyncedUtc = nowUtc;
         lead.NextRetryUtc = null;
         lead.SyncRetryCount = 0;
-
-        var db = await _databaseService.GetDatabaseAsync();
-        await db.UpdateAsync(lead);
+        lead.SyncStatus = stored?.SyncStatus ?? "Synced";
     }
 
+    /// <summary>
+    /// Vermerkt einen gescheiterten Upload.
+    /// </summary>
+    /// <remarks>
+    /// Wie <see cref="MarkSyncedAsync"/> nur die Sync-Spalten, damit eine
+    /// zwischenzeitliche Aenderung des Benutzers erhalten bleibt. Hat er den
+    /// Lead in der Zwischenzeit angefasst, beginnt die Wartezeit nicht neu -
+    /// er hat womoeglich genau den Fehler behoben.
+    /// </remarks>
     public async Task MarkSyncFailedAsync(LocalLead lead, string error)
     {
-        lead.SyncRetryCount++;
-        lead.LastSyncError = error;
-        lead.UpdatedUtc = DateTime.UtcNow;
-        lead.NextRetryUtc = SyncBackoff.GetNextRetryUtc(lead.SyncRetryCount, DateTime.UtcNow);
-
+        var retryCount = lead.SyncRetryCount + 1;
+        var nextRetryUtc = SyncBackoff.GetNextRetryUtc(retryCount, DateTime.UtcNow);
         var db = await _databaseService.GetDatabaseAsync();
-        await db.UpdateAsync(lead);
+
+        await db.ExecuteAsync(
+            LeadSyncSql.MarkSyncFailed,
+            retryCount,
+            error,
+            lead.UpdatedUtc,
+            nextRetryUtc,
+            lead.LocalId);
+
+        lead.SyncRetryCount = retryCount;
+        lead.LastSyncError = error;
+        lead.NextRetryUtc = nextRetryUtc;
     }
 
     public async Task<int> CountDraftsAsync()
@@ -312,6 +375,41 @@ public sealed class LocalLeadService
             ownerKey);
 
         return new PendingUploadCounts(pendingLeads, pendingImages);
+    }
+
+    /// <summary>
+    /// Zahl der offenen Fotos des Benutzers, die ein automatischer Lauf jetzt
+    /// abholen wuerde.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Abgrenzung wie in <see cref="CountPendingAsync"/>, zusaetzlich
+    /// ohne Fotos, deren Wartezeit nach einem Fehlschlag noch laeuft.
+    /// </remarks>
+    public async Task<int> CountDueImagesAsync(DateTime nowUtc)
+    {
+        var ownerKey = await _authSessionService.GetOwnerKeyAsync();
+
+        if (ownerKey is null)
+        {
+            return 0;
+        }
+
+        var db = await _databaseService.GetDatabaseAsync();
+
+        return await db.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM LocalLeadImage AS i
+            INNER JOIN LocalLead AS l ON l.LocalId = i.LeadLocalId
+            WHERE i.SyncStatus = 'Pending'
+              AND (i.NextRetryUtc IS NULL OR i.NextRetryUtc <= ?)
+              AND l.OwnerKey = ?
+              AND (l.SyncStatus = 'PendingUpload'
+                   OR l.SyncStatus = 'PendingUpdate'
+                   OR l.ServerId IS NOT NULL)
+            """,
+            nowUtc,
+            ownerKey);
     }
 
     /// <summary>

@@ -131,7 +131,7 @@ public sealed class MobileAuthClient
                    ?? new MobileDeviceTokenResponse
                    {
                        Success = false,
-                       Error = "Die Serverantwort konnte nicht gelesen werden."
+                       Error = LocalizationService.Current.Get("Common_ServerResponseUnreadable")
                    };
         }
         catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
@@ -147,7 +147,7 @@ public sealed class MobileAuthClient
             return new MobileDeviceTokenResponse
             {
                 Success = false,
-                Error = "Die Serverantwort hatte ein ungültiges Format."
+                Error = LocalizationService.Current.Get("Common_ServerResponseInvalid")
             };
         }
     }
@@ -203,7 +203,7 @@ public sealed class MobileAuthClient
             return new MobileChangePasswordResponse
             {
                 Success = false,
-                Error = "Die Anmeldung ist nicht mehr gültig. Bitte erneut anmelden."
+                Error = LocalizationService.Current.Get("Common_SessionExpired")
             };
         }
 
@@ -219,11 +219,29 @@ public sealed class MobileAuthClient
             newPassword
         });
 
-        using var response = await _httpClient.SendAsync(
-            request,
-            cancellationToken);
+        HttpResponseMessage response;
+        string raw;
 
-        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        try
+        {
+            response = await _httpClient.SendAsync(
+                request,
+                cancellationToken);
+
+            raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
+        {
+            // Ohne Abfangen kam hier die rohe Ausnahme der Netzwerkschicht
+            // beim Benutzer an.
+            return new MobileChangePasswordResponse
+            {
+                Success = false,
+                Error = LocalizationService.Current.Get("Password_NeedsConnection")
+            };
+        }
+
+        using var responseScope = response;
 
         if (!response.IsSuccessStatusCode)
         {
@@ -232,7 +250,7 @@ public sealed class MobileAuthClient
                 Success = false,
                 Error = ReadServerError(
                     raw,
-                    $"Das Passwort konnte nicht geändert werden. HTTP {(int)response.StatusCode}.")
+                    LocalizationService.Current.Format("Password_ChangeFailedHttpFormat", (int)response.StatusCode))
             };
         }
 
@@ -244,7 +262,7 @@ public sealed class MobileAuthClient
                    ?? new MobileChangePasswordResponse
                    {
                        Success = false,
-                       Error = "Die Serverantwort konnte nicht gelesen werden."
+                       Error = LocalizationService.Current.Get("Common_ServerResponseUnreadable")
                    };
         }
         catch (JsonException)
@@ -252,7 +270,7 @@ public sealed class MobileAuthClient
             return new MobileChangePasswordResponse
             {
                 Success = false,
-                Error = "Die Serverantwort hatte ein ungültiges Format."
+                Error = LocalizationService.Current.Get("Common_ServerResponseInvalid")
             };
         }
     }
@@ -313,7 +331,7 @@ public sealed class MobileAuthClient
                     Success = false,
                     Error = ReadServerError(
                         raw,
-                        $"Login fehlgeschlagen. HTTP {(int)response.StatusCode}.")
+                        LocalizationService.Current.Format("Login_FailedHttpFormat", (int)response.StatusCode))
                 };
             }
 
@@ -321,7 +339,7 @@ public sealed class MobileAuthClient
                    ?? new MobileLoginResponse
                    {
                        Success = false,
-                       Error = "Die Serverantwort konnte nicht gelesen werden."
+                       Error = LocalizationService.Current.Get("Common_ServerResponseUnreadable")
                    };
         }
         catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken))
@@ -338,7 +356,7 @@ public sealed class MobileAuthClient
             return new MobileLoginResponse
             {
                 Success = false,
-                Error = "Die Serverantwort hatte ein ungültiges Format."
+                Error = LocalizationService.Current.Get("Common_ServerResponseInvalid")
             };
         }
     }
