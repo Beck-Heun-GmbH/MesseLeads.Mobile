@@ -324,7 +324,7 @@ public static partial class AppTexts
         ["Qr_UnknownFormatHint"] = (
             "Der Code wurde gelesen, enthält aber keine Kontaktdaten in bekannter Form. Das ist der Inhalt:",
             "The code was read but does not contain contact details in a known format. This is its content:"),
-        ["Qr_TakeIntoNotes"] = ("In Notizen übernehmen und weiter", "Copy into notes and continue"),
+        ["Qr_ScanAgain"] = ("Anderen Code scannen", "Scan another code"),
         ["Qr_FallbackHint"] = (
             "Klappt der Scan nicht? Nimm den Code als Foto auf oder wähle ein vorhandenes Bild.",
             "Scan not working? Photograph the code or choose an existing image."),
@@ -435,10 +435,18 @@ public static partial class AppTexts
             "Passe die Startzeit oder die Dauer an.",
             "The follow-up appointment has to end on the same day, otherwise it is not saved. " +
             "Adjust the start time or the duration."),
-        ["Summary_FollowUpAppointmentFormat"] = ("Folgetermin {0:d} {0:HH:mm} bis {1:HH:mm}", "Follow-up appointment {0:d} {0:HH:mm} to {1:HH:mm}"),
 
         ["Summary_Title"] = ("Zusammenfassung", "Summary"),
-        ["Summary_NotesPlaceholder"] = ("Allgemeine Notizen", "General notes"),
+        ["Summary_SectionContact"] = ("Kontakt", "Contact"),
+        ["Summary_SectionAddress"] = ("Adresse", "Address"),
+        ["Summary_CityLine"] = ("PLZ und Ort", "Postcode and city"),
+        ["Summary_FollowUpAppointment"] = ("Termin", "Appointment"),
+        ["Summary_AppointmentValueFormat"] = ("{0:ddd, d.M.yyyy}, {0:HH:mm}–{1:HH:mm} Uhr", "{0:ddd, d MMM yyyy}, {0:HH:mm}–{1:HH:mm}"),
+        ["Summary_Empty"] = ("Keine Angaben", "Nothing entered"),
+        ["Summary_Edit"] = ("Bearbeiten", "Edit"),
+        ["Summary_Photos"] = ("Visitenkarte", "Business card"),
+        ["Summary_Front"] = ("Vorderseite", "Front"),
+        ["Summary_Back"] = ("Rückseite", "Back"),
         ["Summary_Hint"] = (
             "Prüfe die Angaben. Mit „Lead speichern“ wird der Lead lokal gespeichert und später synchronisiert.",
             "Check the details. “Save lead” stores the lead on this device and synchronises it later.")

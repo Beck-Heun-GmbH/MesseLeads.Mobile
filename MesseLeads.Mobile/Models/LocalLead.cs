@@ -89,8 +89,6 @@ public sealed class LocalLead
 
     public bool WantsNewsletter { get; set; }
 
-    public string? Notes { get; set; }
-
     public string? FollowUpNotes { get; set; }
     public DateTime? FollowUpDate { get; set; }
     public TimeSpan? FollowUpTime { get; set; }

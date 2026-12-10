@@ -324,7 +324,7 @@ public partial class DraftsViewModel : BaseViewModel
         var parts = new[]
         {
             lead.Company, lead.FirstName, lead.LastName, lead.JobTitle,
-            lead.Email, lead.Phone, lead.Mobile, lead.City, lead.Notes
+            lead.Email, lead.Phone, lead.Mobile, lead.City
         };
 
         return string.Join(

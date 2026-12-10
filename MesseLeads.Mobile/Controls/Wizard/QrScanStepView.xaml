@@ -175,9 +175,8 @@
             </Grid>
 
             <!--
-                Code gelesen, Inhalt nicht deutbar. Frueher war der Scan damit
-                verloren; jetzt steht der Rohinhalt da und laesst sich in die
-                Notizen uebernehmen.
+                Code gelesen, Inhalt nicht deutbar. Der Rohinhalt steht zur
+                Kontrolle da; weiter geht es mit einem neuen Scan oder von Hand.
             -->
             <Border
                 IsVisible="{Binding HasUnreadableQrContent}"
@@ -211,9 +210,9 @@
                     </Border>
 
                     <Button
-                        Text="{loc:Tr Qr_TakeIntoNotes}"
+                        Text="{loc:Tr Qr_ScanAgain}"
                         FontSize="14"
-                        Command="{Binding KeepRawQrContentCommand}"
+                        Command="{Binding RestartQrScanCommand}"
                         BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
                 </VerticalStackLayout>

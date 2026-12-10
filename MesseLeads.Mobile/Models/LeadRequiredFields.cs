@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using MesseLeads.Mobile.Localization;
 
 namespace MesseLeads.Mobile.Models;
@@ -21,11 +21,26 @@ public sealed class LeadRequiredFields(IEnumerable<string> keys)
         [nameof(LocalLead.Street)] = new("Contact_Street", LeadWizardStepKind.Address, lead => lead.Street),
         [nameof(LocalLead.ZipCode)] = new("Contact_PostalCode", LeadWizardStepKind.Address, lead => lead.ZipCode),
         [nameof(LocalLead.City)] = new("Contact_City", LeadWizardStepKind.Address, lead => lead.City),
-        [nameof(LocalLead.Country)] = new("Contact_Country", LeadWizardStepKind.Address, lead => lead.Country),
-        [nameof(LocalLead.Notes)] = new("Summary_NotesPlaceholder", LeadWizardStepKind.Summary, lead => lead.Notes)
+        [nameof(LocalLead.Country)] = new("Contact_Country", LeadWizardStepKind.Address, lead => lead.Country)
     };
 
-    private readonly HashSet<string> _keys = new(keys, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Felder, die die App nicht mehr erfasst.
+    /// </summary>
+    /// <remarks>
+    /// Ein unbekannter Pflichtschluessel gilt sonst als fehlend, und ein Lead
+    /// liesse sich weder abschliessen noch hochladen. "Notes" gibt es in der
+    /// App nicht mehr; fuehrt der Server es noch als Pflichtfeld (etwa fuer
+    /// die Erfassung im Portal), betrifft das die App nicht.
+    /// </remarks>
+    private static readonly HashSet<string> RetiredKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Notes"
+    };
+
+    private readonly HashSet<string> _keys = new(
+        keys.Where(key => !RetiredKeys.Contains(key)),
+        StringComparer.OrdinalIgnoreCase);
 
     public static LeadRequiredFields? Parse(string? json) =>
         json is not null && JsonSerializer.Deserialize<string[]>(json) is { } fieldKeys &&

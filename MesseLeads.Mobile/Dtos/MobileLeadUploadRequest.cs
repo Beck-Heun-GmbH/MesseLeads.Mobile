@@ -25,7 +25,6 @@ public sealed class MobileLeadUploadRequest
     public int? VisitDayNumber { get; set; }
     public string? OwnerUser { get; set; }
     public bool WantsNewsletter { get; set; }
-    public string? Notes { get; set; }
     public string? FollowUpNotes { get; set; }
     public DateTime? FollowUpAppointment { get; set; }
     public DateTime? FollowUpAppointmentEnd { get; set; }

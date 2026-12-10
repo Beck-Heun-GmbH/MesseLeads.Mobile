@@ -197,21 +197,20 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty] private string? visitDay;
     [ObservableProperty] private bool wantsNewsletter;
-    [ObservableProperty] private string? notes;
     [ObservableProperty] private string? followUpNotes;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
     [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private DateTime? followUpDate;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
     [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private TimeSpan? followUpTime;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment), nameof(FollowUpAppointmentSummary))]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
     [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
     private string? followUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
 
@@ -245,9 +244,6 @@ public partial class LeadWizardViewModel : BaseViewModel
         (_, 0) => "Lookup_FollowUpDurationIncomplete",
         _ => "Lookup_FollowUpSameDayHint"
     });
-    public string? FollowUpAppointmentSummary => FollowUpAppointmentStart is { } start && FollowUpAppointmentEnd is { } end
-        ? Texts.Format("Summary_FollowUpAppointmentFormat", start, end)
-        : null;
 
     [ObservableProperty]
     private string imageStatusText = "";
@@ -1150,27 +1146,6 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         await SaveAsync();
         await MoveStepAsync(1);
-    }
-
-    /// <summary>
-    /// Nimmt den Rohinhalt eines nicht deutbaren Codes in die Notizen. Eine
-    /// Zeile zum Nacharbeiten ist mehr wert als ein verworfener Scan.
-    /// </summary>
-    [RelayCommand]
-    private async Task KeepRawQrContentAsync()
-    {
-        var rawContent = QrRawContent?.Trim();
-
-        if (!string.IsNullOrEmpty(rawContent) &&
-            (Notes is null || !Notes.Contains(rawContent, StringComparison.Ordinal)))
-        {
-            Notes = string.IsNullOrWhiteSpace(Notes)
-                ? rawContent
-                : Notes.TrimEnd() + Environment.NewLine + Environment.NewLine + rawContent;
-        }
-
-        HasUnreadableQrContent = false;
-        await ContinueWithoutQrScanAsync();
     }
 
     [RelayCommand]
@@ -2194,7 +2169,6 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         lead.VisitDay = VisitDay;
         lead.WantsNewsletter = WantsNewsletter;
-        lead.Notes = Notes;
         lead.FollowUpNotes = FollowUpNotes;
     }
 
@@ -2244,7 +2218,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             lead.Gender, lead.FirstName, lead.LastName, lead.Company, lead.JobTitle,
             lead.Email, lead.Phone, lead.Mobile, lead.Website,
             lead.Street, lead.ZipCode, lead.City, lead.Country,
-            lead.VisitDay, lead.WantsNewsletter, lead.Notes, lead.FollowUpNotes,
+            lead.VisitDay, lead.WantsNewsletter, lead.FollowUpNotes,
             lead.FollowUpDate?.Ticks, lead.FollowUpTime?.Ticks, lead.FollowUpDurationMinutes,
             lead.SelectionsJson);
     }
@@ -2556,7 +2530,6 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         VisitDay = Lead.VisitDay;
         WantsNewsletter = Lead.WantsNewsletter;
-        Notes = Lead.Notes;
         FollowUpNotes = Lead.FollowUpNotes;
         FollowUpDate = Lead.FollowUpDate;
         FollowUpTime = Lead.FollowUpTime;
@@ -2743,6 +2716,251 @@ public partial class LeadWizardViewModel : BaseViewModel
         {
             await EnsureAiDiagnosticsLoadedAsync();
         }
+
+        if (kind == LeadWizardStepKind.Summary)
+        {
+            await BuildSummaryAsync();
+        }
+    }
+
+    [ObservableProperty]
+    private IReadOnlyList<LeadSummarySection> summarySections = [];
+
+    [ObservableProperty]
+    private string summaryInitials = "";
+
+    [ObservableProperty]
+    private string summaryHeadline = "";
+
+    [ObservableProperty]
+    private string? summarySubline;
+
+    [ObservableProperty]
+    private string? summaryFrontImagePath;
+
+    [ObservableProperty]
+    private string? summaryBackImagePath;
+
+    public bool HasSummarySubline => !string.IsNullOrWhiteSpace(SummarySubline);
+
+    public bool HasSummaryImages =>
+        !string.IsNullOrWhiteSpace(SummaryFrontImagePath) ||
+        !string.IsNullOrWhiteSpace(SummaryBackImagePath);
+
+    public bool HasSummaryFrontImage => !string.IsNullOrWhiteSpace(SummaryFrontImagePath);
+
+    public bool HasSummaryBackImage => !string.IsNullOrWhiteSpace(SummaryBackImagePath);
+
+    partial void OnSummarySublineChanged(string? value) => OnPropertyChanged(nameof(HasSummarySubline));
+
+    partial void OnSummaryFrontImagePathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasSummaryImages));
+        OnPropertyChanged(nameof(HasSummaryFrontImage));
+    }
+
+    partial void OnSummaryBackImagePathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasSummaryImages));
+        OnPropertyChanged(nameof(HasSummaryBackImage));
+    }
+
+    /// <summary>
+    /// Stellt zusammen, was die Zusammenfassung zeigt.
+    /// </summary>
+    /// <remarks>
+    /// Die Seite zeigte frueher nur Name, Firma, E-Mail und Telefon. Wer vor
+    /// dem Speichern pruefen wollte, was er im Auswahlbereich angekreuzt hatte,
+    /// musste zurueckblaettern. Jetzt steht alles da, je Abschnitt mit einem
+    /// Sprung zum passenden Schritt.
+    /// </remarks>
+    private async Task BuildSummaryAsync()
+    {
+        var name = string.Join(" ", new[] { Salutation, FirstName, LastName }
+            .Where(x => !string.IsNullOrWhiteSpace(x))).Trim();
+
+        SummaryHeadline = !string.IsNullOrWhiteSpace($"{FirstName}{LastName}")
+            ? name
+            : !string.IsNullOrWhiteSpace(Company) ? Company! : Texts.Get("Lead_Unnamed");
+
+        SummarySubline = string.IsNullOrWhiteSpace($"{FirstName}{LastName}")
+            ? JobTitle
+            : string.Join(" · ", new[] { JobTitle, Company }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+        SummaryInitials = BuildInitials(SummaryHeadline);
+
+        var sections = new List<LeadSummarySection>();
+        var contactIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.Contact);
+        var addressIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.Address);
+
+        if (contactIndex >= 0)
+        {
+            sections.Add(CreateSection(
+                Texts.Get("Summary_SectionContact"),
+                contactIndex,
+                FieldRow(nameof(LocalLead.Company), Company),
+                FieldRow(nameof(LocalLead.JobTitle), JobTitle),
+                FieldRow(nameof(LocalLead.Email), Email),
+                FieldRow(nameof(LocalLead.Phone), Phone),
+                FieldRow(nameof(LocalLead.Mobile), Mobile),
+                FieldRow(nameof(LocalLead.Website), Website)));
+        }
+
+        if (addressIndex >= 0)
+        {
+            var cityLine = string.Join(" ", new[] { ZipCode, City }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+            sections.Add(CreateSection(
+                Texts.Get("Summary_SectionAddress"),
+                addressIndex,
+                FieldRow(nameof(LocalLead.Street), Street),
+                string.IsNullOrWhiteSpace(cityLine)
+                    ? null
+                    : new LeadSummaryRow(Texts.Get("Summary_CityLine"), cityLine),
+                FieldRow(nameof(LocalLead.Country), Country)));
+        }
+
+        for (var index = 0; index < _steps.Count; index++)
+        {
+            var step = _steps[index];
+
+            if (step.Kind != LeadWizardStepKind.LookupGroup || step.GroupKey is null)
+            {
+                continue;
+            }
+
+            var rows = new List<LeadSummaryRow?>();
+
+            if (_itemsByGroup.TryGetValue(step.GroupKey, out var items))
+            {
+                rows.AddRange(items.Where(x => x.HasValue).Select(SelectionRow));
+            }
+
+            if (step.GroupKey == FollowUpGroupKey)
+            {
+                if (FollowUpAppointmentStart is { } start && FollowUpAppointmentEnd is { } end)
+                {
+                    rows.Add(new LeadSummaryRow(
+                        Texts.Get("Summary_FollowUpAppointment"),
+                        Texts.Format("Summary_AppointmentValueFormat", start, end)));
+                }
+
+                if (!string.IsNullOrWhiteSpace(FollowUpNotes))
+                {
+                    rows.Add(new LeadSummaryRow(Texts.Get("Lookup_FollowUpNote"), FollowUpNotes.Trim()));
+                }
+            }
+
+            sections.Add(CreateSection(step.Title, index, [.. rows]));
+        }
+
+        SummarySections = sections;
+
+        await LoadSummaryImagesAsync();
+    }
+
+    private LeadSummarySection CreateSection(string title, int stepIndex, params LeadSummaryRow?[] rows) => new()
+    {
+        Title = title,
+        StepIndex = stepIndex,
+        Rows = rows.OfType<LeadSummaryRow>().ToList(),
+        EmptyText = Texts.Get("Summary_Empty"),
+        EditText = Texts.Get("Summary_Edit")
+    };
+
+    private static LeadSummaryRow? FieldRow(string field, string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? null
+            : new LeadSummaryRow(Texts.Get(LeadRequiredFields.LabelKeyFor(field)), value.Trim());
+
+    private static LeadSummaryRow SelectionRow(SelectableLookupItem item)
+    {
+        string? detail = null;
+
+        if (item.ShowText)
+        {
+            detail = item.TextValue?.Trim();
+        }
+        else if (item.ShowEitherOr)
+        {
+            detail = item.OptionAChosen ? item.DisplayOptionA
+                : item.OptionBChosen ? item.DisplayOptionB
+                : item.SelectedOption;
+        }
+        else if (item.ShowOptions)
+        {
+            detail = string.Join(", ", item.Options.Where(x => x.IsSelected).Select(x => x.DisplayValue));
+        }
+
+        return string.IsNullOrWhiteSpace(detail)
+            ? new LeadSummaryRow("", "✓  " + item.DisplayLabel)
+            : new LeadSummaryRow(item.DisplayLabel, detail);
+    }
+
+    private static string BuildInitials(string text)
+    {
+        var letters = text
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(x => char.IsLetter(x[0]))
+            .Select(x => char.ToUpperInvariant(x[0]))
+            .ToList();
+
+        return letters.Count switch
+        {
+            0 => "?",
+            1 => letters[0].ToString(),
+            _ => $"{letters[0]}{letters[^1]}"
+        };
+    }
+
+    private async Task LoadSummaryImagesAsync()
+    {
+        if (Lead is null)
+        {
+            SummaryFrontImagePath = null;
+            SummaryBackImagePath = null;
+            return;
+        }
+
+        try
+        {
+            var front = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
+            var back = await _imageService.GetLatestBusinessCardImageAsync(
+                Lead.LocalId,
+                LocalLeadImageService.BusinessCardBackImageType);
+
+            SummaryFrontImagePath = ExistingPath(front?.LocalFilePath);
+            SummaryBackImagePath = ExistingPath(back?.LocalFilePath);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Fotos fuer die Zusammenfassung nicht ladbar: " + ex);
+            SummaryFrontImagePath = null;
+            SummaryBackImagePath = null;
+        }
+    }
+
+    private static string? ExistingPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && File.Exists(path) ? path : null;
+
+    /// <summary>
+    /// Springt aus der Zusammenfassung zum Schritt eines Abschnitts.
+    /// </summary>
+    [RelayCommand]
+    private async Task EditSummarySectionAsync(LeadSummarySection? section)
+    {
+        if (section is null || section.StepIndex < 0 || section.StepIndex >= _steps.Count)
+        {
+            return;
+        }
+
+        await SaveAsync();
+        ClearRequiredFieldsNotice();
+        ResetCaptureToBusinessCardFront();
+        StepIndex = section.StepIndex;
+        UpdateStep();
+        await EnsureCurrentStepDataLoadedAsync();
     }
 
     private async Task EnsureLookupItemsLoadedAsync()
@@ -2805,7 +3023,9 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     private static bool RequiresLookupItems(LeadWizardStepKind kind)
     {
-        return kind == LeadWizardStepKind.LookupGroup;
+        // Die Zusammenfassung zeigt die gewaehlten Eintraege, braucht die
+        // Stammdaten also auch - etwa wenn ein Entwurf direkt dort weitergeht.
+        return kind is LeadWizardStepKind.LookupGroup or LeadWizardStepKind.Summary;
     }
 
     private async Task AddLookupGroupAsync(

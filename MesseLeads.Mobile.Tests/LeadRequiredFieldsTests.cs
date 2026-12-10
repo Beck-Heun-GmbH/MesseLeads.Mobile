@@ -1,4 +1,4 @@
-using MesseLeads.Mobile.Models;
+﻿using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Tests;
 
@@ -18,7 +18,6 @@ public sealed class LeadRequiredFieldsTests
     [InlineData("ZipCode", LeadWizardStepKind.Address)]
     [InlineData("City", LeadWizardStepKind.Address)]
     [InlineData("Country", LeadWizardStepKind.Address)]
-    [InlineData("Notes", LeadWizardStepKind.Summary)]
     public void Serverfeld_WirdImPassendenSchrittGeprueft(string key, LeadWizardStepKind step)
     {
         var fields = new LeadRequiredFields([key]);
@@ -60,5 +59,15 @@ public sealed class LeadRequiredFieldsTests
 
         Assert.Empty(fields.FindMissing(new LocalLead(), LeadWizardStepKind.Contact));
         Assert.Equal("AdditionalField", Assert.Single(fields.FindMissing(new LocalLead())));
+    }
+
+    [Fact]
+    public void NotizenAlsPflichtfeld_WerdenIgnoriert()
+    {
+        var fields = new LeadRequiredFields(["Notes", "LastName"]);
+        var lead = new LocalLead { LastName = "Muster" };
+
+        Assert.False(fields.Contains("Notes"));
+        Assert.Empty(fields.FindMissing(lead));
     }
 }

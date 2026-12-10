@@ -89,6 +89,11 @@ public sealed class LocalDatabaseService
         await EnsureColumnAsync(database, "LocalLookupGroup", "LabelEn", "TEXT");
         await EnsureColumnAsync(database, "LocalLookupGroup", "DescriptionEn", "TEXT");
 
+        // Die allgemeinen Notizen erfasst die App nicht mehr. Inhalte aus
+        // frueheren Versionen sollen nicht unsichtbar auf dem Geraet liegen
+        // bleiben.
+        await RemoveColumnAsync(database, "LocalLead", "Notes");
+
         // Die Sync- und Zaehlabfragen filtern fast immer auf Besitzer und Status.
         await database.ExecuteAsync(
             "CREATE INDEX IF NOT EXISTS IX_LocalLead_Owner_Status ON LocalLead (OwnerKey, SyncStatus)");
@@ -112,6 +117,35 @@ public sealed class LocalDatabaseService
         }
 
         await database.ExecuteAsync($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnType}");
+    }
+
+    /// <summary>
+    /// Entfernt eine Spalte samt Inhalt.
+    /// </summary>
+    /// <remarks>
+    /// DROP COLUMN kann SQLite erst ab 3.35. Scheitert es, wird wenigstens der
+    /// Inhalt geleert; die leere Spalte stoert sqlite-net nicht.
+    /// </remarks>
+    private static async Task RemoveColumnAsync(
+        SQLiteAsyncConnection database,
+        string tableName,
+        string columnName)
+    {
+        var columns = await database.QueryAsync<TableColumnInfo>($"PRAGMA table_info({tableName})");
+
+        if (!columns.Any(x => string.Equals(x.Name, columnName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        try
+        {
+            await database.ExecuteAsync($"ALTER TABLE {tableName} DROP COLUMN {columnName}");
+        }
+        catch (SQLiteException)
+        {
+            await database.ExecuteAsync($"UPDATE {tableName} SET {columnName} = NULL");
+        }
     }
 
     private sealed class TableColumnInfo

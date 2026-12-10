@@ -816,7 +816,6 @@ public sealed class LeadSyncService
             VisitDayNumber = visitDayNumber,
             OwnerUser = lead.OwnerUser,
             WantsNewsletter = lead.WantsNewsletter,
-            Notes = lead.Notes,
             FollowUpNotes = lead.FollowUpNotes,
             FollowUpAppointment = hasFollowUp ? lead.FollowUpAppointment : null,
             FollowUpAppointmentEnd = hasFollowUp ? lead.FollowUpAppointmentEnd : null,
