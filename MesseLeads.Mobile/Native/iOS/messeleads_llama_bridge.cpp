@@ -4,6 +4,7 @@
 #include "llama.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -14,6 +15,17 @@ namespace
 {
     std::mutex g_mutex;
     std::string g_last_error;
+
+    // Abbruchwunsch der App. Bewusst ausserhalb von g_mutex: Der laufende
+    // Aufruf haelt die Sperre, solange er rechnet.
+    std::atomic<bool> g_cancel_requested{false};
+
+    constexpr int cancelled_code = -15;
+
+    bool is_cancel_requested(void*)
+    {
+        return g_cancel_requested.load();
+    }
 
     int fail(const std::string& message, int code)
     {
@@ -125,9 +137,20 @@ namespace
     }
 }
 
+// Version 2: ml_llama_request_cancel und ml_llama_reset_cancel.
 extern "C" ML_LLAMA_EXPORT int ml_llama_get_api_version(void)
 {
-    return 1;
+    return 2;
+}
+
+extern "C" ML_LLAMA_EXPORT void ml_llama_request_cancel(void)
+{
+    g_cancel_requested.store(true);
+}
+
+extern "C" ML_LLAMA_EXPORT void ml_llama_reset_cancel(void)
+{
+    g_cancel_requested.store(false);
 }
 
 extern "C" ML_LLAMA_EXPORT int ml_llama_get_last_error(
@@ -173,6 +196,11 @@ extern "C" ML_LLAMA_EXPORT int ml_llama_generate(
     llama_model* model = nullptr;
     llama_context* context = nullptr;
     llama_sampler* sampler = nullptr;
+
+    if (g_cancel_requested.load())
+    {
+        return fail("Abgebrochen.", cancelled_code);
+    }
 
     ggml_backend_load_all();
 
@@ -295,6 +323,11 @@ extern "C" ML_LLAMA_EXPORT int ml_llama_generate(
         std::max(thread_count, 1);
     context_params.no_perf = true;
 
+    // Laesst llama_decode zwischen den Rechenschritten abbrechen, statt
+    // den ganzen Prompt durchzurechnen.
+    context_params.abort_callback = is_cancel_requested;
+    context_params.abort_callback_data = nullptr;
+
     context = llama_init_from_model(
         model,
         context_params);
@@ -395,6 +428,11 @@ extern "C" ML_LLAMA_EXPORT int ml_llama_generate(
         {
             free_runtime(sampler, context, model);
 
+            if (g_cancel_requested.load())
+            {
+                return fail("Abgebrochen.", cancelled_code);
+            }
+
             return fail(
                 "Der Qwen-Prompt konnte nicht ausgewertet werden.",
                 -10);
@@ -408,6 +446,12 @@ extern "C" ML_LLAMA_EXPORT int ml_llama_generate(
          index < safe_output_tokens;
          ++index)
     {
+        if (g_cancel_requested.load())
+        {
+            free_runtime(sampler, context, model);
+            return fail("Abgebrochen.", cancelled_code);
+        }
+
         const llama_token token =
             llama_sampler_sample(
                 sampler,
@@ -443,6 +487,11 @@ extern "C" ML_LLAMA_EXPORT int ml_llama_generate(
         if (decode_result != 0)
         {
             free_runtime(sampler, context, model);
+
+            if (g_cancel_requested.load())
+            {
+                return fail("Abgebrochen.", cancelled_code);
+            }
 
             return fail(
                 "Die Qwen-Ausgabe konnte nicht fortgesetzt werden.",

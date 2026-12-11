@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     x:DataType="viewModels:HomeViewModel"
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
@@ -50,10 +51,11 @@
 
                 <controls:AppHeaderView
                     Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                    Greeting="{Binding DisplayName, StringFormat='Hallo {0} 👋'}"
+                    Greeting="{loc:TrFormat Key=Home_GreetingFormat, Path=DisplayName}"
                     Subtitle="{Binding TradeFairHeaderText}"
                     ShowBackButton="False"
                     ShowMenuButton="True"
+                    ShowLanguageSwitch="True"
                     HomeEnabled="False"
                     MenuCommand="{Binding OpenMenuCommand}" />
 
@@ -180,13 +182,147 @@
                     </Grid>
                 </Border>
 
+                <!--
+                    Zaehler: was heute und an dieser Messe erfasst wurde, was
+                    noch als Entwurf offen ist. Alles aus der lokalen
+                    Datenbank, stimmt also auch ohne Netz.
+                -->
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="{loc:Tr Home_StatsTitle}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                    <Border
+                        Grid.Column="0"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding LeadsToday}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsToday}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border
+                        Grid.Column="1"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding LeadsAtTradeFair}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsTradeFair}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border
+                        Grid.Column="2"
+                        Padding="10,12"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 16"
+                        SemanticProperties.Description="{Binding DraftsTileDescription}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding DraftsCommand}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                            <Label
+                                Text="{Binding OpenDrafts}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                HorizontalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                            <Label
+                                Text="{loc:Tr Home_StatsDrafts}"
+                                FontSize="12"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <!-- Uploads, die beim letzten Versuch scheiterten -->
+                <Border
+                    Padding="16"
+                    StrokeThickness="1"
+                    Stroke="{AppThemeBinding Light=#E5A3A3, Dark=#7A3434}"
+                    BackgroundColor="{AppThemeBinding Light=#FDEEEE, Dark=#3A1C1C}"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding ShowFailedUploads}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border
+                            WidthRequest="34"
+                            HeightRequest="34"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#F8D7D7, Dark=#5A2626}"
+                            StrokeShape="RoundRectangle 17"
+                            VerticalOptions="Start">
+                            <Label
+                                Text="!"
+                                FontSize="18"
+                                FontAttributes="Bold"
+                                TextColor="#B42318"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label
+                                Text="{Binding FailedUploadsTitle}"
+                                FontSize="16"
+                                FontAttributes="Bold"
+                                TextColor="{AppThemeBinding Light=#7A1C14, Dark=#FFE1DE}" />
+                            <Label
+                                Text="{Binding FailedUploadsMessage}"
+                                FontSize="13"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light=#9A2A20, Dark=#F3B4AD}" />
+                            <Button
+                                Margin="0,6,0,0"
+                                Padding="16,8"
+                                HorizontalOptions="Start"
+                                Text="{loc:Tr Home_SendNow}"
+                                Command="{Binding SyncCommand}"
+                                BackgroundColor="#B42318"
+                                TextColor="#FFFFFF"
+                                FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <!-- Synchronisationsstatus kompakt -->
                 <Border
                     Padding="16"
                     StrokeThickness="1"
                     Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                     BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
-                    StrokeShape="RoundRectangle 20">
+                    StrokeShape="RoundRectangle 20"
+                    SemanticProperties.Description="{Binding SyncStatusText}"
+                    SemanticProperties.Hint="{loc:Tr A11y_OpenSync}">
 
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer
@@ -233,16 +369,84 @@
                     </Grid>
                 </Border>
 
+                <!-- Geteiltes Geraet: Uebergabe an den naechsten Kollegen ohne Umweg
+                     ueber die Einstellungen. -->
+                <Button
+                    Text="{loc:Tr Settings_Logout}"
+                    IsVisible="{Binding IsSharedDevice}"
+                    Command="{Binding SignOutCommand}"
+                    BackgroundColor="#CD1719"
+                    TextColor="White"
+                    MinimumHeightRequest="52" />
+
+                <!-- Hinweise zu lokalen Daten auf einem gemeinsam genutzten Gerät -->
+                <Border
+                    Padding="16"
+                    StrokeThickness="1"
+                    Stroke="#D8BB5D"
+                    BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#332B16}"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding ShowLocalDataWarning}">
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border
+                            WidthRequest="34"
+                            HeightRequest="34"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#F5E6B3, Dark=#51431F}"
+                            StrokeShape="RoundRectangle 17"
+                            VerticalOptions="Center">
+
+                            <Label
+                                Text="!"
+                                FontSize="18"
+                                FontAttributes="Bold"
+                                TextColor="#8B6500"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="8">
+                            <VerticalStackLayout IsVisible="{Binding ShowForeignPendingWarning}" Spacing="2">
+                                <Label
+                                    Text="{loc:Tr Home_ForeignLeads}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+
+                                <Label
+                                    Text="{Binding ForeignPendingText}"
+                                    FontSize="13"
+                                    TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout IsVisible="{Binding ShowUnassignedDataWarning}" Spacing="2">
+                                <Label
+                                    Text="{loc:Tr Home_UnassignedDataTitle}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+
+                                <Label
+                                    Text="{loc:Tr Home_UnassignedDataText}"
+                                    FontSize="13"
+                                    TextColor="{AppThemeBinding Light=#6B5414, Dark=#EAD48A}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <!-- Hauptaktionen -->
                 <VerticalStackLayout Spacing="8">
                     <Label
-                        Text="Wie möchtest du den Lead erfassen?"
+                        SemanticProperties.HeadingLevel="Level1"
+                        Text="{loc:Tr Home_HowToCapture}"
                         FontSize="{OnIdiom Phone=22, Tablet=28, Desktop=28}"
                         FontAttributes="Bold"
                         TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                     <Label
-                        Text="Wähle den passenden Erfassungsweg für den Messekontakt."
+                        Text="{loc:Tr Home_HowToCaptureHint}"
                         FontSize="15"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                 </VerticalStackLayout>
@@ -255,6 +459,8 @@
 
                     <!-- Foto -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_PhotoTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_PhotoHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -285,13 +491,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Visitenkarte fotografieren"
+                                    Text="{loc:Tr Start_PhotoTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Kamera direkt öffnen und Daten erkennen."
+                                    Text="{loc:Tr Start_PhotoHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -300,6 +506,8 @@
 
                     <!-- Galerie -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_GalleryTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_GalleryHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -330,13 +538,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Bild auswählen"
+                                    Text="{loc:Tr Start_GalleryTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Foto aus der Galerie übernehmen."
+                                    Text="{loc:Tr Start_GalleryHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -345,6 +553,8 @@
 
                     <!-- QR -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_QrTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_QrHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -377,13 +587,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="QR-Code scannen"
+                                    Text="{loc:Tr Start_QrTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="QR-Code lesen und Lead direkt vorbereiten."
+                                    Text="{loc:Tr Start_QrHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
@@ -392,6 +602,8 @@
 
                     <!-- Manuell -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_ManualTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_ManualHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -424,13 +636,13 @@
 
                             <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                                 <Label
-                                    Text="Manuell erfassen"
+                                    Text="{loc:Tr Start_ManualTitle}"
                                     FontSize="18"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
                                 <Label
-                                    Text="Lead ohne Foto oder QR-Code anlegen."
+                                    Text="{loc:Tr Start_ManualHint}"
                                     FontSize="14"
                                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                             </VerticalStackLayout>

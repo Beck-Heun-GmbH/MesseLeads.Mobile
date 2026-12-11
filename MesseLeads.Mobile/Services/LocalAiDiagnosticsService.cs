@@ -1,3 +1,4 @@
+﻿using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -22,11 +23,13 @@ public sealed class LocalAiDiagnosticsService
         var packagedModelFound = await IsPackagedModelAvailableAsync(cancellationToken);
         var runtimeAvailable = _runtime.IsAvailable;
 
+        var texts = LocalizationService.Current;
+
         var runtimeStatus = runtimeAvailable
-            ? "llama.cpp Runtime verfügbar"
+            ? texts.Get("Analysis_RuntimeAvailable")
             : string.IsNullOrWhiteSpace(_runtime.AvailabilityError)
-                ? "llama.cpp Runtime nicht verfügbar – Fallback auf lokale Regeln"
-                : $"llama.cpp Runtime nicht verfügbar: {_runtime.AvailabilityError}";
+                ? texts.Get("Analysis_RuntimeFallback")
+                : texts.Format("Analysis_RuntimeUnavailableFormat", _runtime.AvailabilityError);
 
         var modelStatus = modelState.IsInstalled
             ? modelState.StatusText

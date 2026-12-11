@@ -8,7 +8,8 @@ public partial class ChangePasswordViewModel : BaseViewModel
 {
     private readonly MobileAuthClient _authClient;
     private readonly AuthSessionService _sessionService;
-    private readonly AppStartupService _startupService;
+    private readonly AppLoginService _loginService;
+    private readonly INavigationService _navigationService;
 
     [ObservableProperty]
     private string newPassword = string.Empty;
@@ -24,13 +25,15 @@ public partial class ChangePasswordViewModel : BaseViewModel
     public ChangePasswordViewModel(
         MobileAuthClient authClient,
         AuthSessionService sessionService,
-        AppStartupService startupService)
+        AppLoginService loginService,
+        INavigationService navigationService)
     {
         _authClient = authClient;
         _sessionService = sessionService;
-        _startupService = startupService;
+        _loginService = loginService;
+        _navigationService = navigationService;
 
-        Title = "Passwort festlegen";
+        Title = Texts.Get("Password_Title");
     }
 
     partial void OnErrorTextChanged(string value)
@@ -43,19 +46,29 @@ public partial class ChangePasswordViewModel : BaseViewModel
     {
         ErrorText = string.Empty;
 
-        var password = NewPassword?.Trim() ?? string.Empty;
-        var confirmation = ConfirmPassword?.Trim() ?? string.Empty;
+        // Nicht kuerzen: Die Anmeldung nimmt das Passwort so, wie es getippt
+        // wird. Vorher wurden Leerzeichen am Rand hier still entfernt, beim
+        // Anmelden aber nicht - wer eines mitgetippt hatte, kam danach mit
+        // genau derselben Eingabe nicht mehr hinein.
+        var password = NewPassword ?? string.Empty;
+        var confirmation = ConfirmPassword ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(password) ||
             string.IsNullOrWhiteSpace(confirmation))
         {
-            ErrorText = "Bitte beide Passwortfelder ausfüllen.";
+            ErrorText = Texts.Get("Password_BothFieldsRequired");
+            return;
+        }
+
+        if (password != password.Trim())
+        {
+            ErrorText = Texts.Get("Password_EdgeWhitespace");
             return;
         }
 
         if (password.Length < 8)
         {
-            ErrorText = "Das Passwort muss mindestens 8 Zeichen lang sein.";
+            ErrorText = Texts.Get("Password_TooShort");
             return;
         }
 
@@ -64,7 +77,7 @@ public partial class ChangePasswordViewModel : BaseViewModel
                 confirmation,
                 StringComparison.Ordinal))
         {
-            ErrorText = "Die eingegebenen Passwörter stimmen nicht überein.";
+            ErrorText = Texts.Get("Password_Mismatch");
             return;
         }
 
@@ -81,30 +94,30 @@ public partial class ChangePasswordViewModel : BaseViewModel
 
             if (!result.Success)
             {
-                ErrorText =
-                    result.Error ??
-                    "Das Passwort konnte nicht geändert werden.";
+                ErrorText = result.Error ?? Texts.Get("Password_ChangeFailed");
 
                 return;
             }
 
-            await _sessionService.MarkPasswordChangedAsync();
+            // Der Offline-Nachweis haengt am alten Passwort, die Geraete-Token
+            // hat der Server beim Wechsel bereits zurueckgezogen. Beides muss
+            // weg, sonst liesse sich mit dem alten Passwort weiterarbeiten.
+            _loginService.ForgetPasswordlessSignIn();
+            _sessionService.EndSession();
 
             NewPassword = string.Empty;
             ConfirmPassword = string.Empty;
 
             await Shell.Current.DisplayAlertAsync(
-                "Passwort gespeichert",
-                "Dein persönliches Passwort wurde erfolgreich gespeichert.",
+                Texts.Get("Password_SavedTitle"),
+                Texts.Get("Password_SavedText"),
                 "OK");
 
-            await _startupService.ContinueAfterAuthenticationAsync();
+            await _navigationService.GoToLoginAsync();
         }
         catch (Exception ex)
         {
-            ErrorText =
-                "Das Passwort konnte nicht geändert werden: " +
-                ex.Message;
+            ErrorText = Texts.Format("Password_ChangeFailedFormat", ex.Message);
         }
         finally
         {

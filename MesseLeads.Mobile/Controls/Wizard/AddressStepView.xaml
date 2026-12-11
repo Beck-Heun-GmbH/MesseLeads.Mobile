@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.AddressStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    xmlns:wizard="clr-namespace:MesseLeads.Mobile.Controls.Wizard">
 
     <Border
         Padding="20"
@@ -14,58 +16,78 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
-                Text="Adresse"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="{loc:Tr Contact_Address}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-<!-- TEST -->
+
+            <wizard:FieldConflictsView
+                ItemsSource="{Binding AddressConflicts}"
+                Section="Address"
+                IsVisible="{Binding HasAddressConflicts}" />
+
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Straße und Hausnummer"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Straße und Hausnummer eingeben"
-                    Text="{Binding Street}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Street}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Street}" />
+                    <Label Text="{Binding FieldSourceLabels[Street]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Street}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_StreetPlaceholder}"
+                        Text="{Binding Street}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel ZipCode}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired ZipCode}" />
+                    <Label Text="{Binding FieldSourceLabels[ZipCode]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke ZipCode}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_PostalCodePlaceholder}"
+                        Keyboard="Numeric"
+                        ClassId="ZipCode"
+                        Unfocused="OnCheckedFieldUnfocused"
+                        Text="{Binding ZipCode}" />
+                </Border>
                 <Label
-                    Text="PLZ"
+                    Text="{Binding ZipCodeFormatError}"
+                    IsVisible="{Binding HasZipCodeFormatError}"
                     FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Postleitzahl eingeben"
-                    Keyboard="Numeric"
-                    Text="{Binding ZipCode}" />
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Ort"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Ort eingeben"
-                    Text="{Binding City}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel City}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired City}" />
+                    <Label Text="{Binding FieldSourceLabels[City]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke City}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_CityPlaceholder}"
+                        Text="{Binding City}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Land"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Land eingeben"
-                    Text="{Binding Country}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Country}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Country}" />
+                    <Label Text="{Binding FieldSourceLabels[Country]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Country}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_CountryPlaceholder}"
+                        Text="{Binding Country}" />
+                </Border>
             </VerticalStackLayout>
 
         </VerticalStackLayout>
-
     </Border>
-
 </ContentView>

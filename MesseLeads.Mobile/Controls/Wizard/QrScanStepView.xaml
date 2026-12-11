@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.QrScanStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded">
@@ -16,7 +17,8 @@
 
         <VerticalStackLayout Spacing="16">
             <Label
-                Text="QR-Code scannen"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="{loc:Tr Qr_ScanTitle}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -26,25 +28,84 @@
                 FontSize="14"
                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
+            <!--
+                Ohne Kamerazugriff fuehrte der Schritt frueher in eine
+                Sackgasse: ein Hinweistext ohne Weg, die Entscheidung zu
+                aendern.
+            -->
             <Border
-                HeightRequest="{OnIdiom Phone=310, Tablet=430, Desktop=430}"
+                IsVisible="{Binding IsQrPermissionDenied}"
+                Padding="16"
                 StrokeThickness="1"
-                Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
-                BackgroundColor="#101010"
-                StrokeShape="RoundRectangle 24">
+                Stroke="{AppThemeBinding Light=#E8C9A0, Dark=#6B5436}"
+                BackgroundColor="{AppThemeBinding Light=#FDF6EA, Dark=#2E2718}"
+                StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="10">
+                    <Label
+                        Text="{loc:Tr Qr_NoCameraAccess}"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label
+                        Text="{loc:Tr Qr_NoCameraAccessHint}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    <Button
+                        Text="{loc:Tr Qr_OpenSettings}"
+                        Command="{Binding OpenAppSettingsCommand}"
+                        BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                </VerticalStackLayout>
+            </Border>
 
-                <Grid>
+            <!--
+                Die Vorschau wird hochkant gehalten und in der Breite gedeckelt.
+                ZXing zeigt das Kamerabild formatfuellend an und schneidet alles
+                ab, was nicht in den Kasten passt. Bei einem breiten, flachen
+                Kasten war das der groesste Teil des Bildes: Man sah einen
+                schmalen Streifen und konnte nicht erkennen, ob der Code
+                ueberhaupt im ausgewerteten Bereich lag. Die genauen Masse setzt
+                OnPreviewHostSizeChanged, damit sie sich an die Breite des
+                Geraets anpassen.
+            -->
+            <Grid
+                x:Name="PreviewHost"
+                IsVisible="{Binding IsQrCameraAvailable}"
+                SizeChanged="OnPreviewHostSizeChanged">
+                <Border
+                    x:Name="PreviewFrame"
+                    HorizontalOptions="Center"
+                    StrokeThickness="1"
+                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                    BackgroundColor="#101010"
+                    StrokeShape="RoundRectangle 24">
+
+                    <Grid>
                     <zxing:CameraBarcodeReaderView
                         x:Name="CameraView"
                         IsDetecting="{Binding IsQrScannerActive}"
+                        IsTorchOn="{Binding IsQrTorchOn}"
+                        ZoomFactor="{Binding QrZoomFactor}"
                         BarcodesDetected="OnBarcodesDetected" />
 
+                    <!-- Tippen stellt scharf; Autofokus trifft bei Ausweisen hinter Folie oft daneben. -->
+                    <Grid BackgroundColor="#00000000" AutomationProperties.IsInAccessibleTree="False">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPreviewTapped" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+
+                    <!--
+                        Zielhilfe, keine Scan-Region: ausgewertet wird immer das
+                        ganze Kamerabild. Die Groesse haengt an der Vorschau,
+                        damit der Rahmen nicht als feste Pixelzahl neben dem
+                        Bild steht.
+                    -->
                     <Grid
                         InputTransparent="True"
-                        Padding="34">
+                        Padding="20">
                         <Border
-                            WidthRequest="{OnIdiom Phone=225, Tablet=300, Desktop=300}"
-                            HeightRequest="{OnIdiom Phone=225, Tablet=300, Desktop=300}"
+                            x:Name="TargetFrame"
                             HorizontalOptions="Center"
                             VerticalOptions="Center"
                             Stroke="#FFFFFF"
@@ -53,24 +114,163 @@
                             StrokeShape="RoundRectangle 24" />
                     </Grid>
 
-                    <Border
+                    <VerticalStackLayout
                         VerticalOptions="End"
                         Margin="14"
-                        Padding="12,8"
+                        Spacing="10">
+
+                        <HorizontalStackLayout
+                            HorizontalOptions="Center"
+                            Spacing="10">
+                            <!--
+                                Ohne Kameraleuchte - also auf praktisch jedem
+                                iPad - bleibt die Schaltflaeche weg, statt
+                                wirkungslos dazustehen.
+                            -->
+                            <Button
+                                Text="{loc:Tr Qr_Torch}"
+                                FontSize="13"
+                                Padding="16,6"
+                                MinimumHeightRequest="40"
+                                CornerRadius="20"
+                                IsVisible="{Binding CanUseQrTorch}"
+                                Command="{Binding ToggleQrTorchCommand}"
+                                BackgroundColor="#B0000000"
+                                TextColor="White">
+                                <Button.Triggers>
+                                    <DataTrigger
+                                        TargetType="Button"
+                                        Binding="{Binding IsQrTorchOn}"
+                                        Value="True">
+                                        <Setter Property="Text" Value="Licht an" />
+                                        <Setter Property="BackgroundColor" Value="#F2C230" />
+                                        <Setter Property="TextColor" Value="#111111" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button
+                                Text="{Binding QrZoomText}"
+                                FontSize="13"
+                                Padding="16,6"
+                                MinimumHeightRequest="40"
+                                CornerRadius="20"
+                                Command="{Binding CycleQrZoomCommand}"
+                                BackgroundColor="#B0000000"
+                                TextColor="White" />
+                        </HorizontalStackLayout>
+
+                        <Border
+                            Padding="12,8"
+                            StrokeThickness="0"
+                            BackgroundColor="#B0000000"
+                            StrokeShape="RoundRectangle 14">
+                            <Label
+                                Text="{loc:Tr Qr_HoldSteady}"
+                                FontSize="13"
+                                TextColor="White"
+                                HorizontalTextAlignment="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!--
+                Code gelesen, Inhalt nicht deutbar. Der Rohinhalt steht zur
+                Kontrolle da; weiter geht es mit einem neuen Scan oder von Hand.
+            -->
+            <Border
+                IsVisible="{Binding HasUnreadableQrContent}"
+                Padding="16"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#E8C9A0, Dark=#6B5436}"
+                BackgroundColor="{AppThemeBinding Light=#FDF6EA, Dark=#2E2718}"
+                StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="10">
+                    <Label
+                        Text="{loc:Tr Qr_UnknownFormat}"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                    <Label
+                        Text="{loc:Tr Qr_UnknownFormatHint}"
+                        FontSize="13"
+                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                    <Border
+                        Padding="12"
                         StrokeThickness="0"
-                        BackgroundColor="#B0000000"
-                        StrokeShape="RoundRectangle 14">
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 10">
                         <Label
-                            Text="QR-Code ruhig und vollständig in den Rahmen halten"
-                            FontSize="13"
-                            TextColor="White"
-                            HorizontalTextAlignment="Center" />
+                            Text="{Binding QrRawContent}"
+                            FontSize="12"
+                            MaxLines="8"
+                            LineBreakMode="CharacterWrap"
+                            TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                     </Border>
-                </Grid>
+
+                    <Button
+                        Text="{loc:Tr Qr_ScanAgain}"
+                        FontSize="14"
+                        Command="{Binding RestartQrScanCommand}"
+                        BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                </VerticalStackLayout>
             </Border>
 
+            <!--
+                Rueckfalloption, wenn der Live-Scan nicht greift. Das Standbild
+                wird in voller Aufloesung und mit gruendlicher Suche
+                ausgewertet.
+            -->
+            <VerticalStackLayout
+                IsVisible="{Binding CanImportQrFromImage}"
+                Spacing="10">
+                <Label
+                    Text="{loc:Tr Qr_FallbackHint}"
+                    FontSize="13"
+                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button
+                        Text="{loc:Tr Qr_PhotographCode}"
+                        FontSize="14"
+                        Command="{Binding ScanQrFromPhotoCommand}"
+                        IsEnabled="{Binding IsQrImageImportRunning, Converter={StaticResource InvertedBoolConverter}}"
+                        BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="{loc:Tr Common_SelectImage}"
+                        FontSize="14"
+                        Command="{Binding ScanQrFromGalleryCommand}"
+                        IsEnabled="{Binding IsQrImageImportRunning, Converter={StaticResource InvertedBoolConverter}}"
+                        BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                </Grid>
+
+                <ActivityIndicator
+                    IsRunning="{Binding IsQrImageImportRunning}"
+                    IsVisible="{Binding IsQrImageImportRunning}"
+                    HorizontalOptions="Center" />
+            </VerticalStackLayout>
+
+            <!--
+                "Weiter" ist in diesem Schritt gesperrt, bis ein Code gelesen
+                ist. Ohne diesen ausdruecklichen Ausstieg saesse fest, wer den
+                Kamerazugriff abgelehnt hat - der Scanschritt ist der erste und
+                hat kein "Zurueck".
+            -->
+            <Button
+                Text="{loc:Tr Qr_ContinueWithout}"
+                FontSize="14"
+                Command="{Binding ContinueWithoutQrScanCommand}"
+                BackgroundColor="Transparent"
+                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
             <Label
-                Text="Die Verarbeitung erfolgt direkt auf dem Gerät."
+                Text="{loc:Tr Qr_TapToFocus}"
                 FontSize="13"
                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}"
                 HorizontalTextAlignment="Center" />

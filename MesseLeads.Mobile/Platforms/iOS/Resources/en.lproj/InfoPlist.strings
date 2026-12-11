@@ -1,0 +1,4 @@
+/* Texts of the iOS permission prompts. */
+"NSCameraUsageDescription" = "FoxyLeads needs the camera to photograph business cards and scan contact QR codes.";
+"NSPhotoLibraryUsageDescription" = "FoxyLeads needs access to your photos to choose business card images.";
+"NSFaceIDUsageDescription" = "FoxyLeads uses Face ID to sign you in without a password.";

@@ -3,6 +3,8 @@
     x:Class="MesseLeads.Mobile.Views.LoginPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     Title="FoxyLeads"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
 
@@ -55,6 +57,12 @@
             <Grid
                 RowDefinitions="Auto,*,Auto"
                 Padding="{OnIdiom Phone='24,28,24,22', Tablet='52,44,52,30', Desktop='56'}">
+
+                <!-- Sprachumschalter, wie im Self-Service-Portal oben rechts -->
+                <controls:LanguageSwitchView
+                    Grid.Row="0"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start" />
 
                 <!-- Logo -->
                 <VerticalStackLayout
@@ -120,22 +128,88 @@
                             HorizontalTextAlignment="Center" />
 
                         <Label
-                            Text="Bitte mit deinem Messe-App-Benutzer anmelden."
+                            Text="{loc:Tr Login_Subtitle}"
                             FontSize="{OnIdiom Phone=16, Tablet=18, Desktop=18}"
                             TextColor="{AppThemeBinding Light=#5F6763, Dark=#B9C5BF}"
                             HorizontalTextAlignment="Center"
                             Margin="0,-8,0,12" />
 
+                        <!-- Geteiltes Geraet: Benutzer aus der Liste waehlen, PIN eingeben.
+                             Erscheint nur, wenn hier schon jemand eine PIN vergeben hat. -->
+                        <VerticalStackLayout x:Name="PinPanel" Spacing="18" IsVisible="False">
+                            <VerticalStackLayout Spacing="7">
+                                <Label
+                                    Text="{loc:Tr Login_PinUser}"
+                                    FontSize="13"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
+                                <Border
+                                    Padding="16,0"
+                                    MinimumHeightRequest="58"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                                    StrokeShape="RoundRectangle 14">
+
+                                    <Picker
+                                        x:Name="PinUserPicker"
+                                        Title="{loc:Tr Login_PinUserPlaceholder}"
+                                        SemanticProperties.Description="{loc:Tr Login_PinUser}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="7">
+                                <Label
+                                    Text="{loc:Tr Login_Pin}"
+                                    FontSize="13"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
+                                <Border
+                                    Padding="16,0"
+                                    MinimumHeightRequest="58"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                                    StrokeShape="RoundRectangle 14">
+
+                                    <Entry
+                                        x:Name="PinEntry"
+                                        Placeholder="{loc:Tr Login_Pin}"
+                                        Keyboard="Numeric"
+                                        IsPassword="True"
+                                        MaxLength="8"
+                                        Completed="OnPinLoginClicked" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Button
+                                x:Name="PinLoginButton"
+                                Text="{loc:Tr Login_PinSubmit}"
+                                Clicked="OnPinLoginClicked"
+                                Margin="0,8,0,0" />
+
+                            <Button
+                                Text="{loc:Tr Login_UsePassword}"
+                                Clicked="OnUsePasswordClicked"
+                                BackgroundColor="Transparent"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                                FontSize="14"
+                                MinimumHeightRequest="44" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="PasswordPanel" Spacing="18">
                         <VerticalStackLayout Spacing="7">
                             <Label
-                                Text="Benutzername"
+                                Text="{loc:Tr Login_UserName}"
                                 FontSize="13"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
 
                             <Border
                                 Padding="16,0"
-                                HeightRequest="58"
+                                MinimumHeightRequest="58"
                                 StrokeThickness="1"
                                 Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                                 BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
@@ -143,21 +217,21 @@
 
                                 <Entry
                                     x:Name="UsernameEntry"
-                                    Placeholder="Benutzername"
+                                    Placeholder="{loc:Tr Login_UserName}"
                                     Keyboard="Text" />
                             </Border>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="7">
                             <Label
-                                Text="Passwort"
+                                Text="{loc:Tr Login_Password}"
                                 FontSize="13"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
 
                             <Border
                                 Padding="16,0"
-                                HeightRequest="58"
+                                MinimumHeightRequest="58"
                                 StrokeThickness="1"
                                 Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                                 BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
@@ -165,16 +239,42 @@
 
                                 <Entry
                                     x:Name="PasswordEntry"
-                                    Placeholder="Passwort"
+                                    Placeholder="{loc:Tr Login_Password}"
                                     IsPassword="True" />
                             </Border>
                         </VerticalStackLayout>
 
                         <Button
                             x:Name="LoginButton"
-                            Text="Anmelden"
+                            Text="{loc:Tr Login_Submit}"
                             Clicked="OnLoginClicked"
                             Margin="0,8,0,0" />
+
+                        <!-- Erscheint nur, wenn auf diesem Geraet ein
+                             Geraete-Token liegt und der Sensor bereitsteht.
+                             Die Beschriftung nennt das Verfahren des Geraets
+                             und entsteht deshalb im Code dahinter. -->
+                        <Button
+                            x:Name="BiometricButton"
+                            Clicked="OnBiometricLoginClicked"
+                            IsVisible="False"
+                            BackgroundColor="Transparent"
+                            BorderWidth="1"
+                            BorderColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            MinimumHeightRequest="48"
+                            SemanticProperties.Hint="{loc:Tr Biometric_SignInHint}" />
+
+                        <Button
+                            x:Name="UsePinButton"
+                            Text="{loc:Tr Login_UsePin}"
+                            Clicked="OnUsePinClicked"
+                            IsVisible="False"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            FontSize="14"
+                            MinimumHeightRequest="44" />
+                        </VerticalStackLayout>
 
                         <ActivityIndicator
                             x:Name="LoadingIndicator"
@@ -190,11 +290,20 @@
                             IsVisible="False" />
 
                         <Label
-                            Text="Deine Daten werden sicher übertragen."
+                            Text="{loc:Tr Login_SecureTransfer}"
                             FontSize="13"
                             TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                             HorizontalTextAlignment="Center"
                             Margin="0,2,0,0" />
+
+                        <Button
+                            Text="{loc:Tr Privacy_Title}"
+                            Clicked="OnPrivacyPolicyClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            FontSize="14"
+                            MinimumHeightRequest="44"
+                            SemanticProperties.Hint="{loc:Tr Privacy_OpenHint}" />
 
                     </VerticalStackLayout>
                 </Border>
@@ -207,7 +316,7 @@
                     Margin="0,28,0,0">
 
                     <Label
-                        Text="Entwickelt und programmiert von"
+                        Text="{loc:Tr Login_DevelopedBy}"
                         FontSize="12"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                         HorizontalTextAlignment="Center" />
@@ -220,7 +329,7 @@
                         HorizontalTextAlignment="Center" />
 
                     <Label
-                        Text="Version 1.0.0"
+                        x:Name="VersionLabel"
                         FontSize="12"
                         TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}"
                         HorizontalTextAlignment="Center" />

@@ -3,6 +3,7 @@
     x:Class="MesseLeads.Mobile.Views.DraftsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models"
     xmlns:controls="clr-namespace:MesseLeads.Mobile.Controls"
@@ -11,67 +12,231 @@
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
 
-    <Grid>
-        <VerticalStackLayout Padding="{OnIdiom Phone='24,26,24,34', Tablet='48,38,48,44', Desktop='56,42,56,48'}" Spacing="18">
+    <!--
+        Kopfbereich fest, Liste scrollt fuer sich. Vorher lag die
+        CollectionView in einem ScrollView: Damit wird nichts virtualisiert,
+        jede Karte haengt gleichzeitig im Speicher - mit Vorschaubildern keine
+        gute Idee. Und ein Suchfeld im Kopf der Liste verliert bei jedem
+        Tastendruck den Fokus, weil die Liste neu aufgebaut wird.
+    -->
+    <Grid RowDefinitions="Auto,*">
+
+        <VerticalStackLayout
+            Grid.Row="0"
+            Padding="{OnIdiom Phone='24,26,24,12', Tablet='48,38,48,16', Desktop='56,42,56,16'}"
+            Spacing="14">
 
             <controls:AppHeaderView
                 Margin="{OnIdiom Phone='-24,-26,-24,4', Tablet='-48,-38,-48,8', Desktop='-56,-42,-56,8'}"
-                Greeting="Entwürfe"
+                Greeting="{loc:Tr Drafts_Title}"
                 Subtitle="FoxyLeads"
                 ShowBackButton="True"
                 ShowMenuButton="True"
                 HomeEnabled="True" />
 
-            <Label Text="Noch nicht übertragene Leads auf diesem Gerät. Fertige Leads findest du im Verlauf."
+            <Label Text="{loc:Tr Drafts_Intro}"
                    FontSize="15"
                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
-            <CollectionView ItemsSource="{Binding Drafts}" IsVisible="{Binding HasDrafts}" SelectionMode="None">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="models:DraftListItem">
-                        <Border Padding="18" Margin="0,0,0,14" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
-                            <VerticalStackLayout Spacing="10">
-                                <Label Text="{Binding Title}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
-                                <Label Text="{Binding Subtitle}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+            <Label Text="{Binding SummaryText}"
+                   FontSize="13"
+                   FontAttributes="Bold"
+                   IsVisible="{Binding HasDrafts}"
+                   TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
 
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <VerticalStackLayout>
-                                        <Label Text="{Binding StatusText}" FontAttributes="Bold" TextColor="#004D9D" />
-                                        <Label Text="{Binding UpdatedText}" FontSize="12" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                                    </VerticalStackLayout>
+            <Border
+                Padding="16"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                StrokeShape="RoundRectangle 18"
+                IsVisible="{Binding HasStatusMessage}">
 
-                                    <HorizontalStackLayout Grid.Column="1" Spacing="8">
-                                        <Button Text="Öffnen"
-                                                HeightRequest="46"
-                                                Command="{Binding Source={x:Reference Page}, Path=BindingContext.OpenCommand}"
-                                                CommandParameter="{Binding .}" />
-
-                                        <Button Text="Löschen"
-                                                HeightRequest="46"
-                                                BackgroundColor="#CD1719"
-                                                TextColor="White"
-                                                Command="{Binding Source={x:Reference Page}, Path=BindingContext.DeleteCommand}"
-                                                CommandParameter="{Binding .}" />
-                                    </HorizontalStackLayout>
-                                </Grid>
-                            </VerticalStackLayout>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-
-            <Border Padding="24"
-                    StrokeThickness="1"
-                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
-                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
-                    StrokeShape="RoundRectangle 24"
-                    IsVisible="{Binding HasDrafts, Converter={StaticResource InvertedBoolConverter}}">
-                <Label Text="{Binding EmptyText}"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                <Label
+                    Text="{Binding StatusMessage}"
+                    FontSize="14"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
             </Border>
 
+            <SearchBar
+                Text="{Binding SearchText}"
+                Placeholder="{loc:Tr Drafts_SearchPlaceholder}"
+                IsVisible="{Binding ShowSearch}" />
         </VerticalStackLayout>
+
+        <CollectionView
+            Grid.Row="1"
+            ItemsSource="{Binding Groups}"
+            IsGrouped="True"
+            SelectionMode="None">
+
+            <CollectionView.Margin>
+                <OnIdiom x:TypeArguments="Thickness" Phone="24,0,24,0" Tablet="48,0,48,0" Desktop="56,0,56,0" />
+            </CollectionView.Margin>
+
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="viewModels:DraftGroup">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="2,14,2,8">
+                        <Label
+                            Text="{Binding Name}"
+                            FontSize="17"
+                            FontAttributes="Bold"
+                            TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding CountText}"
+                            FontSize="13"
+                            VerticalOptions="Center"
+                            TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+
+            <CollectionView.EmptyView>
+                <Border Padding="24"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 24">
+                    <Label Text="{Binding Source={x:Reference Page}, Path=BindingContext.EmptyText}"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           HorizontalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                </Border>
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:DraftListItem">
+                    <Border Padding="18" Margin="0,0,0,14" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
+
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True">
+                                <Setter Property="Stroke" Value="{AppThemeBinding Light=#CD1719, Dark=#F08A8B}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+
+                        <VerticalStackLayout Spacing="10">
+
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+
+                                <!-- Die Visitenkarte selbst ist das, woran man den Kontakt wiedererkennt. -->
+                                <Border
+                                    Grid.Column="0"
+                                    WidthRequest="54"
+                                    HeightRequest="70"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                    StrokeShape="RoundRectangle 12"
+                                    VerticalOptions="Start"
+                                    IsVisible="{Binding HasImage}">
+
+                                    <Image Source="{Binding ImagePath}" Aspect="AspectFill" />
+                                </Border>
+
+                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                    <Label SemanticProperties.HeadingLevel="Level1" Text="{Binding Title}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    <Label Text="{Binding Subtitle}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                                    <Border
+                                        Padding="10,4"
+                                        StrokeThickness="1"
+                                        Stroke="{AppThemeBinding Light=#D9A400, Dark=#E0A33A}"
+                                        BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#3A2E14}"
+                                        StrokeShape="RoundRectangle 12"
+                                        HorizontalOptions="Start">
+
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding IsComplete}" Value="True">
+                                                <Setter Property="Stroke" Value="{AppThemeBinding Light=#188047, Dark=#4FBE7F}" />
+                                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EAF8EF, Dark=#17311F}" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+
+                                        <Label
+                                            Text="{Binding CompletenessText}"
+                                            FontSize="12"
+                                            FontAttributes="Bold"
+                                            TextColor="{AppThemeBinding Light=#8A6A00, Dark=#E0A33A}">
+
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsComplete}" Value="True">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#188047, Dark=#4FBE7F}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <!--
+                                Was der Server zuletzt geantwortet hat, samt
+                                Knopf fuer einen neuen Versuch. Vorher stand
+                                der Fehler nur in der Datenbank.
+                            -->
+                            <Border
+                                Padding="14"
+                                StrokeThickness="1"
+                                Stroke="{AppThemeBinding Light=#F3C9C9, Dark=#6B3537}"
+                                BackgroundColor="{AppThemeBinding Light=#FCECEC, Dark=#3A1F20}"
+                                StrokeShape="RoundRectangle 16"
+                                IsVisible="{Binding HasError}">
+
+                                <VerticalStackLayout Spacing="10">
+                                    <Label
+                                        Text="{loc:Tr Drafts_UploadFailed}"
+                                        FontSize="14"
+                                        FontAttributes="Bold"
+                                        TextColor="{AppThemeBinding Light=#CD1719, Dark=#F08A8B}" />
+
+                                    <Label
+                                        Text="{Binding ErrorText}"
+                                        FontSize="13"
+                                        LineBreakMode="WordWrap"
+                                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                                    <Button
+                                        Text="{loc:Tr Common_Retry}"
+                                        MinimumHeightRequest="44"
+                                        HorizontalOptions="Start"
+                                        IsVisible="{Binding CanRetry}"
+                                        Command="{Binding Source={x:Reference Page}, Path=BindingContext.RetryCommand}"
+                                        CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding StatusText}" FontAttributes="Bold" TextColor="#004D9D">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light=#CD1719, Dark=#F08A8B}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label Text="{Binding UpdatedText}" FontSize="12" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                </VerticalStackLayout>
+
+                                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                                    <Button Text="{loc:Tr Common_Open}"
+                                            MinimumHeightRequest="46"
+                                            Command="{Binding Source={x:Reference Page}, Path=BindingContext.OpenCommand}"
+                                            CommandParameter="{Binding .}" />
+
+                                    <Button Text="{loc:Tr Common_Delete}"
+                                            MinimumHeightRequest="46"
+                                            BackgroundColor="#CD1719"
+                                            TextColor="White"
+                                            Command="{Binding Source={x:Reference Page}, Path=BindingContext.DeleteCommand}"
+                                            CommandParameter="{Binding .}" />
+                                </HorizontalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
     </Grid>
 </ContentPage>

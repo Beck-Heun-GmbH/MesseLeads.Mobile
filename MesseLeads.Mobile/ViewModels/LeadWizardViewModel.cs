@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,11 +18,19 @@ public partial class LeadWizardViewModel : BaseViewModel
     private readonly ILocalVisionService _visionService;
     private readonly LeadSyncService _leadSyncService;
     private readonly VCardParserService _vCardParserService;
+    private readonly IBarcodeImageService _barcodeImageService;
+    private readonly ICardBoundsDetector _cardBoundsDetector;
     private readonly LocalAiDiagnosticsService _aiDiagnosticsService;
     private readonly AuthSessionService _authSessionService;
 
-    private const string MaterialGroupKey = "Material";
     private const string FollowUpGroupKey = "FollowUp";
+
+    /// <summary>
+    /// Vorbelegung des Landes. Bewusst nicht uebersetzt: das Land ist erfasste
+    /// Information und geht so an den Server. Uebersetzt stuenden im CRM zwei
+    /// Schreibweisen desselben Landes nebeneinander.
+    /// </summary>
+    private const string DefaultCountry = "Deutschland";
 
     private Guid? _localLeadId;
     private LeadStartMode _startMode = LeadStartMode.Photo;
@@ -34,17 +43,128 @@ public partial class LeadWizardViewModel : BaseViewModel
     private bool _aiDiagnosticsLoaded;
     private bool _openedExistingLead;
     private bool _initialPhotoSourceStarted;
+
+    /// <summary>
+    /// Welche Seite der Visitenkarte gerade durch Aufnahme und Zuschnitt
+    /// laeuft.
+    /// </summary>
+    /// <remarks>
+    /// Aufnahme, Zuschnitt und Rueckkehr sind fuer beide Seiten dieselben
+    /// Schritte. Nur daran haengt, welches Bild sie anfassen und ob am Ende
+    /// die Analyse laeuft.
+    /// </remarks>
+    private string _captureImageType = LocalLeadImageService.BusinessCardImageType;
+
+    /// <summary>
+    /// Schritt, auf den die Rueckseitenaufnahme zurueckkehrt; -1, wenn gerade
+    /// keine laeuft.
+    /// </summary>
+    private int _backCaptureReturnIndex = -1;
+
+    /// <summary>
+    /// Kontaktdaten aus einem Code auf der zuletzt aufgenommenen Rueckseite.
+    /// </summary>
+    /// <remarks>
+    /// Gelesen wird direkt nach der Aufnahme, uebernommen erst bei der
+    /// Rueckkehr: Dazwischen liegt der Zuschnitt, und wer ihn abbricht, soll
+    /// keine halb uebernommenen Felder vorfinden.
+    /// </remarks>
+    private QrContactData? _backCardContact;
+
     public bool IsFinishing { get; private set; }
 
     [ObservableProperty] private int stepIndex;
     [ObservableProperty] private LeadWizardStepKind? currentStepKind;
     [ObservableProperty] private string stepTitle = "";
     [ObservableProperty] private string progressText = "";
-    [ObservableProperty] private string leadTitle = "Unbenannter Lead";
+    [ObservableProperty] private string leadTitle = "";
+
+    [ObservableProperty] private LeadRequiredFields? requiredFields;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRequiredFieldsError))]
+    private string? requiredFieldsError;
+
+    /// <summary>
+    /// Pflichtfelder, die beim letzten Prüfen leer waren. Daran hängt der rote
+    /// Rahmen am Feld selbst; der Text unten nennt dieselben noch einmal.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<string> missingRequiredFields = [];
+
+    public bool HasRequiredFieldsError => !string.IsNullOrEmpty(RequiredFieldsError);
+
+    // Ein neuer Schritt beginnt ohne Beanstandung: Der rote Rahmen gehört zu
+    // dem Versuch weiterzublättern, der ihn ausgelöst hat.
+    partial void OnCurrentStepKindChanged(LeadWizardStepKind? value) => ClearRequiredFieldsNotice();
+
+    private void ClearRequiredFieldsNotice()
+    {
+        RequiredFieldsError = null;
+        MissingRequiredFields = [];
+
+        foreach (var item in _itemsByGroup.Values.SelectMany(x => x))
+        {
+            item.HasRequiredError = false;
+        }
+    }
+
+    /// <summary>
+    /// Nimmt die Beanstandung von einem Feld, sobald etwas darin steht.
+    /// </summary>
+    /// <remarks>
+    /// Der rote Rahmen gehört zu dem Versuch weiterzublättern, der ihn
+    /// ausgelöst hat. Wer daraufhin tippt, hat ihn erledigt und soll das sofort
+    /// sehen - nicht erst beim nächsten "Weiter". Beanstandet bleibt dabei nur,
+    /// was schon beanstandet war: Ein Feld, das der Benutzer gerade erst leert,
+    /// wird hier nicht rot.
+    /// </remarks>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        UpdateFieldChecks(e.PropertyName);
+        TrackManualFieldEdit(e.PropertyName);
+
+        if (e.PropertyName == nameof(HighlightedFields))
+        {
+            OnPropertyChanged(nameof(IsSalutationHighlighted));
+        }
+
+        if (MissingRequiredFields.Count == 0 ||
+            e.PropertyName is null or nameof(MissingRequiredFields) or nameof(RequiredFieldsError) ||
+            RequiredFields is not { } fields ||
+            Lead is not { } lead)
+        {
+            return;
+        }
+
+        ApplyEditsToLead(lead);
+
+        var stillMissing = fields.FindMissing(lead);
+        var remaining = MissingRequiredFields.Where(stillMissing.Contains).ToArray();
+
+        if (remaining.Length == MissingRequiredFields.Count)
+        {
+            return;
+        }
+
+        MissingRequiredFields = remaining;
+        RequiredFieldsError = remaining.Length == 0
+            ? null
+            : LeadRequiredFields.FormatMissing(Texts.Language, remaining);
+    }
 
     [ObservableProperty] private bool showBusinessCardStep;
     [ObservableProperty] private bool showCropImageStep;
     [ObservableProperty] private bool showBusinessCardAnalysisStep;
+
+    /// <summary>
+    /// Wahr, wenn der Analyseschritt sichtbar ist, aber gerade nichts analysiert wird.
+    /// </summary>
+    /// <remarks>
+    /// Der Schritt zeigt sonst nur einen Fortschritt ohne Bedienelemente. Steht die
+    /// Analyse still, braucht der Benutzer dort Auswege statt eines toten Bildschirms.
+    /// </remarks>
+    [ObservableProperty] private bool isBusinessCardAnalysisIdle;
     [ObservableProperty] private bool showOcrStep;
     [ObservableProperty] private bool showContactStep;
     [ObservableProperty] private bool showAddressStep;
@@ -62,10 +182,10 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private bool showGalleryPhotoAction = true;
     [ObservableProperty] private bool showLookupDownloadPrompt;
     [ObservableProperty] private bool isDownloadingLookups;
-    [ObservableProperty] private string lookupDownloadText =
-        "Es sind noch keine Stammdaten auf dem Gerät. Lade sie jetzt herunter, um diese Auswahl zu füllen.";
+    [ObservableProperty] private string lookupDownloadText = "";
     [ObservableProperty] private string tradeFairHeaderText = "FoxyLeads";
 
+    [ObservableProperty] private string? salutation;
     [ObservableProperty] private string? firstName;
     [ObservableProperty] private string? lastName;
     [ObservableProperty] private string? company;
@@ -75,31 +195,150 @@ public partial class LeadWizardViewModel : BaseViewModel
     [ObservableProperty] private string? mobile;
     [ObservableProperty] private string? website;
 
+    /// <summary>Auswahlwerte fuer die Anrede, feste Liste wie am Server.</summary>
+    public IReadOnlyList<string> SalutationOptions { get; } = Salutations.All;
+
+    public string SalutationMale => Salutations.Male;
+
+    public string SalutationFemale => Salutations.Female;
+
+    public string SalutationDiverse => Salutations.Diverse;
+
     [ObservableProperty] private string? street;
     [ObservableProperty] private string? zipCode;
     [ObservableProperty] private string? city;
-    [ObservableProperty] private string? country = "Deutschland";
+    [ObservableProperty] private string? country;
 
     [ObservableProperty] private string? visitDay;
     [ObservableProperty] private bool wantsNewsletter;
-    [ObservableProperty] private string? notes;
     [ObservableProperty] private string? followUpNotes;
 
     [ObservableProperty]
-    private string imageStatusText = "Noch kein Foto aufgenommen.";
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
+    private DateTime? followUpDate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
+    private TimeSpan? followUpTime;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FollowUpAppointmentEnd), nameof(HasFollowUpAppointment))]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
+    private string? followUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFollowUpAppointmentHint), nameof(FollowUpAppointmentHint))]
+    private bool showFollowUpAppointment;
+
+    private int FollowUpDurationMinutes => int.TryParse(FollowUpDurationInput, out var minutes) && minutes > 0
+        ? minutes
+        : 0;
+    private DateTime? FollowUpAppointmentStart => LocalLead.CreateFollowUpAppointment(FollowUpDate, FollowUpTime);
+    public DateTime? FollowUpAppointmentEnd => LocalLead.CalculateFollowUpAppointmentEnd(
+        FollowUpAppointmentStart, FollowUpDurationMinutes);
+
+    public bool HasFollowUpAppointment => FollowUpAppointmentEnd.HasValue;
+
+    /// <summary>
+    /// Hinweis, solange der Folgetermin unvollstaendig ist.
+    /// </summary>
+    /// <remarks>
+    /// Der Termin haelt niemanden mehr auf. Gespeichert wird er aber nur
+    /// vollstaendig, und was unbemerkt verschwindet, meldet der Benutzer
+    /// spaeter als verlorene Eingabe. Der Hinweis sagt, was noch fehlt - er
+    /// fordert nichts.
+    /// </remarks>
+    public bool ShowFollowUpAppointmentHint => ShowFollowUpAppointment && !HasFollowUpAppointment;
+
+    public string FollowUpAppointmentHint => Texts.Get((FollowUpAppointmentStart, FollowUpDurationMinutes) switch
+    {
+        (null, _) => "Lookup_FollowUpAppointmentIncomplete",
+        (_, 0) => "Lookup_FollowUpDurationIncomplete",
+        _ => "Lookup_FollowUpSameDayHint"
+    });
+
+    [ObservableProperty]
+    private string imageStatusText = "";
 
     [ObservableProperty]
     private bool hasBusinessCardImage;
 
     [ObservableProperty]
+    private bool hasBusinessCardBackImage;
+
+    /// <summary>
+    /// Steuert die Schaltflaeche fuer die Rueckseite im Kontakt- und im
+    /// Analyseschritt.
+    /// </summary>
+    /// <remarks>
+    /// Beide Schritte gibt es auch ohne Visitenkarte - im manuellen Weg und
+    /// nach einem QR-Scan. Dort gibt es keine Rueckseite zu fotografieren.
+    /// </remarks>
+    [ObservableProperty]
+    private bool showBusinessCardBackAction;
+
+    [ObservableProperty]
+    private string businessCardBackActionText = "";
+
+    /// <summary>
+    /// Rueckmeldung nach der Rueckseitenaufnahme, sichtbar im Kontaktschritt.
+    /// </summary>
+    /// <remarks>
+    /// Der Benutzer kehrt in ein Formular zurueck, das genauso aussieht wie
+    /// vorher. Ohne diesen Satz bliebe offen, ob die Aufnahme angekommen ist.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinessCardBackStatus))]
+    private string businessCardBackStatusText = "";
+
+    public bool HasBusinessCardBackStatus => !string.IsNullOrWhiteSpace(BusinessCardBackStatusText);
+
+    [ObservableProperty]
     private string cropImagePath = "";
 
+    /// <summary>
+    /// Breite geteilt durch Hoehe des Zuschnittfotos, 0 wenn unbekannt.
+    /// </summary>
+    /// <remarks>
+    /// Die Zuschnittansicht legt ihre Auswahlflaeche damit genau auf das
+    /// dargestellte Bild. Ohne das rechnet der Rahmen in Koordinaten des
+    /// Containers samt schwarzer Balken, der Zuschnitt aber in Koordinaten des
+    /// Bildes - und der Benutzer schneidet etwas anderes, als er sieht.
+    /// </remarks>
     [ObservableProperty]
-    private string cropStatusText =
-        "Ziehe die Regler so, dass nur die Visitenkarte und relevante Daten im hellen Rahmen liegen.";
+    private double cropImageAspectRatio;
 
     [ObservableProperty]
-    private string cropSelectionText = "Ausschnitt: 90% Breite, 76% Höhe";
+    private string cropStatusText = "";
+
+    /// <summary>
+    /// Der Text der Rueckseite wird gerade ausgelesen.
+    /// </summary>
+    /// <remarks>
+    /// OCR und Sprachmodell brauchen Sekunden, und der Benutzer steht
+    /// solange vor dem Zuschnittschritt. Ohne sichtbares Zeichen haelt er die
+    /// App fuer haengen geblieben und tippt die Schaltflaeche erneut an.
+    /// </remarks>
+    [ObservableProperty]
+    private bool isReadingBusinessCardBack;
+
+    /// <summary>
+    /// Beschriftung der Zuschnitt-Schaltflaechen.
+    /// </summary>
+    /// <remarks>
+    /// Nicht fest im XAML: Die Rueckseite wird nur gespeichert, nicht
+    /// analysiert. "Zuschneiden und analysieren" waere dort schlicht unwahr.
+    /// </remarks>
+    [ObservableProperty]
+    private string cropApplyText = "";
+
+    [ObservableProperty]
+    private string cropUseOriginalText = "";
+
+    [ObservableProperty]
+    private string cropSelectionText = "";
 
     [ObservableProperty]
     private double cropLeft = 0.05d;
@@ -117,31 +356,48 @@ public partial class LeadWizardViewModel : BaseViewModel
     private ObservableCollection<SelectableLookupItem> currentLookupItems = [];
 
     [ObservableProperty]
-    private bool currentGroupUsesPrintDigital;
+    private bool currentGroupIsSingleSelection;
+
+    /// <summary>
+    /// Im angezeigten Bereich muss etwas angegeben sein.
+    /// </summary>
+    /// <remarks>
+    /// Die Pflicht am Bereich gilt unabhaengig von der Einzelauswahl: dort
+    /// fordert sie einen gewaehlten Eintrag, sonst irgendeinen Eintrag mit
+    /// Wert. Was einzelne Eintraege fuer sich fordern, steht an ihnen.
+    /// </remarks>
+    [ObservableProperty]
+    private bool currentGroupIsRequired;
+
+    /// <summary>
+    /// Der Hinweis zur Pflicht am Bereich, passend zu seiner Art.
+    /// </summary>
+    [ObservableProperty]
+    private string currentGroupRequiredHint = "";
 
     [ObservableProperty]
     private bool showFollowUpNotes;
 
     [ObservableProperty]
-    private string aiStatusText = "KI noch nicht ausgeführt.";
+    private string aiStatusText = "";
 
     [ObservableProperty]
     private string ocrRawText = "";
 
     [ObservableProperty]
-    private string aiRuntimeStatus = "Runtime wird geprüft...";
+    private string aiRuntimeStatus = "";
 
     [ObservableProperty]
-    private string aiModelStatus = "Modell wird geprüft...";
+    private string aiModelStatus = "";
 
     [ObservableProperty]
     private string aiModelPath = "";
 
     [ObservableProperty]
-    private string aiEngineText = "Noch keine Analyse ausgeführt.";
+    private string aiEngineText = "";
 
     [ObservableProperty]
-    private string aiTimingText = "Noch keine Zeitmessung vorhanden.";
+    private string aiTimingText = "";
 
     [ObservableProperty]
     private string aiRawResponse = "";
@@ -162,7 +418,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private bool hasAiParsedJson;
 
     [ObservableProperty]
-    private string qrStatusText = "Kamera wird vorbereitet...";
+    private string qrStatusText = "";
 
     [ObservableProperty]
     private string qrRawContent = "";
@@ -172,6 +428,60 @@ public partial class LeadWizardViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool qrScanCompleted;
+
+    /// <summary>Taschenlampe. Am Stand ist das Licht selten auf der Seite des Scanners.</summary>
+    [ObservableProperty]
+    private bool isQrTorchOn;
+
+    /// <summary>Falsch auf Geraeten ohne Kameraleuchte - praktisch jedem iPad.</summary>
+    [ObservableProperty]
+    private bool canUseQrTorch;
+
+    /// <summary>
+    /// Vergroesserung der Kamera, <b>normiert von 0 bis 1</b> - kein Faktor.
+    /// ZXing rechnet den Wert selbst auf den Bereich zwischen einfacher und
+    /// maximaler Vergroesserung des Geraets um (hoechstens fuenffach). Ein hier
+    /// eingetragenes "1f" hiesse deshalb nicht "einfach", sondern Anschlag.
+    /// </summary>
+    [ObservableProperty]
+    private float qrZoomFactor;
+
+    [ObservableProperty]
+    private string qrZoomText = "1x";
+
+    /// <summary>Falsch, wenn das Geraet gar keine nutzbare Kamera hat.</summary>
+    [ObservableProperty]
+    private bool isQrCameraAvailable = true;
+
+    /// <summary>Steuert den Hinweis samt Sprung in die Systemeinstellungen.</summary>
+    [ObservableProperty]
+    private bool isQrPermissionDenied;
+
+    [ObservableProperty]
+    private bool canImportQrFromImage;
+
+    [ObservableProperty]
+    private bool isQrImageImportRunning;
+
+    /// <summary>
+    /// Wahr, sobald der Scanner von der schnellen auf die gruendliche Suche
+    /// umgeschaltet hat.
+    /// </summary>
+    [ObservableProperty]
+    private bool isQrThoroughSearchActive;
+
+    /// <summary>
+    /// Wahr, wenn ein Code gelesen wurde, aber kein bekanntes Kontaktformat
+    /// enthielt. Dann ist der Rohinhalt alles, was von dem Scan bleibt.
+    /// </summary>
+    [ObservableProperty]
+    private bool hasUnreadableQrContent;
+
+    /// <summary>
+    /// Wahr, wenn der Benutzer den Scanschritt bewusst ohne Code verlassen hat.
+    /// </summary>
+    [ObservableProperty]
+    private bool qrScanSkipped;
 
     public LocalLead? Lead { get; private set; }
 
@@ -184,9 +494,12 @@ public partial class LeadWizardViewModel : BaseViewModel
         ILocalVisionService visionService,
         LeadSyncService leadSyncService,
         VCardParserService vCardParserService,
+        IBarcodeImageService barcodeImageService,
         LocalAiDiagnosticsService aiDiagnosticsService,
-        AuthSessionService authSessionService)
+        AuthSessionService authSessionService,
+        ICardBoundsDetector cardBoundsDetector)
     {
+        _cardBoundsDetector = cardBoundsDetector;
         _navigationService = navigationService;
         _localLeadService = localLeadService;
         _lookupSyncService = lookupSyncService;
@@ -194,12 +507,32 @@ public partial class LeadWizardViewModel : BaseViewModel
         _localAiService = localAiService;
         _visionService = visionService;
 
-        Title = "Lead erfassen";
+        LeadTitle = Texts.Get("Lead_Unnamed");
+        LookupDownloadText = Texts.Get("Lookup_MissingHint");
+        Country = DefaultCountry;
+        ImageStatusText = Texts.Get("Photo_NoneTaken");
+        CropStatusText = Texts.Get("Crop_Hint");
+        CropApplyText = Texts.Get("Crop_Apply");
+        CropUseOriginalText = Texts.Get("Crop_UseOriginal");
+        BusinessCardBackActionText = Texts.Get("Photo_CaptureBack");
+        AiStatusText = Texts.Get("Analysis_NotRunYet");
+        AiRuntimeStatus = Texts.Get("Analysis_RuntimeChecking");
+        AiModelStatus = Texts.Get("Analysis_ModelChecking");
+        AiEngineText = Texts.Get("Analysis_NoAnalysisYet");
+        AiTimingText = Texts.Get("Analysis_NoTimingYet");
+        QrStatusText = Texts.Get("Qr_PreparingCamera");
+        TradeFairHeaderText = Texts.Get("App_Name");
+
+        Title = Texts.Get("Wizard_Title");
         UpdateStep();
         _leadSyncService = leadSyncService;
         _vCardParserService = vCardParserService;
+        _barcodeImageService = barcodeImageService;
         _aiDiagnosticsService = aiDiagnosticsService;
         _authSessionService = authSessionService;
+
+        CanImportQrFromImage = barcodeImageService.IsSupported;
+        CanUseQrTorch = CameraCapabilities.HasTorch;
     }
 
     partial void OnCropLeftChanged(double value)
@@ -254,19 +587,19 @@ public partial class LeadWizardViewModel : BaseViewModel
                 _steps.Add(new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.BusinessCardPhoto,
-                    Title = startsWithGallery
-                        ? "Bild auswählen"
-                        : "Visitenkarte fotografieren",
-                    Description = startsWithGallery
-                        ? "Wähle ein vorhandenes Foto der Visitenkarte aus der Galerie."
-                        : "Nimm ein Foto der Visitenkarte auf."
+                    Title = Texts.Get(startsWithGallery
+                        ? "Step_PhotoTitleGallery"
+                        : "Step_PhotoTitle"),
+                    Description = Texts.Get(startsWithGallery
+                        ? "Step_PhotoDescriptionGallery"
+                        : "Step_PhotoDescription")
                 });
 
                 _steps.Add(new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.CropImage,
-                    Title = "Foto zuschneiden",
-                    Description = "Grenze das Foto auf die Visitenkarte und die relevanten Daten ein."
+                    Title = Texts.Get("Step_CropTitle"),
+                    Description = Texts.Get("Step_CropDescription")
                 });
 
                 if (IsAdmin)
@@ -274,8 +607,8 @@ public partial class LeadWizardViewModel : BaseViewModel
                     _steps.Add(new LeadWizardStep
                     {
                         Kind = LeadWizardStepKind.AnalyzeImage,
-                        Title = "Visitenkarte analysieren",
-                        Description = "OCR und lokale KI lesen die Daten aus der Visitenkarte."
+                        Title = Texts.Get("Step_AnalyzeTitle"),
+                        Description = Texts.Get("Step_AnalyzeDescription")
                     });
                 }
                 else
@@ -283,8 +616,8 @@ public partial class LeadWizardViewModel : BaseViewModel
                     _steps.Add(new LeadWizardStep
                     {
                         Kind = LeadWizardStepKind.BusinessCardAnalysis,
-                        Title = "Foto wird analysiert",
-                        Description = "Das Visitenkartenfoto wird lokal ausgelesen und strukturiert."
+                        Title = Texts.Get("Step_AnalysisTitle"),
+                        Description = Texts.Get("Step_AnalysisDescription")
                     });
                 }
 
@@ -292,14 +625,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten prüfen",
-                    Description = "Prüfe Name, Firma, Telefon, E-Mail und Webseite."
+                    Title = Texts.Get("Step_ContactCheckTitle"),
+                    Description = Texts.Get("Step_ContactCheckDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse oder prüfe die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionCheck")
                 }
                 ]);
                 break;
@@ -309,26 +642,26 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.QrScan,
-                    Title = "QR-Code scannen",
-                    Description = "Scanne den QR-Code des Messekontakts."
+                    Title = Texts.Get("Step_QrScanTitle"),
+                    Description = Texts.Get("Step_QrScanDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.QrReview,
-                    Title = "QR-Daten prüfen",
-                    Description = "Prüfe die aus dem QR-Code übernommenen Daten."
+                    Title = Texts.Get("Step_QrReviewTitle"),
+                    Description = Texts.Get("Step_QrReviewDescription")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten",
-                    Description = "Ergänze oder korrigiere die Kontaktdaten."
+                    Title = Texts.Get("Step_ContactTitle"),
+                    Description = Texts.Get("Step_ContactDescriptionCorrect")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse oder prüfe die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionCheck")
                 }
                 ]);
                 break;
@@ -338,14 +671,14 @@ public partial class LeadWizardViewModel : BaseViewModel
                     new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Contact,
-                    Title = "Kontaktdaten",
-                    Description = "Erfasse die wichtigsten Daten des Messekontakts."
+                    Title = Texts.Get("Step_ContactTitle"),
+                    Description = Texts.Get("Step_ContactDescriptionCapture")
                 },
                 new LeadWizardStep
                 {
                     Kind = LeadWizardStepKind.Address,
-                    Title = "Adresse",
-                    Description = "Erfasse optional die Anschrift."
+                    Title = Texts.Get("Step_AddressTitle"),
+                    Description = Texts.Get("Step_AddressDescriptionOptional")
                 }
                 ]);
                 break;
@@ -356,8 +689,8 @@ public partial class LeadWizardViewModel : BaseViewModel
         _steps.Add(new LeadWizardStep
         {
             Kind = LeadWizardStepKind.Summary,
-            Title = "Zusammenfassung",
-            Description = "Prüfe alles und speichere den Lead."
+            Title = Texts.Get("Step_SummaryTitle"),
+            Description = Texts.Get("Step_SummaryDescription")
         });
     }
 
@@ -368,8 +701,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             _steps.Add(new LeadWizardStep
             {
                 Kind = LeadWizardStepKind.LookupGroup,
-                Title = "Auswahlbereiche",
-                Description = "Die Auswahlbereiche sind noch nicht auf dem Gerät."
+                Title = Texts.Get("Step_LookupGroupsTitle"),
+                Description = Texts.Get("Step_LookupGroupsDescription")
             });
 
             return;
@@ -380,8 +713,8 @@ public partial class LeadWizardViewModel : BaseViewModel
             _steps.Add(new LeadWizardStep
             {
                 Kind = LeadWizardStepKind.LookupGroup,
-                Title = group.Label,
-                Description = group.Description ?? "",
+                Title = Texts.Localize(group.Label, group.LabelEn),
+                Description = Texts.Localize(group.Description, group.DescriptionEn),
                 GroupKey = group.Key
             });
         }
@@ -444,6 +777,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         LoadFromLead();
         _savedSignature = BuildLeadSignature(lead);
+        await RefreshRequiredFieldsAsync();
         await LoadImagesAsync();
 
         _hasLoaded = true;
@@ -474,572 +808,23 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
     }
 
-    public async Task AcceptQrCodeAsync(string? rawContent)
+    /// <summary>
+    /// Schreibt die eingetippten Werte in den Lead - ohne ihn zu speichern.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="SaveAsync"/>, weil die Pflichtfeldprüfung
+    /// während des Tippens denselben Stand braucht: Sie liest den Lead, nicht
+    /// die Eingabefelder, und sähe sonst immer den Stand von vorhin.
+    /// </remarks>
+    private void ApplyEditsToLead(LocalLead lead)
     {
-        if (QrScanCompleted || string.IsNullOrWhiteSpace(rawContent))
-        {
-            return;
-        }
-
-        IsQrScannerActive = false;
-        QrStatusText = "QR-Code erkannt. Kontaktdaten werden übernommen...";
-
-        try
-        {
-            var parsed = _vCardParserService.Parse(rawContent);
-            QrRawContent = parsed.RawContent;
-
-            if (!parsed.HasContactData)
-            {
-                QrStatusText = "Der QR-Code enthält keine unterstützten Kontaktdaten.";
-                IsQrScannerActive = true;
-                return;
-            }
-
-            FirstName = parsed.FirstName ?? FirstName;
-            LastName = parsed.LastName ?? LastName;
-            Company = parsed.Company ?? Company;
-            JobTitle = parsed.JobTitle ?? JobTitle;
-            Email = parsed.Email ?? Email;
-            Phone = parsed.Phone ?? Phone;
-            Mobile = parsed.Mobile ?? Mobile;
-            Website = parsed.Website ?? Website;
-            Street = parsed.Street ?? Street;
-            ZipCode = parsed.ZipCode ?? ZipCode;
-            City = parsed.City ?? City;
-            Country = parsed.Country ?? Country;
-
-            QrScanCompleted = true;
-            QrStatusText = "Kontaktdaten wurden erfolgreich übernommen.";
-
-            await SaveAsync();
-
-            if (_steps.Count > 0 &&
-                StepIndex < _steps.Count - 1 &&
-                _steps[StepIndex].Kind == LeadWizardStepKind.QrScan)
-            {
-                StepIndex++;
-                UpdateStep();
-                await EnsureCurrentStepDataLoadedAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            QrScanCompleted = false;
-            IsQrScannerActive = true;
-            QrStatusText = "QR-Code konnte nicht verarbeitet werden: " + ex.Message;
-        }
-    }
-
-    public void SetQrPermissionState(bool granted)
-    {
-        if (QrScanCompleted)
-        {
-            IsQrScannerActive = false;
-            return;
-        }
-
-        IsQrScannerActive = granted && ShowQrScanStep;
-        QrStatusText = granted
-            ? "Halte den QR-Code vollständig in den markierten Bereich."
-            : "Für den QR-Scan wird der Kamerazugriff benötigt.";
-    }
-
-    [RelayCommand]
-    private void RestartQrScan()
-    {
-        QrScanCompleted = false;
-        QrRawContent = string.Empty;
-        QrStatusText = "Kamera wird vorbereitet...";
-
-        if (_steps.Count > 0 &&
-            StepIndex > 0 &&
-            _steps[StepIndex].Kind == LeadWizardStepKind.QrReview)
-        {
-            StepIndex--;
-        }
-
-        UpdateStep();
-    }
-
-    [RelayCommand]
-    private async Task AnalyzeBusinessCardPhotoAsync()
-    {
-        await AnalyzeBusinessCardPhotoCoreAsync(advanceAfterSuccess: false);
-    }
-
-    private async Task<bool> AnalyzeBusinessCardPhotoCoreAsync(bool advanceAfterSuccess)
-    {
-        if (Lead is null)
-        {
-            return false;
-        }
-
-        if (IsAnalyzingBusinessCard)
-        {
-            return false;
-        }
-
-        try
-        {
-            IsBusy = true;
-            IsAnalyzingBusinessCard = true;
-            AiStatusText = "Foto wird lokal gelesen...";
-            ImageStatusText = "Foto wird analysiert...";
-            UpdateStep();
-
-            var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
-
-            if (image is null || string.IsNullOrWhiteSpace(image.LocalFilePath))
-            {
-                AiStatusText = "Kein Visitenkartenfoto gefunden.";
-                ImageStatusText = "Kein Visitenkartenfoto gefunden.";
-                await MoveAfterFailedAutomaticBusinessCardAnalysisAsync(advanceAfterSuccess);
-                return false;
-            }
-
-            ClearAiExecutionDiagnostics();
-            var ocrWatch = System.Diagnostics.Stopwatch.StartNew();
-            var rawText = await _visionService.ReadBusinessCardAsync(image.LocalFilePath);
-            ocrWatch.Stop();
-
-            if (string.IsNullOrWhiteSpace(rawText))
-            {
-                AiStatusText = "Kein Text erkannt.";
-                ImageStatusText = "Kein Text erkannt.";
-                await MoveAfterFailedAutomaticBusinessCardAnalysisAsync(advanceAfterSuccess);
-                return false;
-            }
-
-            OcrRawText = rawText;
-            AiStatusText = "Text erkannt. Felder werden vorgeschlagen...";
-
-            var result = await _localAiService.ReadBusinessCardAsync(rawText);
-            result.OcrDurationMs = ocrWatch.ElapsedMilliseconds;
-            ApplyAiDiagnostics(result);
-
-            FirstName = result.FirstName ?? FirstName;
-            LastName = result.LastName ?? LastName;
-            Company = result.Company ?? Company;
-            JobTitle = result.JobTitle ?? JobTitle;
-            Email = result.Email ?? Email;
-            Phone = result.Phone ?? Phone;
-            Mobile = result.Mobile ?? Mobile;
-            Website = result.Website ?? Website;
-            Street = result.Street ?? Street;
-            ZipCode = result.ZipCode ?? ZipCode;
-            City = result.City ?? City;
-            Country = result.Country ?? Country;
-
-            AiStatusText = $"Analyse abgeschlossen ({result.Engine}).";
-            ImageStatusText = "Foto analysiert. Kontaktdaten wurden übernommen.";
-
-            await SaveAsync();
-
-            if (advanceAfterSuccess)
-            {
-                await MoveAfterAutomaticBusinessCardAnalysisAsync();
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            HasAiError = true;
-            AiErrorText = $"{ex.GetType().Name}: {ex.Message}";
-            AiStatusText = "Analyse-Fehler: " + ex.Message;
-            ImageStatusText = "Analyse-Fehler: " + ex.Message;
-
-            if (advanceAfterSuccess)
-            {
-                await MoveAfterAutomaticBusinessCardAnalysisAsync();
-            }
-
-            return false;
-        }
-        finally
-        {
-            IsAnalyzingBusinessCard = false;
-            IsBusy = false;
-            UpdateStep();
-        }
-    }
-
-    private async Task MoveAfterFailedAutomaticBusinessCardAnalysisAsync(bool shouldMove)
-    {
-        if (!shouldMove)
-        {
-            return;
-        }
-
-        await MoveAfterAutomaticBusinessCardAnalysisAsync();
-    }
-
-    private async Task MoveAfterAutomaticBusinessCardAnalysisAsync()
-    {
-        var targetKind = IsAdmin
-            ? LeadWizardStepKind.AnalyzeImage
-            : LeadWizardStepKind.Contact;
-
-        var targetIndex = _steps.FindIndex(x => x.Kind == targetKind);
-        if (targetIndex < 0)
-        {
-            return;
-        }
-
-        StepIndex = targetIndex;
-        UpdateStep();
-        await EnsureCurrentStepDataLoadedAsync();
-    }
-
-    [RelayCommand]
-    private async Task RunLocalAiAsync()
-    {
-        if (Lead is null)
-        {
-            return;
-        }
-
-        try
-        {
-            AiStatusText = "Lokale KI analysiert Visitenkarte...";
-
-            // Übergangslösung:
-            // Bis echte OCR/LLM angebunden ist, nutzen wir hier testweise vorhandenen OCR-Text.
-            // Später kommt hier: Bild -> OCR/Vision-Modell -> Rohtext -> LLM.
-            var inputText = string.IsNullOrWhiteSpace(OcrRawText)
-                ? BuildTemporaryTextFromCurrentFields()
-                : OcrRawText;
-
-            ClearAiExecutionDiagnostics();
-            var result = await _localAiService.ReadBusinessCardAsync(inputText);
-            ApplyAiDiagnostics(result);
-
-            FirstName = result.FirstName ?? FirstName;
-            LastName = result.LastName ?? LastName;
-            Company = result.Company ?? Company;
-            JobTitle = result.JobTitle ?? JobTitle;
-            Email = result.Email ?? Email;
-            Phone = result.Phone ?? Phone;
-            Mobile = result.Mobile ?? Mobile;
-            Website = result.Website ?? Website;
-            Street = result.Street ?? Street;
-            ZipCode = result.ZipCode ?? ZipCode;
-            City = result.City ?? City;
-            Country = result.Country ?? Country;
-
-            AiStatusText = $"KI-Felder übernommen ({result.Engine}).";
-
-            await SaveAsync();
-        }
-        catch (Exception ex)
-        {
-            HasAiError = true;
-            AiErrorText = $"{ex.GetType().Name}: {ex.Message}";
-            AiStatusText = "KI-Fehler: " + ex.Message;
-        }
-    }
-
-    private async Task RefreshAiDiagnosticsAsync()
-    {
-        try
-        {
-            var snapshot = await _aiDiagnosticsService.GetSnapshotAsync();
-            AiRuntimeStatus = snapshot.RuntimeStatus;
-            AiModelStatus = snapshot.ModelStatus;
-            AiModelPath = snapshot.ModelPath;
-        }
-        catch (Exception ex)
-        {
-            AiRuntimeStatus = "Runtime-Status konnte nicht ermittelt werden.";
-            AiModelStatus = "Modellstatus konnte nicht ermittelt werden.";
-            AiErrorText = $"Diagnosefehler: {ex.GetType().Name}: {ex.Message}";
-            HasAiError = true;
-        }
-    }
-
-    private void ClearAiExecutionDiagnostics()
-    {
-        AiEngineText = "Analyse läuft...";
-        AiTimingText = "Zeitmessung läuft...";
-        AiRawResponse = string.Empty;
-        AiParsedJson = string.Empty;
-        AiErrorText = string.Empty;
-        HasAiRawResponse = false;
-        HasAiParsedJson = false;
-        HasAiError = false;
-    }
-
-    private void ApplyAiDiagnostics(BusinessCardAiResult result)
-    {
-        AiEngineText = result.UsedFallback
-            ? $"{result.Engine} – Fallback aktiv"
-            : result.Engine;
-
-        AiRuntimeStatus = result.NativeRuntimeAvailable
-            ? "llama.cpp Runtime verfügbar"
-            : "llama.cpp Runtime nicht verfügbar";
-
-        if (!string.IsNullOrWhiteSpace(result.ModelStatus))
-        {
-            AiModelStatus = result.ModelStatus;
-        }
-
-        if (!string.IsNullOrWhiteSpace(result.ModelPath))
-        {
-            AiModelPath = result.ModelPath;
-        }
-
-        AiRawResponse = result.GeneratedText;
-        AiParsedJson = result.ParsedJson;
-        AiErrorText = result.DiagnosticError ?? string.Empty;
-        HasAiRawResponse = !string.IsNullOrWhiteSpace(AiRawResponse);
-        HasAiParsedJson = !string.IsNullOrWhiteSpace(AiParsedJson);
-        HasAiError = !string.IsNullOrWhiteSpace(AiErrorText);
-
-        var timings = new List<string>();
-        if (result.OcrDurationMs > 0) timings.Add($"OCR: {FormatDuration(result.OcrDurationMs)}");
-        if (result.ModelPreparationDurationMs > 0) timings.Add($"Modell: {FormatDuration(result.ModelPreparationDurationMs)}");
-        if (result.InferenceDurationMs > 0) timings.Add($"Inferenz: {FormatDuration(result.InferenceDurationMs)}");
-        if (result.JsonParsingDurationMs > 0) timings.Add($"JSON: {FormatDuration(result.JsonParsingDurationMs)}");
-        if (result.TotalDurationMs > 0) timings.Add($"KI gesamt: {FormatDuration(result.TotalDurationMs)}");
-        if (result.PromptLength > 0) timings.Add($"Prompt: {result.PromptLength:N0} Zeichen");
-
-        AiTimingText = timings.Count > 0
-            ? string.Join(" · ", timings)
-            : "Keine Zeitmessung vorhanden.";
-    }
-
-    private static string FormatDuration(long milliseconds)
-    {
-        return milliseconds < 1000
-            ? $"{milliseconds} ms"
-            : $"{milliseconds / 1000d:0.00} s";
-    }
-
-    private string BuildTemporaryTextFromCurrentFields()
-    {
-        return string.Join(Environment.NewLine, new[]
-        {
-        FirstName,
-        LastName,
-        Company,
-        JobTitle,
-        Email,
-        Phone,
-        Mobile,
-        Website,
-        Street,
-        ZipCode,
-        City,
-        Country
-    }.Where(x => !string.IsNullOrWhiteSpace(x)));
-    }
-
-    [RelayCommand]
-    private async Task TakeBusinessCardPhotoAsync()
-    {
-        if (Lead is null)
-            return;
-
-        try
-        {
-            ImageStatusText = "Kamera wird geöffnet...";
-            ShowAutomaticBusinessCardAnalysisStep(
-                aiStatusText: "Kamera wird geöffnet...",
-                imageStatusText: "Kamera wird geöffnet...");
-
-            var image = await _imageService.AddBusinessCardPhotoAsync(Lead.LocalId);
-
-            if (image is null)
-            {
-                MoveToBusinessCardPhotoStep();
-                ImageStatusText = "Fotoaufnahme abgebrochen.";
-                return;
-            }
-
-            await MoveToCropImageStepAsync(image);
-        }
-        catch (Exception ex)
-        {
-            ImageStatusText = "Kamera-Fehler: " + ex.Message;
-        }
-    }
-
-    [RelayCommand]
-    private async Task PickBusinessCardPhotoAsync()
-    {
-        if (Lead is null)
-            return;
-
-        try
-        {
-            ImageStatusText = "Bildauswahl wird geöffnet...";
-            ShowAutomaticBusinessCardAnalysisStep(
-                aiStatusText: "Bildauswahl wird geöffnet...",
-                imageStatusText: "Bildauswahl wird geöffnet...");
-
-            var image = await _imageService.PickBusinessCardPhotoAsync(Lead.LocalId);
-
-            if (image is null)
-            {
-                MoveToBusinessCardPhotoStep();
-                ImageStatusText = "Bildauswahl abgebrochen.";
-                return;
-            }
-
-            await MoveToCropImageStepAsync(image);
-        }
-        catch (Exception ex)
-        {
-            ImageStatusText = "Bildauswahl-Fehler: " + ex.Message;
-        }
-    }
-
-    [RelayCommand]
-    private async Task CropBusinessCardImageAsync()
-    {
-        if (Lead is null)
-        {
-            return;
-        }
-
-        try
-        {
-            IsBusy = true;
-            CropStatusText = "Foto wird zugeschnitten...";
-
-            var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId);
-            if (image is null)
-            {
-                CropStatusText = "Kein Visitenkartenfoto gefunden.";
-                return;
-            }
-
-            await _imageService.CropAsync(image, CropLeft, CropTop, CropRight, CropBottom);
-            CropStatusText = "Foto zugeschnitten.";
-            await ContinueWithBusinessCardImageAsync();
-        }
-        catch (Exception ex)
-        {
-            CropStatusText = "Zuschneiden fehlgeschlagen: " + ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-            UpdateStep();
-        }
-    }
-
-    [RelayCommand]
-    private async Task UseOriginalBusinessCardImageAsync()
-    {
-        CropStatusText = "Originalfoto wird verwendet.";
-        await ContinueWithBusinessCardImageAsync();
-    }
-
-    private async Task MoveToCropImageStepAsync(LocalLeadImage image)
-    {
-        await LoadImagesAsync(updateStatusText: false);
-        ResetCropSelection();
-
-        CropImagePath = image.LocalFilePath;
-        CropStatusText =
-            "Ziehe die Regler so, dass nur die Visitenkarte und relevante Daten im hellen Rahmen liegen.";
-        ImageStatusText = "Foto aufgenommen. Optional zuschneiden.";
-
-        var cropIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.CropImage);
-        if (cropIndex < 0)
-        {
-            await ContinueWithBusinessCardImageAsync();
-            return;
-        }
-
-        StepIndex = cropIndex;
-        UpdateStep();
-    }
-
-    private async Task ContinueWithBusinessCardImageAsync()
-    {
-        ImageStatusText = "Foto wird vorbereitet...";
-        ShowAutomaticBusinessCardAnalysisStep();
-        await LoadImagesAsync(updateStatusText: false);
-        ImageStatusText = "Foto wird analysiert...";
-        await AnalyzeBusinessCardPhotoCoreAsync(advanceAfterSuccess: true);
-    }
-
-    private void ResetCropSelection()
-    {
-        CropLeft = 0.05d;
-        CropTop = 0.12d;
-        CropRight = 0.95d;
-        CropBottom = 0.88d;
-        UpdateCropSelectionText();
-    }
-
-    private void UpdateCropSelectionText()
-    {
-        var width = Math.Max(0d, CropRight - CropLeft);
-        var height = Math.Max(0d, CropBottom - CropTop);
-        CropSelectionText = $"Ausschnitt: {width:P0} Breite, {height:P0} Höhe";
-    }
-
-    private void ShowAutomaticBusinessCardAnalysisStep(
-        string aiStatusText = "Analyse wird vorbereitet...",
-        string imageStatusText = "Foto wird analysiert...")
-    {
-        if (IsAdmin)
-        {
-            return;
-        }
-
-        var analysisIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.BusinessCardAnalysis);
-        if (analysisIndex < 0)
-        {
-            return;
-        }
-
-        StepIndex = analysisIndex;
-        AiStatusText = aiStatusText;
-        ImageStatusText = imageStatusText;
-        UpdateStep();
-    }
-
-    private void MoveToBusinessCardPhotoStep()
-    {
-        var photoIndex = _steps.FindIndex(x => x.Kind == LeadWizardStepKind.BusinessCardPhoto);
-        if (photoIndex < 0)
-        {
-            return;
-        }
-
-        StepIndex = photoIndex;
-        UpdateStep();
-    }
-
-    private async Task LoadImagesAsync(bool updateStatusText = true)
-    {
-        if (Lead is null)
-        {
-            HasBusinessCardImage = false;
-            if (updateStatusText)
-            {
-                ImageStatusText = "Noch kein Foto aufgenommen.";
-            }
-            return;
-        }
-
-        var images = await _imageService.GetForLeadAsync(Lead.LocalId);
-        var businessCardImages = images.Where(x => x.ImageType == "BusinessCard").ToList();
-
-        HasBusinessCardImage = businessCardImages.Any();
-
-        if (updateStatusText)
-        {
-            ImageStatusText = HasBusinessCardImage
-                ? $"{businessCardImages.Count} Foto(s) lokal gespeichert."
-                : "Noch kein Foto aufgenommen.";
-        }
+        lead.Gender = Salutation;
+        ReadContactFields().ApplyTo(lead);
+        lead.FieldSourcesJson = _fieldSources.Serialize();
+
+        lead.VisitDay = VisitDay;
+        lead.WantsNewsletter = WantsNewsletter;
+        lead.FollowUpNotes = FollowUpNotes;
     }
 
     public async Task SaveAsync()
@@ -1049,29 +834,26 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        Lead.FirstName = FirstName;
-        Lead.LastName = LastName;
-        Lead.Company = Company;
-        Lead.JobTitle = JobTitle;
-        Lead.Email = Email;
-        Lead.Phone = Phone;
-        Lead.Mobile = Mobile;
-        Lead.Website = Website;
+        ApplyEditsToLead(Lead);
 
-        Lead.Street = Street;
-        Lead.ZipCode = ZipCode;
-        Lead.City = City;
-        Lead.Country = Country;
-
-        Lead.VisitDay = VisitDay;
-        Lead.WantsNewsletter = WantsNewsletter;
-        Lead.Notes = Notes;
-        Lead.FollowUpNotes = FollowUpNotes;
         if (_lookupItemsLoaded)
         {
             Lead.SelectionsJson = BuildSelectionsJson();
+            if (_itemsByGroup.TryGetValue(FollowUpGroupKey, out var items) && items.Count > 0 &&
+                !items.Any(IsFollowUpSelected))
+            {
+                FollowUpDate = null;
+                FollowUpTime = null;
+                FollowUpDurationInput = LocalLead.DefaultFollowUpDurationMinutes.ToString();
+            }
         }
 
+        Lead.FollowUpDate = FollowUpDate?.Date;
+        Lead.FollowUpTime = FollowUpTime;
+        var durationMinutes = FollowUpDurationMinutes;
+        Lead.FollowUpDurationMinutes = durationMinutes == LocalLead.DefaultFollowUpDurationMinutes
+            ? null
+            : durationMinutes;
         var signature = BuildLeadSignature(Lead);
 
         if (_savedSignature == signature)
@@ -1088,55 +870,151 @@ public partial class LeadWizardViewModel : BaseViewModel
     private static string BuildLeadSignature(LocalLead lead)
     {
         return string.Join("~|~",
-            lead.FirstName, lead.LastName, lead.Company, lead.JobTitle,
+            lead.Gender, lead.FirstName, lead.LastName, lead.Company, lead.JobTitle,
             lead.Email, lead.Phone, lead.Mobile, lead.Website,
             lead.Street, lead.ZipCode, lead.City, lead.Country,
-            lead.VisitDay, lead.WantsNewsletter, lead.Notes, lead.FollowUpNotes,
+            lead.VisitDay, lead.WantsNewsletter, lead.FollowUpNotes,
+            lead.FollowUpDate?.Ticks, lead.FollowUpTime?.Ticks, lead.FollowUpDurationMinutes,
             lead.SelectionsJson);
     }
 
     [RelayCommand]
     private async Task NextAsync()
     {
-        await SaveAsync();
-
-        if (StepIndex < _steps.Count - 1)
+        if (CurrentStepKind is not { } step)
         {
-            StepIndex++;
-            UpdateStep();
-            await EnsureCurrentStepDataLoadedAsync();
+            return;
         }
+
+        if (step is LeadWizardStepKind.Contact or LeadWizardStepKind.Address)
+        {
+            await RefreshRequiredFieldsAsync();
+            if (CurrentStepKind != step)
+            {
+                return;
+            }
+        }
+
+        await SaveAsync();
+        if (Lead is { } lead && RequiredFields?.FindMissing(lead, step) is { Count: > 0 } missing)
+        {
+            RequiredFieldsError = LeadRequiredFields.FormatMissing(Texts.Language, missing);
+            MissingRequiredFields = missing;
+            return;
+        }
+
+        if (step == LeadWizardStepKind.LookupGroup &&
+            FindMissingLookupEntries(_steps[StepIndex].GroupKey) is { Count: > 0 } missingEntries)
+        {
+            RequiredFieldsError = FormatMissingLookupEntries(missingEntries);
+            return;
+        }
+
+        ClearRequiredFieldsNotice();
+
+        await MoveStepAsync(1);
+    }
+
+    private async Task RefreshRequiredFieldsAsync()
+    {
+        var fields = Connectivity.Current.NetworkAccess == NetworkAccess.None
+            ? null
+            : await _lookupSyncService.TryRefreshRequiredLeadFieldsAsync();
+
+        RequiredFields = fields ?? _lookupSyncService.GetCachedRequiredLeadFields();
     }
 
     [RelayCommand]
     private async Task PreviousAsync()
     {
         await SaveAsync();
-
-        if (StepIndex > 0)
-        {
-            StepIndex--;
-            UpdateStep();
-            await EnsureCurrentStepDataLoadedAsync();
-        }
+        await MoveStepAsync(-1);
     }
+
+    /// <summary>
+    /// Geht einen Schritt vor oder zurueck und ueberspringt dabei reine
+    /// Fortschrittsschritte.
+    /// </summary>
+    /// <remarks>
+    /// Der Analyseschritt zeigt nur, wie weit die Auswertung ist, und hat selbst
+    /// keine Bedienelemente. Wer aus den Kontaktdaten zurueckging, landete auf
+    /// dieser stehenden Anzeige und kam weder vor noch zurueck. Zurueck gehoert
+    /// deshalb auf den Zuschnitt, wo sich Ausschnitt, Analyse und neues Foto
+    /// erneut anstossen lassen.
+    /// </remarks>
+    private async Task MoveStepAsync(int direction)
+    {
+        // Wer selbst blaettert, hat die Rueckseitenaufnahme verlassen. Ohne
+        // das zeigte der Zuschnitt beim naechsten Aufruf weiter die Rueckseite
+        // und spraenge am Ende an einen Schritt zurueck, den der Benutzer
+        // laengst hinter sich gelassen hat. Das bereits gespeicherte Bild
+        // bleibt erhalten und wird uebertragen.
+        ResetCaptureToBusinessCardFront();
+
+        var index = StepIndex + direction;
+
+        while (index >= 0 && index < _steps.Count && ShouldSkipStep(_steps[index].Kind))
+        {
+            index += direction;
+        }
+
+        if (index < 0 || index >= _steps.Count || index == StepIndex)
+        {
+            return;
+        }
+
+        StepIndex = index;
+        UpdateStep();
+        await EnsureCurrentStepDataLoadedAsync();
+    }
+
+    private static bool IsProgressOnlyStep(LeadWizardStepKind kind)
+    {
+        return kind == LeadWizardStepKind.BusinessCardAnalysis;
+    }
+
+    /// <summary>
+    /// Schritte, die beim Blaettern uebersprungen werden.
+    /// </summary>
+    /// <remarks>
+    /// Die QR-Pruefseite meldet "QR-Code erfolgreich gelesen". Ohne gelesenen
+    /// Code stand dort ein gruener Haken ueber lauter Strichen - in beide
+    /// Richtungen, denn aus den Kontaktdaten fuehrte Zurueck ebenfalls dorthin.
+    /// </remarks>
+    private bool ShouldSkipStep(LeadWizardStepKind kind) =>
+        IsProgressOnlyStep(kind) ||
+        (kind == LeadWizardStepKind.QrReview && !QrScanCompleted);
 
     [RelayCommand]
     private async Task FinishAsync()
     {
-        if (IsFinishing)
+        if (IsFinishing || CurrentStepKind != LeadWizardStepKind.Summary || Lead is not { } lead)
+        {
+            return;
+        }
+
+        await RefreshRequiredFieldsAsync();
+        if (CurrentStepKind != LeadWizardStepKind.Summary)
+        {
+            return;
+        }
+
+        await SaveAsync();
+        if (CurrentStepKind != LeadWizardStepKind.Summary || !await CheckRequiredFieldsBeforeFinishAsync(lead))
+        {
+            return;
+        }
+
+        if (!await CheckRequiredLookupsBeforeFinishAsync())
         {
             return;
         }
 
         IsFinishing = true;
-
-        await SaveAsync();
-
-        if (Lead is not null && Lead.SyncStatus == "Draft")
+        if (lead.SyncStatus == "Draft")
         {
-            Lead.SyncStatus = "PendingUpload";
-            await _localLeadService.SaveAsync(Lead);
+            lead.SyncStatus = "PendingUpload";
+            await _localLeadService.SaveAsync(lead);
         }
 
         LeadSaveNotificationState.Set(LeadSaveNotificationKind.Syncing);
@@ -1144,15 +1022,47 @@ public partial class LeadWizardViewModel : BaseViewModel
         _ = SyncAfterFinishAsync();
     }
 
+    private async Task<bool> CheckRequiredFieldsBeforeFinishAsync(LocalLead lead)
+    {
+        if (RequiredFields is not { } fields)
+        {
+            // Noch nie ein Regelstand vom Server angekommen - typischerweise der
+            // erste Einsatz ohne Netz am Stand. Den Lead dort nicht
+            // abschliessen zu koennen, half niemandem. Er wird gespeichert und
+            // vor dem Upload trotzdem geprueft: Der Sync holt die Regeln und
+            // laesst keinen ungeprueften Lead raus. Fehlt etwas, steht der Lead
+            // mit Hinweis in den Entwuerfen.
+            return true;
+        }
+
+        var missing = fields.FindMissing(lead);
+        if (missing.Count == 0)
+        {
+            return true;
+        }
+
+        var index = _steps.FindIndex(candidate => missing.Any(key => LeadRequiredFields.StepFor(key) == candidate.Kind));
+        if (index >= 0 && StepIndex != index)
+        {
+            StepIndex = index;
+            UpdateStep();
+            await EnsureCurrentStepDataLoadedAsync();
+            missing = fields.FindMissing(lead, _steps[index].Kind);
+        }
+
+        RequiredFieldsError = LeadRequiredFields.FormatMissing(Texts.Language, missing);
+        MissingRequiredFields = missing;
+        return false;
+    }
+
     private async Task SyncAfterFinishAsync()
     {
         try
         {
-            var result = await _leadSyncService.SyncPendingAsync("Nach Lead-Speicherung");
+            var result = await _leadSyncService.SyncPendingAsync(LeadSyncTrigger.AfterLeadSave);
 
             if (result.Success)
             {
-                await SecureStorage.SetAsync("last_sync_utc", DateTime.UtcNow.ToString("O"));
                 LeadSaveNotificationState.Publish(LeadSaveNotificationKind.Synced);
                 return;
             }
@@ -1169,84 +1079,6 @@ public partial class LeadWizardViewModel : BaseViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task ToggleSelectionAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.IsSelected = !item.IsSelected;
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task ChooseOptionAAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.SelectedOption = item.SelectedOption == item.OptionA ? null : item.OptionA;
-        item.IsSelected = !string.IsNullOrEmpty(item.SelectedOption);
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task ChooseOptionBAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.SelectedOption = item.SelectedOption == item.OptionB ? null : item.OptionB;
-        item.IsSelected = !string.IsNullOrEmpty(item.SelectedOption);
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task SaveTextAsync()
-    {
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task TogglePrintAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.Print = !item.Print;
-        if (item.Print || item.Digital)
-        {
-            item.IsSelected = true;
-        }
-
-        await SaveAsync();
-    }
-
-    [RelayCommand]
-    private async Task ToggleDigitalAsync(SelectableLookupItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        item.Digital = !item.Digital;
-        if (item.Print || item.Digital)
-        {
-            item.IsSelected = true;
-        }
-
-        await SaveAsync();
-    }
-
     private void LoadFromLead()
     {
         if (Lead is null)
@@ -1254,60 +1086,33 @@ public partial class LeadWizardViewModel : BaseViewModel
             return;
         }
 
-        FirstName = Lead.FirstName;
-        LastName = Lead.LastName;
-        Company = Lead.Company;
-        JobTitle = Lead.JobTitle;
-        Email = Lead.Email;
-        Phone = Lead.Phone;
-        Mobile = Lead.Mobile;
-        Website = Lead.Website;
+        var stored = ContactFields.From(Lead);
 
-        Street = Lead.Street;
-        ZipCode = Lead.ZipCode;
-        City = Lead.City;
-        Country = string.IsNullOrWhiteSpace(Lead.Country) ? "Deutschland" : Lead.Country;
+        _loadingLead = true;
+
+        try
+        {
+            LoadFieldSources(Lead);
+            WriteContactFields(string.IsNullOrWhiteSpace(stored.Country)
+                ? stored with { Country = DefaultCountry }
+                : stored);
+            Salutation = Lead.Gender;
+        }
+        finally
+        {
+            _loadingLead = false;
+        }
 
         VisitDay = Lead.VisitDay;
         WantsNewsletter = Lead.WantsNewsletter;
-        Notes = Lead.Notes;
         FollowUpNotes = Lead.FollowUpNotes;
+        FollowUpDate = Lead.FollowUpDate;
+        FollowUpTime = Lead.FollowUpTime;
+        var durationMinutes = Lead.FollowUpDurationMinutes ?? LocalLead.DefaultFollowUpDurationMinutes;
+        FollowUpDurationInput = durationMinutes > 0 ? durationMinutes.ToString() : string.Empty;
         TradeFairHeaderText = string.IsNullOrWhiteSpace(Lead.TradeFair)
-            ? "FoxyLeads"
-            : $"FoxyLeads · {Lead.TradeFair}";
-    }
-
-    private async Task LoadLookupItemsAsync()
-    {
-        _itemsByGroup.Clear();
-
-        foreach (var group in _lookupGroups)
-        {
-            var items = new ObservableCollection<SelectableLookupItem>();
-            await AddLookupGroupAsync(group.Key, items);
-            _itemsByGroup[group.Key] = items;
-        }
-
-        UpdateCurrentLookupGroup();
-        UpdateLookupDownloadPrompt();
-    }
-
-    private void UpdateCurrentLookupGroup()
-    {
-        var step = StepIndex >= 0 && StepIndex < _steps.Count
-            ? _steps[StepIndex]
-            : null;
-
-        var groupKey = step?.Kind == LeadWizardStepKind.LookupGroup
-            ? step.GroupKey
-            : null;
-
-        CurrentLookupItems = groupKey is not null && _itemsByGroup.TryGetValue(groupKey, out var items)
-            ? items
-            : [];
-
-        CurrentGroupUsesPrintDigital = groupKey == MaterialGroupKey;
-        ShowFollowUpNotes = groupKey == FollowUpGroupKey;
+            ? Texts.Get("App_Name")
+            : Texts.Format("Home_TradeFairHeaderFormat", Lead.TradeFair);
     }
 
     private async Task EnsureCurrentStepDataLoadedAsync()
@@ -1324,217 +1129,24 @@ public partial class LeadWizardViewModel : BaseViewModel
             await EnsureLookupItemsLoadedAsync();
         }
 
+        if (kind == LeadWizardStepKind.CropImage)
+        {
+            await EnsureCropImageLoadedAsync();
+        }
+
         if (kind == LeadWizardStepKind.AnalyzeImage)
         {
             await EnsureAiDiagnosticsLoadedAsync();
         }
-    }
 
-    private async Task EnsureLookupItemsLoadedAsync()
-    {
-        if (_lookupItemsLoaded)
+        if (kind == LeadWizardStepKind.Summary)
         {
-            return;
+            await BuildSummaryAsync();
         }
 
-        await LoadLookupItemsAsync();
-        LoadSelectionsFromLead();
-        _lookupItemsLoaded = true;
-        UpdateLookupDownloadPrompt();
-    }
-
-    [RelayCommand]
-    private async Task DownloadLookupsAsync()
-    {
-        if (IsDownloadingLookups)
+        if (kind is LeadWizardStepKind.Contact or LeadWizardStepKind.Address)
         {
-            return;
-        }
-
-        try
-        {
-            IsDownloadingLookups = true;
-            LookupDownloadText = "Stammdaten werden synchronisiert...";
-
-            var count = await _lookupSyncService.DownloadAsync();
-            _lookupGroups = await _lookupSyncService.GetGroupsAsync(Lead?.TradeFairKey);
-            RebuildStepsPreservingPosition();
-            _lookupItemsLoaded = false;
-            await EnsureLookupItemsLoadedAsync();
-
-            LookupDownloadText = count == 0
-                ? "Es wurden keine Stammdaten vom Server geliefert."
-                : $"{count} Stammdaten wurden heruntergeladen.";
-        }
-        catch (Exception ex)
-        {
-            LookupDownloadText = "Stammdaten konnten nicht geladen werden: " + ex.Message;
-        }
-        finally
-        {
-            IsDownloadingLookups = false;
-            UpdateLookupDownloadPrompt();
-        }
-    }
-
-    private async Task EnsureAiDiagnosticsLoadedAsync()
-    {
-        if (_aiDiagnosticsLoaded)
-        {
-            return;
-        }
-
-        await RefreshAiDiagnosticsAsync();
-        _aiDiagnosticsLoaded = true;
-    }
-
-    private static bool RequiresLookupItems(LeadWizardStepKind kind)
-    {
-        return kind == LeadWizardStepKind.LookupGroup;
-    }
-
-    private async Task AddLookupGroupAsync(string group, ObservableCollection<SelectableLookupItem> target)
-    {
-        var items = await _lookupSyncService.GetByGroupAsync(group, Lead?.TradeFairKey);
-
-        foreach (var item in items)
-        {
-            target.Add(new SelectableLookupItem
-            {
-                Group = item.Group,
-                Key = item.Key,
-                Label = item.Label,
-                FieldType = item.FieldType,
-                OptionA = item.OptionA,
-                OptionB = item.OptionB,
-                UsesPrintDigital = item.FieldType == 0 && item.Group == MaterialGroupKey
-            });
-        }
-    }
-
-    private void LoadSelectionsFromLead()
-    {
-        if (Lead is null || string.IsNullOrWhiteSpace(Lead.SelectionsJson))
-        {
-            return;
-        }
-
-        List<LocalSelection>? selections;
-
-        try
-        {
-            selections = JsonSerializer.Deserialize<List<LocalSelection>>(Lead.SelectionsJson);
-        }
-        catch
-        {
-            selections = [];
-        }
-
-        if (selections is null)
-        {
-            return;
-        }
-
-        foreach (var items in _itemsByGroup.Values)
-        {
-            ApplySelections(items, selections);
-        }
-    }
-
-    private static void ApplySelections(
-        IEnumerable<SelectableLookupItem> items,
-        IEnumerable<LocalSelection> selections)
-    {
-        foreach (var item in items)
-        {
-            var selection = selections.FirstOrDefault(x =>
-                x.Group == item.Group &&
-                x.Key == item.Key);
-
-            if (selection is null)
-            {
-                continue;
-            }
-
-            switch (item.FieldType)
-            {
-                case 1: // Entweder-oder
-                    item.SelectedOption = selection.Value;
-                    item.IsSelected = !string.IsNullOrEmpty(selection.Value);
-                    break;
-
-                case 2: // Textfeld
-                    item.TextValue = selection.Value;
-                    item.IsSelected = !string.IsNullOrEmpty(selection.Value);
-                    break;
-
-                default: // Auswahl
-                    item.IsSelected = true;
-                    item.Print = selection.Print;
-                    item.Digital = selection.Digital;
-                    break;
-            }
-        }
-    }
-
-    private string BuildSelectionsJson()
-    {
-        var selections = new List<LocalSelection>();
-
-        foreach (var items in _itemsByGroup.Values)
-        {
-            AddSelected(items, selections);
-        }
-
-        return JsonSerializer.Serialize(selections);
-    }
-
-    private static void AddSelected(
-        IEnumerable<SelectableLookupItem> source,
-        ICollection<LocalSelection> target)
-    {
-        foreach (var item in source)
-        {
-            switch (item.FieldType)
-            {
-                case 1: // Entweder-oder
-                    if (!string.IsNullOrWhiteSpace(item.SelectedOption))
-                    {
-                        target.Add(new LocalSelection
-                        {
-                            Group = item.Group,
-                            Key = item.Key,
-                            Value = item.SelectedOption
-                        });
-                    }
-                    break;
-
-                case 2: // Textfeld
-                    if (!string.IsNullOrWhiteSpace(item.TextValue))
-                    {
-                        target.Add(new LocalSelection
-                        {
-                            Group = item.Group,
-                            Key = item.Key,
-                            Value = item.TextValue.Trim()
-                        });
-                    }
-                    break;
-
-                default: // Auswahl
-                    if (item.IsSelected || item.Print || item.Digital)
-                    {
-                        target.Add(new LocalSelection
-                        {
-                            Group = item.Group,
-                            Key = item.Key,
-                            Value = item.Label,
-                            Print = item.Print,
-                            Digital = item.Digital
-                        });
-                    }
-                    break;
-            }
+            await PrepareFieldChecksAsync();
         }
     }
 
@@ -1547,7 +1159,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         if (_steps.Count == 0)
         {
-            StepTitle = "Lead erfassen";
+            StepTitle = Texts.Get("Wizard_Title");
             ProgressText = "";
             return;
         }
@@ -1566,7 +1178,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         CurrentStepKind = currentStep.Kind;
         StepTitle = currentStep.Title;
-        ProgressText = $"Schritt {StepIndex + 1} von {_steps.Count}";
+        ProgressText = Texts.Format("Wizard_StepProgressFormat", StepIndex + 1, _steps.Count);
 
         StepDescription = currentStep.Description;
 
@@ -1581,7 +1193,25 @@ public partial class LeadWizardViewModel : BaseViewModel
         ShowSummaryStep = currentStep.Kind == LeadWizardStepKind.Summary;
         ShowQrScanStep = currentStep.Kind == LeadWizardStepKind.QrScan;
         ShowQrReviewStep = currentStep.Kind == LeadWizardStepKind.QrReview;
-        IsQrScannerActive = ShowQrScanStep && !QrScanCompleted;
+
+        if (ShowQrScanStep && QrScanCompleted)
+        {
+            // Wer zum Scanschritt zurueckblaettert, will einen weiteren Code
+            // lesen. Ohne dieses Zuruecksetzen stand hier ein schwarzes
+            // Kamerabild unter der Meldung "Kontaktdaten wurden erfolgreich
+            // uebernommen". Die bereits uebernommenen Felder bleiben erhalten
+            // und werden von einem neuen Scan nur dort ueberschrieben, wo er
+            // selbst etwas liefert.
+            ResetQrScanState();
+        }
+
+        IsQrScannerActive = ShowQrScanStep && !QrScanCompleted && IsQrCameraAvailable;
+
+        if (!ShowQrScanStep)
+        {
+            // Sonst brennt die Taschenlampe nach dem Scan weiter.
+            TurnOffQrCameraAids();
+        }
         ShowCameraPhotoAction = currentStep.Kind == LeadWizardStepKind.BusinessCardPhoto &&
             _startMode != LeadStartMode.Gallery;
         ShowGalleryPhotoAction = currentStep.Kind == LeadWizardStepKind.BusinessCardPhoto &&
@@ -1589,8 +1219,52 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         var isAutomaticAnalysisStep = currentStep.Kind == LeadWizardStepKind.BusinessCardAnalysis;
         var isCropStep = currentStep.Kind == LeadWizardStepKind.CropImage;
-        CanGoPrevious = StepIndex > 0 && !IsAnalyzingBusinessCard && !isAutomaticAnalysisStep;
-        CanGoNext = StepIndex < _steps.Count - 1 && !IsAnalyzingBusinessCard && !isAutomaticAnalysisStep && !isCropStep;
+
+        // Laeuft die Analyse, sperren die Schaltflaechen den Benutzer bewusst
+        // aus. Steht sie still, darf dieser Schritt ihn nicht festhalten.
+        IsBusinessCardAnalysisIdle = isAutomaticAnalysisStep && !IsAnalyzingBusinessCard;
+
+        if (IsBusinessCardAnalysisIdle)
+        {
+            // Kopfzeile und Inhalt duerfen sich nicht widersprechen: laeuft
+            // nichts, ist "Foto wird analysiert" schlicht falsch.
+            StepTitle = Texts.Get("Analysis_StepTitleIdle");
+            StepDescription = Texts.Get("Analysis_StepDescriptionIdle");
+        }
+
+        if (isCropStep && IsCapturingBusinessCardBack)
+        {
+            StepTitle = Texts.Get("Crop_BackStepTitle");
+            StepDescription = Texts.Get("Crop_BackStepDescription");
+        }
+
+        CropApplyText = Texts.Get(IsCapturingBusinessCardBack ? "Crop_ApplyBack" : "Crop_Apply");
+        CropUseOriginalText = Texts.Get(
+            IsCapturingBusinessCardBack ? "Crop_UseOriginalBack" : "Crop_UseOriginal");
+
+        // Die Rueckseite ist ein Angebot, kein Schritt: Sie steht dort, wo der
+        // Benutzer die uebernommenen Felder sieht, und im stehenden
+        // Analyseschritt, also genau dann, wenn die Vorderseite nichts hergab.
+        ShowBusinessCardBackAction =
+            _startMode is LeadStartMode.Photo or LeadStartMode.Gallery &&
+            HasBusinessCardImage &&
+            (currentStep.Kind == LeadWizardStepKind.Contact || IsBusinessCardAnalysisIdle);
+
+        BusinessCardBackActionText = Texts.Get(HasBusinessCardBackImage
+            ? "Photo_RecaptureBack"
+            : "Photo_CaptureBack");
+
+        // Vor dem Scan fuehrte "Weiter" auf die Pruefseite mit Erfolgsmeldung
+        // und leeren Feldern. Wer nicht scannen kann oder will, nimmt den
+        // ausdruecklichen Ausstieg im Scanschritt.
+        var isQrScanStepWithoutResult =
+            currentStep.Kind == LeadWizardStepKind.QrScan && !QrScanCompleted && !QrScanSkipped;
+
+        CanGoPrevious = StepIndex > 0 && !IsAnalyzingBusinessCard;
+        CanGoNext = StepIndex < _steps.Count - 1 &&
+            !IsAnalyzingBusinessCard &&
+            !isCropStep &&
+            !isQrScanStepWithoutResult;
         CanFinish = StepIndex == _steps.Count - 1 && !IsAnalyzingBusinessCard;
         UpdateLookupDownloadPrompt();
     }
@@ -1643,8 +1317,7 @@ public partial class LeadWizardViewModel : BaseViewModel
             !IsDownloadingLookups &&
             string.IsNullOrWhiteSpace(LookupDownloadText))
         {
-            LookupDownloadText =
-                "Es sind noch keine Stammdaten auf dem Gerät. Lade sie jetzt herunter, um diese Auswahl zu füllen.";
+            LookupDownloadText = Texts.Get("Lookup_MissingHint");
         }
     }
 
@@ -1659,7 +1332,7 @@ public partial class LeadWizardViewModel : BaseViewModel
         var name = $"{FirstName} {LastName}".Trim();
 
         LeadTitle = string.IsNullOrWhiteSpace(name)
-            ? "Unbenannter Lead"
+            ? Texts.Get("Lead_Unnamed")
             : name;
     }
 }

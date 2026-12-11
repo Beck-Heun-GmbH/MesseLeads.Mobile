@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="MesseLeads.Mobile/MesseLeads.Mobile.csproj" />
+  <Project Path="MesseLeads.Mobile/MesseLeads.Mobile.csproj">
+    <Deploy />
+  </Project>
 </Solution>

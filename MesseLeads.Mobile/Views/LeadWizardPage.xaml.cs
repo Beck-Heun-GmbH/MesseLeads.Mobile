@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel;
+using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Controls.Wizard;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
@@ -11,6 +13,7 @@ public partial class LeadWizardPage : ContentPage
     private readonly LeadWizardViewModel _viewModel;
     private readonly Dictionary<LeadWizardStepKind, View> _stepViews = [];
     private bool _routeInitialized;
+    private Window? _watchedWindow;
 
     public LeadWizardPage(LeadWizardViewModel viewModel)
     {
@@ -23,31 +26,106 @@ public partial class LeadWizardPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        WatchWindow(Window);
 
-        if (!_routeInitialized)
+        // async void: Eine Ausnahme, die hier herausfiele, beendete die App -
+        // etwa wenn die Datenbank beim Laden des Leads streikt.
+        try
         {
-            if (LeadWizardRouteState.LocalLeadId.HasValue)
+            if (!_routeInitialized)
             {
-                _viewModel.SetLeadId(LeadWizardRouteState.LocalLeadId.Value);
-                LeadWizardRouteState.LocalLeadId = null;
+                if (LeadWizardRouteState.LocalLeadId.HasValue)
+                {
+                    _viewModel.SetLeadId(LeadWizardRouteState.LocalLeadId.Value);
+                    LeadWizardRouteState.LocalLeadId = null;
+                }
+
+                _viewModel.SetStartMode(LeadWizardRouteState.StartMode);
+                _routeInitialized = true;
             }
 
-            _viewModel.SetStartMode(LeadWizardRouteState.StartMode);
-            _routeInitialized = true;
+            await _viewModel.LoadAsync();
+            UpdateStepContent();
+            await _viewModel.StartInitialPhotoSourceIfNeededAsync();
         }
-
-        await _viewModel.LoadAsync();
-        UpdateStepContent();
-        await _viewModel.StartInitialPhotoSourceIfNeededAsync();
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Lead konnte nicht geladen werden: " + ex);
+            await ShowErrorAsync(ex);
+        }
     }
 
     protected override async void OnDisappearing()
     {
         base.OnDisappearing();
+        WatchWindow(null);
 
-        if (!_viewModel.IsFinishing)
+        await SaveQuietlyAsync();
+    }
+
+    /// <summary>
+    /// Speichert, sobald die App in den Hintergrund geht.
+    /// </summary>
+    /// <remarks>
+    /// Gespeichert wurde sonst nur beim Blaettern und beim Verlassen der Seite.
+    /// Beendet das System die App im Hintergrund, waere alles verloren, was
+    /// seit dem letzten Schritt getippt wurde.
+    /// </remarks>
+    private void WatchWindow(Window? window)
+    {
+        if (ReferenceEquals(_watchedWindow, window))
+        {
+            return;
+        }
+
+        if (_watchedWindow is not null)
+        {
+            _watchedWindow.Stopped -= OnWindowStopped;
+        }
+
+        _watchedWindow = window;
+
+        if (_watchedWindow is not null)
+        {
+            _watchedWindow.Stopped += OnWindowStopped;
+        }
+    }
+
+    private async void OnWindowStopped(object? sender, EventArgs e)
+    {
+        await SaveQuietlyAsync();
+    }
+
+    private async Task SaveQuietlyAsync()
+    {
+        if (_viewModel.IsFinishing)
+        {
+            return;
+        }
+
+        try
         {
             await _viewModel.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Lead konnte nicht gespeichert werden: " + ex);
+        }
+    }
+
+    private async Task ShowErrorAsync(Exception ex)
+    {
+        try
+        {
+            var texts = LocalizationService.Current;
+            await DisplayAlertAsync(
+                texts.Get("Common_Error"),
+                texts.Format("Common_ErrorFormat", ex.Message),
+                "OK");
+        }
+        catch (Exception alertError)
+        {
+            Debug.WriteLine("Fehlermeldung konnte nicht angezeigt werden: " + alertError);
         }
     }
 

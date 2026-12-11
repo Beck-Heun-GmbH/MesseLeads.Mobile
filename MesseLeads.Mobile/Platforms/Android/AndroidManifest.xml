@@ -4,6 +4,8 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.CAMERA" />
+	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+	<uses-feature android:name="android.hardware.fingerprint" android:required="false" />
 	<uses-feature android:name="android.hardware.camera" android:required="false" />
 	<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
@@ -13,8 +15,16 @@
 		</intent>
 	</queries>
 
+	<!--
+		allowBackup="false": Die lokale Datenbank haelt Kontaktdaten von
+		Messebesuchern. Mit Auto-Backup landen die samt der noch nicht
+		hochgeladenen Visitenkartenfotos im Google-Konto des Geraeteinhabers.
+		dataExtractionRules schliesst ab Android 12 zusaetzlich die
+		Geraet-zu-Geraet-Uebertragung aus, die allowBackup nicht abdeckt.
+	-->
 	<application
-		android:allowBackup="true"
+		android:allowBackup="false"
+		android:dataExtractionRules="@xml/data_extraction_rules"
 		android:icon="@mipmap/appicon"
 		android:supportsRtl="true">
 

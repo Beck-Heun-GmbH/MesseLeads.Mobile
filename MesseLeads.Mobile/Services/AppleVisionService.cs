@@ -1,4 +1,5 @@
-#if IOS || MACCATALYST
+﻿#if IOS || MACCATALYST
+using MesseLeads.Mobile.Localization;
 using Foundation;
 using Vision;
 
@@ -16,12 +17,12 @@ public sealed class AppleVisionService : ILocalVisionService
     {
         if (string.IsNullOrWhiteSpace(imagePath))
         {
-            throw new ArgumentException("Es wurde kein Bildpfad übergeben.", nameof(imagePath));
+            throw new ArgumentException(LocalizationService.Current.Get("Vision_NoImagePath"), nameof(imagePath));
         }
 
         if (!File.Exists(imagePath))
         {
-            throw new FileNotFoundException("Das Visitenkartenfoto wurde nicht gefunden.", imagePath);
+            throw new FileNotFoundException(LocalizationService.Current.Get("Vision_PhotoNotFound"), imagePath);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -33,7 +34,7 @@ public sealed class AppleVisionService : ILocalVisionService
             using var imageUrl = NSUrl.FromFilename(imagePath);
             if (imageUrl is null)
             {
-                throw new InvalidOperationException("Das Visitenkartenfoto konnte nicht geöffnet werden.");
+                throw new InvalidOperationException(LocalizationService.Current.Get("Vision_PhotoNotReadable"));
             }
 
             string recognizedText = string.Empty;
@@ -85,8 +86,10 @@ public sealed class AppleVisionService : ILocalVisionService
             if (!success || performError is not null)
             {
                 throw new InvalidOperationException(
-                    "Apple Vision konnte das Visitenkartenfoto nicht analysieren: " +
-                    (performError?.LocalizedDescription ?? "Unbekannter Fehler."));
+                    LocalizationService.Current.Format(
+                        "Vision_AnalysisFailedFormat",
+                        performError?.LocalizedDescription
+                            ?? LocalizationService.Current.Get("Common_UnknownError")));
             }
 
             if (recognitionException is not null)

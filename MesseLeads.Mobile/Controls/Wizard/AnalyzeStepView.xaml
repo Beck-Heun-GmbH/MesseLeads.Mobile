@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.AnalyzeStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
 
     <VerticalStackLayout Spacing="16">
 
@@ -16,12 +17,13 @@
             <VerticalStackLayout Spacing="16">
 
                 <Label
-                    Text="Lokale Analyse"
+                    SemanticProperties.HeadingLevel="Level1"
+                    Text="{loc:Tr Analysis_LocalTitle}"
                     FontSize="21"
                     FontAttributes="Bold" />
 
                 <Label
-                    Text="Das Foto wird lokal mit Apple Vision gelesen und anschließend durch Qwen über llama.cpp strukturiert."
+                    Text="{loc:Tr Analysis_LocalHint}"
                     FontSize="14"
                     TextColor="{AppThemeBinding Light=#53615B, Dark=#B8C4BF}" />
 
@@ -30,12 +32,12 @@
                     FontAttributes="Bold" />
 
                 <Button
-                    Text="Foto lokal analysieren"
+                    Text="{loc:Tr Analysis_Run}"
                     Command="{Binding AnalyzeBusinessCardPhotoCommand}" />
 
                 <VerticalStackLayout Spacing="8">
                     <Label
-                        Text="Erkannter OCR-Text"
+                        Text="{loc:Tr Analysis_OcrText}"
                         FontAttributes="Bold" />
 
                     <Border
@@ -53,7 +55,7 @@
                 </VerticalStackLayout>
 
                 <Button
-                    Text="Felder erneut zuordnen"
+                    Text="{loc:Tr Analysis_MapAgain}"
                     Command="{Binding RunLocalAiCommand}"
                     BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                     TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
@@ -72,7 +74,7 @@
 
             <VerticalStackLayout Spacing="12">
                 <Label
-                    Text="KI-Diagnose"
+                    Text="{loc:Tr Analysis_Diagnostics}"
                     FontSize="19"
                     FontAttributes="Bold" />
 
@@ -82,16 +84,16 @@
                     ColumnSpacing="12"
                     RowSpacing="8">
 
-                    <Label Grid.Row="0" Grid.Column="0" Text="Runtime" FontAttributes="Bold" />
+                    <Label Grid.Row="0" Grid.Column="0" Text="{loc:Tr Analysis_Runtime}" FontAttributes="Bold" />
                     <Label Grid.Row="0" Grid.Column="1" Text="{Binding AiRuntimeStatus}" LineBreakMode="WordWrap" />
 
-                    <Label Grid.Row="1" Grid.Column="0" Text="Modell" FontAttributes="Bold" />
+                    <Label Grid.Row="1" Grid.Column="0" Text="{loc:Tr Analysis_Model}" FontAttributes="Bold" />
                     <Label Grid.Row="1" Grid.Column="1" Text="{Binding AiModelStatus}" LineBreakMode="WordWrap" />
 
-                    <Label Grid.Row="2" Grid.Column="0" Text="Engine" FontAttributes="Bold" />
+                    <Label Grid.Row="2" Grid.Column="0" Text="{loc:Tr Analysis_Engine}" FontAttributes="Bold" />
                     <Label Grid.Row="2" Grid.Column="1" Text="{Binding AiEngineText}" LineBreakMode="WordWrap" />
 
-                    <Label Grid.Row="3" Grid.Column="0" Text="Timing" FontAttributes="Bold" />
+                    <Label Grid.Row="3" Grid.Column="0" Text="{loc:Tr Analysis_Timing}" FontAttributes="Bold" />
                     <Label Grid.Row="3" Grid.Column="1" Text="{Binding AiTimingText}" LineBreakMode="WordWrap" />
                 </Grid>
 
@@ -113,7 +115,7 @@
 
             <VerticalStackLayout Spacing="8">
                 <Label
-                    Text="Qwen-/Runtime-Fehler"
+                    Text="{loc:Tr Analysis_QwenError}"
                     FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#B42318, Dark=#FFB4AB}" />
                 <Label
@@ -131,7 +133,7 @@
             StrokeShape="RoundRectangle 18">
 
             <VerticalStackLayout Spacing="8">
-                <Label Text="Qwen-Rohantwort" FontAttributes="Bold" />
+                <Label Text="{loc:Tr Analysis_QwenRaw}" FontAttributes="Bold" />
                 <Label
                     Text="{Binding AiRawResponse}"
                     FontFamily="monospace"
@@ -148,7 +150,7 @@
             StrokeShape="RoundRectangle 18">
 
             <VerticalStackLayout Spacing="8">
-                <Label Text="Validiertes JSON" FontAttributes="Bold" />
+                <Label Text="{loc:Tr Analysis_ValidJson}" FontAttributes="Bold" />
                 <Label
                     Text="{Binding AiParsedJson}"
                     FontFamily="monospace"

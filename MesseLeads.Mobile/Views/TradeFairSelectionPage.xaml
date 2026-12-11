@@ -1,8 +1,9 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="MesseLeads.Mobile.Views.TradeFairSelectionPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
     xmlns:viewModels="clr-namespace:MesseLeads.Mobile.ViewModels"
     xmlns:models="clr-namespace:MesseLeads.Mobile.Models"
     x:DataType="viewModels:TradeFairSelectionViewModel"
@@ -58,7 +59,8 @@
                     <VerticalStackLayout Spacing="18">
                         <VerticalStackLayout Spacing="6">
                             <Label
-                                Text="Messe auswählen"
+                                SemanticProperties.HeadingLevel="Level1"
+                                Text="{loc:Tr TradeFair_Select}"
                                 FontSize="{OnIdiom Phone=32, Tablet=40, Desktop=40}"
                                 FontAttributes="Bold"
                                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -83,7 +85,7 @@
                             IsVisible="{Binding HasNoTradeFairs}">
 
                             <Label
-                                Text="Keine Messe verfügbar. Prüfe Verbindung und Server, oder lade erneut."
+                                Text="{loc:Tr TradeFair_NoneAvailable}"
                                 FontSize="14"
                                 TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                         </Border>
@@ -107,7 +109,7 @@
 
                                         <VerticalStackLayout Spacing="2">
                                             <Label
-                                                Text="{Binding Label}"
+                                                Text="{Binding DisplayLabel}"
                                                 FontSize="17"
                                                 FontAttributes="Bold"
                                                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
@@ -124,14 +126,14 @@
 
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                             <Button
-                                Text="Aktualisieren"
+                                Text="{loc:Tr Common_Refresh}"
                                 BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                                 TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
                                 Command="{Binding RefreshCommand}" />
 
                             <Button
                                 Grid.Column="1"
-                                Text="Messe übernehmen"
+                                Text="{loc:Tr TradeFair_Apply}"
                                 IsEnabled="{Binding CanConfirm}"
                                 Command="{Binding ConfirmCommand}" />
                         </Grid>

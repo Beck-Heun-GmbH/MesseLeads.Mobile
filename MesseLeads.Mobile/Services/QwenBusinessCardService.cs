@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -29,6 +29,7 @@ public sealed class QwenBusinessCardService
 
     public async Task<BusinessCardAiResult> ReadBusinessCardAsync(
         string ocrText,
+        BusinessCardSide side = BusinessCardSide.Front,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ocrText);
@@ -42,7 +43,10 @@ public sealed class QwenBusinessCardService
 
         var totalWatch = Stopwatch.StartNew();
         var modelWatch = Stopwatch.StartNew();
-        var model = await _modelService.EnsureInstalledFromAppPackageAsync(cancellationToken);
+        // Ohne Abbruch: Die Kopie schreibt direkt in die Zieldatei, und ein
+        // halb kopiertes Modell soll nicht liegen bleiben. Der Aufrufer wartet
+        // ohnehin nicht darauf, wenn er abbricht.
+        var model = await _modelService.EnsureInstalledFromAppPackageAsync(CancellationToken.None);
         modelWatch.Stop();
 
         if (!model.IsInstalled)
@@ -50,7 +54,7 @@ public sealed class QwenBusinessCardService
             throw new InvalidOperationException(model.StatusText);
         }
 
-        var prompt = _promptBuilder.Build(ocrText);
+        var prompt = _promptBuilder.Build(ocrText, side);
 
         var inferenceWatch = Stopwatch.StartNew();
         var generated = await _runtime.GenerateAsync(

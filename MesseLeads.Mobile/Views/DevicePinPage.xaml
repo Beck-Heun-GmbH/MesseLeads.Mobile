@@ -1,0 +1,111 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="MesseLeads.Mobile.Views.DevicePinPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="{AppThemeBinding Light=#F7F9F8, Dark=#101614}">
+
+    <!--
+        Nach der Anmeldung mit Passwort auf einem geteilten Geraet: Der
+        Benutzer vergibt die PIN, mit der er sich die naechsten 7 Tage hier
+        anmeldet. Weiter geht es erst mit PIN oder mit "Abmelden".
+    -->
+    <ScrollView>
+        <Border
+            Margin="{OnIdiom Phone='20,48,20,28', Tablet='52,80,52,40', Desktop='56,80,56,40'}"
+            Padding="{OnIdiom Phone='22,28', Tablet='42,42', Desktop='44'}"
+            MaximumWidthRequest="580"
+            HorizontalOptions="Center"
+            VerticalOptions="Start"
+            StrokeThickness="1"
+            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+            StrokeShape="RoundRectangle 28">
+
+            <VerticalStackLayout Spacing="16">
+                <Label
+                    Text="{loc:Tr Pin_Title}"
+                    FontSize="26"
+                    FontAttributes="Bold"
+                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
+                    SemanticProperties.HeadingLevel="Level1" />
+
+                <Label
+                    Text="{loc:Tr Pin_Intro}"
+                    FontSize="15"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
+                <Label
+                    Text="{loc:Tr Pin_Rules}"
+                    FontSize="13"
+                    TextColor="{AppThemeBinding Light=#69756E, Dark=#AEBDB4}" />
+
+                <VerticalStackLayout Spacing="7">
+                    <Label
+                        Text="{loc:Tr Pin_New}"
+                        FontSize="13"
+                        FontAttributes="Bold"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+                    <Border
+                        Padding="16,0"
+                        MinimumHeightRequest="58"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                        StrokeShape="RoundRectangle 14">
+                        <Entry
+                            x:Name="PinEntry"
+                            Keyboard="Numeric"
+                            IsPassword="True"
+                            MaxLength="8"
+                            Placeholder="{loc:Tr Pin_New}" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="7">
+                    <Label
+                        Text="{loc:Tr Pin_Repeat}"
+                        FontSize="13"
+                        FontAttributes="Bold"
+                        TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+                    <Border
+                        Padding="16,0"
+                        MinimumHeightRequest="58"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                        StrokeShape="RoundRectangle 14">
+                        <Entry
+                            x:Name="RepeatEntry"
+                            Keyboard="Numeric"
+                            IsPassword="True"
+                            MaxLength="8"
+                            Placeholder="{loc:Tr Pin_Repeat}" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <Label
+                    x:Name="ErrorLabel"
+                    IsVisible="False"
+                    FontSize="14"
+                    TextColor="{AppThemeBinding Light=#CD1719, Dark=#FF8D8D}" />
+
+                <Button
+                    x:Name="SaveButton"
+                    Text="{loc:Tr Pin_Save}"
+                    Clicked="OnSaveClicked" />
+
+                <Button
+                    Text="{loc:Tr Pin_SignOut}"
+                    Clicked="OnSignOutClicked"
+                    BackgroundColor="Transparent"
+                    BorderWidth="1"
+                    BorderColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                    TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                    MinimumHeightRequest="48" />
+            </VerticalStackLayout>
+        </Border>
+    </ScrollView>
+</ContentPage>

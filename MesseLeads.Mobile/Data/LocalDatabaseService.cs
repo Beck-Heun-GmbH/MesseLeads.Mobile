@@ -1,11 +1,31 @@
 ﻿using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services;
 using SQLite;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Data;
 
 public sealed class LocalDatabaseService
 {
+    private readonly SemaphoreSlim _openGate = new(1, 1);
+    private readonly IAppPaths _paths;
     private SQLiteAsyncConnection? _database;
+
+    /// <summary>
+    /// Liefert die geoeffnete und fertig migrierte Datenbank.
+    /// </summary>
+    /// <remarks>
+    /// Frueher wurde die Verbindung schon vor den Migrationen in das Feld
+    /// geschrieben. Ein zweiter Aufrufer waehrend des Starts - etwa der
+    /// Auto-Sync neben dem Laden der Startseite - bekam so eine Datenbank, der
+    /// noch Spalten fehlten, oder legte eine zweite Verbindung an und lief in
+    /// dieselben ALTER TABLE. Die Sperre laesst genau einen oeffnen und
+    /// migrieren; alle anderen warten auf das fertige Ergebnis.
+    /// </remarks>
+    public LocalDatabaseService(IAppPaths paths)
+    {
+        _paths = paths;
+    }
 
     public async Task<SQLiteAsyncConnection> GetDatabaseAsync()
     {
@@ -14,48 +34,52 @@ public sealed class LocalDatabaseService
             return _database;
         }
 
-        var dbPath = Path.Combine(FileSystem.AppDataDirectory, "messeleads_local.db3");
+        await _openGate.WaitAsync();
 
-        _database = new SQLiteAsyncConnection(
+        try
+        {
+            if (_database is not null)
+            {
+                return _database;
+            }
+
+            var database = await OpenAndMigrateAsync();
+            _database = database;
+            return database;
+        }
+        finally
+        {
+            _openGate.Release();
+        }
+    }
+
+    private async Task<SQLiteAsyncConnection> OpenAndMigrateAsync()
+    {
+        var dbPath = Path.Combine(_paths.DataDirectory, "messeleads_local.db3");
+
+        var database = new SQLiteAsyncConnection(
             dbPath,
             SQLiteOpenFlags.ReadWrite |
             SQLiteOpenFlags.Create |
             SQLiteOpenFlags.SharedCache);
 
-        await _database.CreateTableAsync<LocalLead>();
-        await _database.CreateTableAsync<LocalLeadImage>();
-        await _database.CreateTableAsync<LocalLookupItem>();
-        await _database.CreateTableAsync<LocalLookupGroup>();
-        await _database.CreateTableAsync<LocalSyncHistory>();
-        await EnsureColumnAsync(_database, "LocalLead", "TradeFairKey", "TEXT");
-        await EnsureColumnAsync(_database, "LocalLookupItem", "TradeFairKey", "TEXT");
-        await EnsureColumnAsync(_database, "LocalLookupItem", "FieldType", "INTEGER");
-        await EnsureColumnAsync(_database, "LocalLookupItem", "OptionA", "TEXT");
-        await EnsureColumnAsync(_database, "LocalLookupItem", "OptionB", "TEXT");
-        await EnsureColumnAsync(_database, "LocalLookupGroup", "TradeFairKey", "TEXT");
-
-        return _database;
-    }
-
-    private static async Task EnsureColumnAsync(
-        SQLiteAsyncConnection database,
-        string tableName,
-        string columnName,
-        string columnType)
-    {
-        var columns = await database.QueryAsync<TableColumnInfo>($"PRAGMA table_info({tableName})");
-
-        if (columns.Any(x => string.Equals(x.Name, columnName, StringComparison.OrdinalIgnoreCase)))
+        // Die Migration laeuft auf der synchronen Verbindung, damit dieselben
+        // Schritte in den Tests gegen eine echte Datenbank pruefbar sind.
+        // Die Sperre haelt die asynchronen Zugriffe so lange fern.
+        await Task.Run(() =>
         {
-            return;
-        }
+            var connection = database.GetConnection();
 
-        await database.ExecuteAsync($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnType}");
-    }
+            using (connection.Lock())
+            {
+                LocalDatabaseMigrator.Migrate(connection);
+            }
+        });
 
-    private sealed class TableColumnInfo
-    {
-        [Column("name")]
-        public string Name { get; set; } = "";
+        // Leads sind personenbezogene Daten und gehoeren nicht in die
+        // Geraetesicherung (unter Android regelt das das Manifest).
+        BackupExclusion.Exclude(dbPath);
+
+        return database;
     }
 }

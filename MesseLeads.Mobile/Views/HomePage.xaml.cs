@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.ViewModels;
 
 namespace MesseLeads.Mobile.Views;
@@ -18,6 +19,9 @@ public partial class HomePage : ContentPage
     {
         base.OnAppearing();
 
+        LocalizationService.Current.LanguageChanged += OnLanguageChanged;
+        _viewModel.Attach();
+
         try
         {
             await _viewModel.LoadAsync();
@@ -26,10 +30,22 @@ public partial class HomePage : ContentPage
         {
             Debug.WriteLine("HomePage konnte nicht geladen werden: " + ex);
             await Shell.Current.DisplayAlertAsync(
-                "Startproblem",
-                "Die Startseite konnte nicht geladen werden. Bitte melde dich erneut an.",
+                LocalizationService.Current.Get("Home_StartProblemTitle"),
+                LocalizationService.Current.Get("Home_StartProblemText"),
                 "OK");
             await Shell.Current.GoToAsync("//login");
         }
+    }
+
+    protected override void OnDisappearing()
+    {
+        LocalizationService.Current.LanguageChanged -= OnLanguageChanged;
+        _viewModel.Detach();
+        base.OnDisappearing();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _viewModel.ApplyLanguage();
     }
 }

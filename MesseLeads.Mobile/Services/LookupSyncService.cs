@@ -3,6 +3,7 @@ using System.Text.Json;
 using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Dtos;
 using MesseLeads.Mobile.Models;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile.Services;
 
@@ -10,6 +11,7 @@ public sealed class LookupSyncService
 {
     private const string TradeFairGroup = "TradeFair";
     private const string GroupsSyncedKey = "lookup_groups_synced";
+    private const string RequiredLeadFieldsKey = "required_lead_fields";
 
     private static readonly JsonSerializerOptions SerializerOptions =
         new() { PropertyNameCaseInsensitive = true };
@@ -17,11 +19,21 @@ public sealed class LookupSyncService
     private readonly HttpClient _client;
     private readonly LocalDatabaseService _database;
     private readonly SemaphoreSlim _downloadLock = new(1, 1);
+    private readonly SemaphoreSlim _requiredFieldsDownloadLock = new(1, 1);
 
-    public LookupSyncService(HttpClient client, LocalDatabaseService database)
+    private readonly ISecureStore _secureStore;
+    private readonly IPreferenceStore _preferences;
+
+    public LookupSyncService(
+        HttpClient client,
+        LocalDatabaseService database,
+        ISecureStore secureStore,
+        IPreferenceStore preferences)
     {
         _client = client;
         _database = database;
+        _secureStore = secureStore;
+        _preferences = preferences;
     }
 
     public async Task<int> DownloadAsync(CancellationToken cancellationToken = default)
@@ -52,12 +64,26 @@ public sealed class LookupSyncService
         }
 
         var groups = await DownloadGroupsAsync(cancellationToken);
+        await TryRefreshRequiredLeadFieldsAsync(cancellationToken);
 
         var db = await _database.GetDatabaseAsync();
 
+        // Die Messen liegen in derselben Tabelle, kommen aber ueber einen
+        // eigenen Abruf (TradeFairSelectionService). Liefert dieser Abruf keine
+        // mit, duerfen sie hier nicht mit weggeloescht werden - sonst waere die
+        // Messeliste ohne Netz danach leer.
+        var includesTradeFairs = items.Any(x => x.Group == TradeFairGroup);
+
         await db.RunInTransactionAsync(connection =>
         {
-            connection.DeleteAll<LocalLookupItem>();
+            if (includesTradeFairs)
+            {
+                connection.DeleteAll<LocalLookupItem>();
+            }
+            else
+            {
+                connection.Execute("DELETE FROM LocalLookupItem WHERE [Group] <> ?", TradeFairGroup);
+            }
 
             foreach (var item in items)
             {
@@ -67,11 +93,20 @@ public sealed class LookupSyncService
                     Group = item.Group,
                     Key = item.Key,
                     Label = item.Label,
+                    LabelEn = item.LabelEn,
                     SortOrder = item.SortOrder,
+                    StartDate = LocalLookupItem.ToStoredDate(item.StartDate),
+                    EndDate = LocalLookupItem.ToStoredDate(item.EndDate),
                     Description = item.Description,
+                    DescriptionEn = item.DescriptionEn,
                     FieldType = item.FieldType,
+                    IsRequired = item.IsRequired,
+                    Options = LocalLookupItem.JoinOptions(item.Options),
+                    OptionsEn = LocalLookupItem.JoinOptionsKeepEmpty(item.OptionsEn),
                     OptionA = item.OptionA,
+                    OptionAEn = item.OptionAEn,
                     OptionB = item.OptionB,
+                    OptionBEn = item.OptionBEn,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }
@@ -90,8 +125,12 @@ public sealed class LookupSyncService
                     TradeFairKey = group.TradeFairKey,
                     Key = group.Key,
                     Label = group.Label,
+                    LabelEn = group.LabelEn,
                     SortOrder = group.SortOrder,
                     Description = group.Description,
+                    DescriptionEn = group.DescriptionEn,
+                    IsSingleSelection = group.IsSingleSelection,
+                    IsRequired = group.IsRequired,
                     UpdatedUtc = DateTime.UtcNow
                 });
             }
@@ -100,10 +139,54 @@ public sealed class LookupSyncService
         if (groups is not null)
         {
             // Ab jetzt sind die Bereiche des Servers maßgeblich - auch wenn er keine mehr liefert.
-            Preferences.Set(GroupsSyncedKey, true);
+            _preferences.SetBool(GroupsSyncedKey, true);
         }
 
         return items.Count;
+    }
+
+    public LeadRequiredFields? GetCachedRequiredLeadFields()
+    {
+        try
+        {
+            return LeadRequiredFields.Parse(_preferences.GetString(RequiredLeadFieldsKey));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<LeadRequiredFields?> TryRefreshRequiredLeadFieldsAsync(CancellationToken cancellationToken = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            await _requiredFieldsDownloadLock.WaitAsync(timeout.Token);
+            try
+            {
+                var raw = await GetAsync("api/mobile/config/required-lead-fields", timeout.Token);
+                var fields = LeadRequiredFields.Parse(raw);
+                if (fields is not null)
+                {
+                    _preferences.SetString(RequiredLeadFieldsKey, raw);
+                }
+
+                return fields;
+            }
+            finally
+            {
+                _requiredFieldsDownloadLock.Release();
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+                                   ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            // Bei einem fehlgeschlagenen Abruf bleibt der zuletzt geladene Stand erhalten.
+            return null;
+        }
     }
 
     // Ein Server ohne diesen Endpunkt darf die Stammdaten-Synchronisation nicht scheitern lassen;
@@ -126,7 +209,7 @@ public sealed class LookupSyncService
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
 
-        var token = await SecureStorage.GetAsync("auth_token");
+        var token = await _secureStore.GetAsync("auth_token");
 
         if (!string.IsNullOrWhiteSpace(token))
         {
@@ -138,8 +221,8 @@ public sealed class LookupSyncService
 
         if (!httpResponse.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException(
-                $"HTTP {(int)httpResponse.StatusCode}: {raw}");
+            throw new HttpRequestException(
+                $"HTTP {(int)httpResponse.StatusCode}: {raw}", null, httpResponse.StatusCode);
         }
 
         return raw;
@@ -177,7 +260,7 @@ public sealed class LookupSyncService
             .ThenBy(x => x.Label)
             .ToListAsync();
 
-        if (groups.Count > 0 || Preferences.Get(GroupsSyncedKey, false))
+        if (groups.Count > 0 || _preferences.GetBool(GroupsSyncedKey, false))
         {
             return groups;
         }

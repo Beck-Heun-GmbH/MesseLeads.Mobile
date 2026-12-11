@@ -1,7 +1,7 @@
 ﻿using Android.App;
 using Android.Content.PM;
-using Android.Content;
-using Android.OS;
+using Android.Views;
+using MesseLeads.Mobile.Services;
 
 namespace MesseLeads.Mobile;
 
@@ -18,15 +18,16 @@ namespace MesseLeads.Mobile;
         ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
-    public const int CameraRequestCode = 9101;
-
-    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    /// <summary>
+    /// Jede Beruehrung zaehlt als Bedienung, bevor die Seite sie bekommt.
+    /// </summary>
+    public override bool DispatchTouchEvent(MotionEvent? e)
     {
-        base.OnActivityResult(requestCode, resultCode, data);
-
-        if (requestCode == CameraRequestCode)
+        if (e?.Action == MotionEventActions.Down)
         {
-            Platforms.Android.CustomWebChromeClient.HandleCameraResult(resultCode, data);
+            UserActivityTracker.Current?.Touch();
         }
+
+        return base.DispatchTouchEvent(e);
     }
 }

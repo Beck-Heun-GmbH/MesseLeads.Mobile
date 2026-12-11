@@ -1,6 +1,7 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 
@@ -17,7 +18,14 @@ public partial class HistoryViewModel : BaseViewModel
     private bool hasLeads;
 
     [ObservableProperty]
-    private string emptyText = "Noch keine fertigen Leads vorhanden.";
+    private string emptyText = "";
+
+    /// <summary>Beschriftung des aktiven Filters, sonst leer.</summary>
+    [ObservableProperty]
+    private string filterCaption = "";
+
+    [ObservableProperty]
+    private bool hasFilter;
 
     public HistoryViewModel(
         LocalLeadService localLeadService,
@@ -25,7 +33,9 @@ public partial class HistoryViewModel : BaseViewModel
     {
         _localLeadService = localLeadService;
         _navigationService = navigationService;
-        Title = "Verlauf";
+
+        EmptyText = Texts.Get("History_Empty");
+        Title = Texts.Get("History_Title");
     }
 
     public async Task LoadAsync()
@@ -36,14 +46,20 @@ public partial class HistoryViewModel : BaseViewModel
         {
             Leads.Clear();
 
-            var leads = await _localLeadService.GetHistoryAsync();
+            HasFilter = LeadListFilterState.IsActive;
+            FilterCaption = LeadListFilterState.Caption ?? "";
+            EmptyText = HasFilter ? Texts.Get("History_FilterEmpty") : Texts.Get("History_Empty");
+
+            var leads = HasFilter
+                ? await LoadFilteredAsync(LeadListFilterState.LocalLeadIds!)
+                : await _localLeadService.GetHistoryAsync();
 
             foreach (var lead in leads)
             {
                 Leads.Add(new DraftListItem
                 {
                     LocalId = lead.LocalId,
-                    Title = BuildTitle(lead),
+                    Title = LeadDisplay.BuildTitle(lead),
                     Subtitle = BuildSubtitle(lead),
                     StatusText = BuildStatusText(lead.SyncStatus),
                     UpdatedText = BuildSyncText(lead)
@@ -58,6 +74,32 @@ public partial class HistoryViewModel : BaseViewModel
         }
     }
 
+    /// <summary>
+    /// Die Leads eines Synchronisationslaufs, gleich welchen Status sie haben.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst nicht ueber <c>GetHistoryAsync</c>: Ein Lead, an dem der Lauf
+    /// gescheitert ist, steht weiterhin als Entwurf da und fehlte dort - aber
+    /// genau den sucht, wer aus dem Verlauf hierher kommt.
+    /// </remarks>
+    private async Task<List<LocalLead>> LoadFilteredAsync(IReadOnlyList<Guid> localLeadIds)
+    {
+        var wanted = localLeadIds.ToHashSet();
+
+        return (await _localLeadService.GetAllAsync())
+            .Where(x => wanted.Contains(x.LocalId))
+            .ToList();
+    }
+
+    /// <summary>Hebt den Filter auf und zeigt wieder alle fertigen Leads.</summary>
+    [RelayCommand]
+    private async Task ClearFilterAsync()
+    {
+        LeadListFilterState.Clear();
+
+        await LoadAsync();
+    }
+
     [RelayCommand]
     private async Task OpenAsync(DraftListItem? item)
     {
@@ -67,23 +109,6 @@ public partial class HistoryViewModel : BaseViewModel
         }
 
         await _navigationService.GoToLeadWizardAsync(item.LocalId, LeadStartMode.Manual);
-    }
-
-    private static string BuildTitle(LocalLead lead)
-    {
-        if (!string.IsNullOrWhiteSpace(lead.Company))
-        {
-            return lead.Company;
-        }
-
-        var name = $"{lead.FirstName} {lead.LastName}".Trim();
-
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            return name;
-        }
-
-        return "Unbenannter Lead";
     }
 
     private static string BuildSubtitle(LocalLead lead)
@@ -105,15 +130,20 @@ public partial class HistoryViewModel : BaseViewModel
             parts.Add(lead.TradeFair);
         }
 
-        return parts.Count == 0 ? "Keine Kontaktdaten" : string.Join(" · ", parts);
+        return parts.Count == 0 ? Texts.Get("Lead_NoContactDataShort") : string.Join(" · ", parts);
     }
 
     private static string BuildStatusText(string status)
     {
         return status switch
         {
-            "PendingUpdate" => "Änderung wartet auf Upload",
-            "Synced" => "Synchronisiert",
+            "PendingUpdate" => Texts.Get("History_StatusPendingUpdate"),
+            "Synced" => Texts.Get("History_StatusSynced"),
+
+            // Nur in der gefilterten Ansicht zu sehen: ein Lead, an dem der
+            // Lauf gescheitert ist, liegt weiterhin als Entwurf vor.
+            "Draft" => Texts.Get("Drafts_StatusDraft"),
+            "PendingUpload" => Texts.Get("Drafts_StatusPendingUpload"),
             _ => status
         };
     }
@@ -122,11 +152,17 @@ public partial class HistoryViewModel : BaseViewModel
     {
         if (lead.SyncStatus == "PendingUpdate")
         {
-            return $"Geändert: {lead.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
+            return Texts.Format(
+                "Drafts_ChangedFormat",
+                lead.UpdatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
         }
 
         return lead.LastSyncedUtc is null
-            ? $"Erfasst: {lead.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}"
-            : $"Übertragen: {lead.LastSyncedUtc.Value.ToLocalTime():dd.MM.yyyy HH:mm}";
+            ? Texts.Format(
+                "History_CapturedFormat",
+                lead.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+            : Texts.Format(
+                "History_UploadedFormat",
+                lead.LastSyncedUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
     }
 }

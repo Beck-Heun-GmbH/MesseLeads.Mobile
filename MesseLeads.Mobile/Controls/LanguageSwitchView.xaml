@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="MesseLeads.Mobile.Controls.LanguageSwitchView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    x:Name="Root">
+
+    <!-- Wie im Self-Service-Portal: der Knopf zeigt die Flagge der jeweils
+         anderen Sprache, ein Tippen schaltet um. -->
+    <Border
+        WidthRequest="48"
+        HeightRequest="48"
+        StrokeThickness="1"
+        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#24402E}"
+        StrokeShape="RoundRectangle 14"
+        VerticalOptions="Center"
+        HorizontalOptions="End"
+        SemanticProperties.Hint="{Binding Source={x:Static loc:LocalizationService.Current}, Path=AlternateLabel}">
+
+        <Border.GestureRecognizers>
+            <TapGestureRecognizer Tapped="OnSwitchTapped" />
+        </Border.GestureRecognizers>
+
+        <Grid
+            WidthRequest="30"
+            HeightRequest="18"
+            HorizontalOptions="Center"
+            VerticalOptions="Center">
+
+            <!-- Zielsprache Englisch: rotes Kreuz auf Weiss. -->
+            <Grid IsVisible="{Binding Source={x:Static loc:LocalizationService.Current}, Path=IsGerman}">
+                <BoxView Color="#FFFFFF" />
+                <BoxView Color="#C8102E" HeightRequest="4" VerticalOptions="Center" />
+                <BoxView Color="#C8102E" WidthRequest="4" HorizontalOptions="Center" />
+            </Grid>
+
+            <!-- Zielsprache Deutsch: Schwarz, Rot, Gold. -->
+            <Grid
+                RowDefinitions="*,*,*"
+                IsVisible="{Binding Source={x:Static loc:LocalizationService.Current}, Path=IsEnglish}">
+
+                <BoxView Grid.Row="0" Color="#000000" />
+                <BoxView Grid.Row="1" Color="#DD0000" />
+                <BoxView Grid.Row="2" Color="#FFCE00" />
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>

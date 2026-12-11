@@ -1,4 +1,5 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using MesseLeads.Mobile.Localization;
 using MesseLeads.Mobile.Models;
 
 namespace MesseLeads.Mobile.Services;
@@ -9,13 +10,16 @@ public sealed class LocalAiService : ILocalAiService
     private readonly HeuristicBusinessCardService _fallbackService;
     private readonly LocalLlmModelService _modelService;
     private readonly ILocalLlmRuntime _runtime;
+    private readonly LocalLlmOptions _options;
 
     public LocalAiService(
         QwenBusinessCardService qwenService,
         HeuristicBusinessCardService fallbackService,
         LocalLlmModelService modelService,
-        ILocalLlmRuntime runtime)
+        ILocalLlmRuntime runtime,
+        LocalLlmOptions options)
     {
+        _options = options;
         _qwenService = qwenService;
         _fallbackService = fallbackService;
         _modelService = modelService;
@@ -24,6 +28,7 @@ public sealed class LocalAiService : ILocalAiService
 
     public async Task<BusinessCardAiResult> ReadBusinessCardAsync(
         string? ocrText,
+        BusinessCardSide side = BusinessCardSide.Front,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ocrText))
@@ -31,8 +36,8 @@ public sealed class LocalAiService : ILocalAiService
             return new BusinessCardAiResult
             {
                 RawText = ocrText ?? "",
-                Engine = "Keine Eingabe",
-                DiagnosticError = "Es wurde kein OCR-Text übergeben."
+                Engine = LocalizationService.Current.Get("Analysis_EngineNoInput"),
+                DiagnosticError = LocalizationService.Current.Get("Analysis_NoOcrText")
             };
         }
 
@@ -40,21 +45,34 @@ public sealed class LocalAiService : ILocalAiService
 
         if (_qwenService.IsRuntimeAvailable)
         {
+            // Eigene Quelle fuer den Abbruch des Modells: Bei Zeitueberschreitung
+            // und bei Abbruch durch den Benutzer soll es aufhoeren zu rechnen,
+            // statt im Hintergrund weiter Akku zu kosten. Nicht entsorgt, weil
+            // der verworfene Lauf ihr Token noch halten kann.
+            var abort = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
             try
             {
-                return await _qwenService.ReadBusinessCardAsync(ocrText, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
+                return await _qwenService
+                    .ReadBusinessCardAsync(ocrText, side, abort.Token)
+                    .WaitAsync(_options.AnalysisTimeout, cancellationToken);
             }
             catch (Exception ex)
             {
+                abort.Cancel();
+
+                // Abbruch heisst hier: nicht laenger auf das Modell warten. Die
+                // lokalen Regeln brauchen Millisekunden und liefern trotzdem
+                // ein Ergebnis, mit dem der Benutzer weiterarbeiten kann.
+                var cancelled = cancellationToken.IsCancellationRequested;
                 var fallback = _fallbackService.Read(ocrText);
-                var modelState = await _modelService.GetStateAsync(cancellationToken);
+                var modelState = await _modelService.GetStateAsync(CancellationToken.None);
                 totalWatch.Stop();
 
-                fallback.Engine = "Lokale Regeln (Qwen-Fehler)";
+                fallback.Engine = LocalizationService.Current.Get(
+                    cancelled ? "Analysis_EngineLocalRulesAfterCancel"
+                    : ex is TimeoutException ? "Analysis_EngineLocalRulesAfterTimeout"
+                    : "Analysis_EngineLocalRulesAfterAiError");
                 fallback.NativeRuntimeAvailable = true;
                 fallback.UsedFallback = true;
                 fallback.ModelStatus = modelState.StatusText;
@@ -70,7 +88,7 @@ public sealed class LocalAiService : ILocalAiService
         var state = await _modelService.GetStateAsync(cancellationToken);
         totalWatch.Stop();
 
-        result.Engine = "Lokale Regeln (Runtime nicht verfügbar)";
+        result.Engine = LocalizationService.Current.Get("Analysis_EngineLocalRules");
         result.NativeRuntimeAvailable = false;
         result.UsedFallback = true;
         result.ModelStatus = state.StatusText;

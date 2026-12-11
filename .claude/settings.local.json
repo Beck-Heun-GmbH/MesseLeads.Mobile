@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\" && ls -la 2>/dev/null; echo \"---\"; find . -maxdepth 2 -iname \"*.sln\" 2>/dev/null)",
+      "Bash(xargs grep -l -i \"lookup\")",
+      "PowerShell(dotnet build \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\Messeleads\\\\Messeleads\\\\Messeleads.csproj\" -v quiet --nologo)",
+      "PowerShell(dotnet build \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile.csproj\" -f net10.0-android -v quiet --nologo)",
+      "PowerShell(dotnet run --project \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\Messeleads\\\\Messeleads\\\\Messeleads.csproj\" --launch-profile http --no-build)",
+      "Bash(curl -s -o /dev/null \"http://localhost:5121/api/mobile/config/lookup-groups\")",
+      "Bash(curl -s \"http://localhost:5121/api/mobile/config/lookup-groups\")",
+      "Bash(curl -s \"http://localhost:5121/api/mobile/config/lookups\")",
+      "Bash(python -c \"import sys,json,collections;d=json.load\\(sys.stdin\\);print\\(collections.Counter\\(x['group'] for x in d\\)\\)\")",
+      "PowerShell(dotnet run --project \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\Messeleads\\\\Messeleads\\\\Messeleads.csproj\" --launch-profile https --no-build)",
+      "Bash(curl -sk \"https://localhost:7013/api/mobile/config/lookup-groups\")",
+      "PowerShell(dotnet build \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile.csproj\" -f net10.0-android -t:Run -v quiet --nologo)",
+      "PowerShell(& \"$env:LOCALAPPDATA\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\" install -r --streaming \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile\\\\bin\\\\Debug\\\\net10.0-android\\\\de.beckheun.messeleads.mobile-Signed.apk\")",
+      "Bash(curl -sk -o /dev/null -w \"%{http_code}\" \"https://localhost:7013/api/mobile/config/lookup-groups\")",
+      "PowerShell(dotnet build \"C:\\\\Users\\\\pwalther\\\\source\\\\repos\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile\\\\MesseLeads.Mobile.csproj\" -f net10.0-android -p:EmbedAssembliesIntoApk=true -v quiet --nologo)"
+    ]
+  }
+}

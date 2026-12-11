@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Haelt die App-Daten aus jeder Form der Sicherung heraus.
+
+    Die lokale SQLite-Datenbank und der Ordner "lead-images" enthalten
+    Kontaktdaten von Messebesuchern, also personenbezogene Daten Dritter.
+    Ohne diese Regeln kopiert Androids Auto-Backup sie in das Google-Konto
+    des Geraeteinhabers - dort haben sie nichts verloren.
+
+    sharedpref ist mit ausgeschlossen, weil dort der verschluesselte
+    SecureStorage von MAUI liegt. Wiederhergestellt auf einem anderen Geraet
+    laesst er sich ohnehin nicht mehr entschluesseln und fuehrt zu Fehlern
+    beim Lesen des Tokens.
+
+    Gilt ab Android 12 (API 31). Fuer aeltere Versionen genuegt
+    android:allowBackup="false" im Manifest.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

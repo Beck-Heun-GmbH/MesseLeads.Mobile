@@ -1,76 +1,231 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Zusammenfassung vor dem Speichern.
+
+    Oben die Person als Visitenkarte, darunter die Fotos der Karte und je
+    Abschnitt eine Karte mit allem, was erfasst wurde. "Bearbeiten" springt
+    direkt zum passenden Schritt; ein allgemeines Notizfeld gibt es nicht mehr.
+-->
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.SummaryStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    xmlns:models="clr-namespace:MesseLeads.Mobile.Models">
 
-    <Border
-        Padding="20"
-        StrokeThickness="1"
-        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
-        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
-        StrokeShape="RoundRectangle 24">
+    <VerticalStackLayout Spacing="14">
 
-        <VerticalStackLayout Spacing="14">
+        <!-- Kopf: wer ist der Lead -->
+        <Border
+            Padding="20"
+            StrokeThickness="0"
+            BackgroundColor="#004D9D"
+            StrokeShape="RoundRectangle 24">
 
-            <Label
-                Text="Zusammenfassung"
-                FontSize="21"
-                FontAttributes="Bold"
-                TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
 
-            <Border
-                Padding="16"
-                StrokeThickness="0"
-                BackgroundColor="{AppThemeBinding Light=#EBF5EC, Dark=#24402E}"
-                StrokeShape="RoundRectangle 18">
-
-                <VerticalStackLayout Spacing="6">
+                <Border
+                    WidthRequest="60"
+                    HeightRequest="60"
+                    StrokeThickness="0"
+                    BackgroundColor="#FFFFFF"
+                    StrokeShape="RoundRectangle 30"
+                    VerticalOptions="Center">
                     <Label
-                        Text="{Binding LeadTitle}"
-                        FontSize="20"
+                        Text="{Binding SummaryInitials}"
+                        FontSize="22"
                         FontAttributes="Bold"
-                        TextColor="#004D9D" />
+                        TextColor="#004D9D"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center"
+                        SemanticProperties.Description="{Binding SummaryHeadline}" />
+                </Border>
 
+                <VerticalStackLayout
+                    Grid.Column="1"
+                    Spacing="4"
+                    VerticalOptions="Center">
                     <Label
-                        Text="{Binding Company}"
+                        Text="{Binding SummaryHeadline}"
+                        FontSize="21"
+                        FontAttributes="Bold"
+                        TextColor="#FFFFFF"
+                        LineBreakMode="WordWrap"
+                        SemanticProperties.HeadingLevel="Level1" />
+                    <Label
+                        Text="{Binding SummarySubline}"
+                        IsVisible="{Binding HasSummarySubline}"
                         FontSize="15"
-                        TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
-
-                    <Label
-                        Text="{Binding Email}"
-                        FontSize="14"
-                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-
-                    <Label
-                        Text="{Binding Phone}"
-                        FontSize="14"
-                        TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                        TextColor="#D6E4F5"
+                        LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
-            </Border>
+            </Grid>
+        </Border>
 
-            <Border
-                Padding="14,12"
-                StrokeThickness="1"
-                Stroke="{AppThemeBinding Light=#BFCBC5, Dark=#61706A}"
-                BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
-                StrokeShape="RoundRectangle 16">
+        <!-- Fotos der Karte -->
+        <Border
+            IsVisible="{Binding HasSummaryImages}"
+            Padding="16"
+            StrokeThickness="1"
+            Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+            StrokeShape="RoundRectangle 20">
 
-                <Editor
-                    Placeholder="Allgemeine Notizen"
-                    AutoSize="TextChanges"
-                    MinimumHeightRequest="130"
-                    Text="{Binding Notes}"
+            <VerticalStackLayout Spacing="12">
+                <Label
+                    Text="{loc:Tr Summary_Photos}"
+                    FontSize="16"
+                    FontAttributes="Bold"
                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
-                    PlaceholderColor="{AppThemeBinding Light=#6F7A74, Dark=#9DAAA4}"
-                    BackgroundColor="Transparent" />
-            </Border>
+                    SemanticProperties.HeadingLevel="Level2" />
 
-            <Label
-                Text="Prüfe die Angaben. Mit „Lead speichern“ wird der Lead lokal gespeichert und später synchronisiert."
-                FontSize="13"
-                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                <!--
+                    Das ganze Foto, klein: AspectFit statt AspectFill, damit
+                    nichts abgeschnitten wird. Es dient nur dem Wiedererkennen.
+                -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout IsVisible="{Binding HasSummaryFrontImage}" Spacing="6">
+                        <Border
+                            HeightRequest="80"
+                            Padding="4"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                            StrokeShape="RoundRectangle 12">
+                            <Image
+                                Source="{Binding SummaryFrontImagePath}"
+                                Aspect="AspectFit"
+                                SemanticProperties.Description="{loc:Tr Summary_Front}" />
+                        </Border>
+                        <Label
+                            Text="{loc:Tr Summary_Front}"
+                            FontSize="12"
+                            HorizontalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    </VerticalStackLayout>
 
+                    <VerticalStackLayout
+                        Grid.Column="1"
+                        IsVisible="{Binding HasSummaryBackImage}"
+                        Spacing="6">
+                        <Border
+                            HeightRequest="80"
+                            Padding="4"
+                            StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                            StrokeShape="RoundRectangle 12">
+                            <Image
+                                Source="{Binding SummaryBackImagePath}"
+                                Aspect="AspectFit"
+                                SemanticProperties.Description="{loc:Tr Summary_Back}" />
+                        </Border>
+                        <Label
+                            Text="{loc:Tr Summary_Back}"
+                            FontSize="12"
+                            HorizontalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Abschnitte: Kontakt, Adresse, Auswahlbereiche -->
+        <VerticalStackLayout
+            Spacing="14"
+            BindableLayout.ItemsSource="{Binding SummarySections}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="models:LeadSummarySection">
+                    <Border
+                        Padding="16"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
+                        StrokeShape="RoundRectangle 20">
+
+                        <VerticalStackLayout Spacing="12">
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Label
+                                    Text="{Binding Title}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    VerticalOptions="Center"
+                                    LineBreakMode="WordWrap"
+                                    TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
+                                    SemanticProperties.HeadingLevel="Level2" />
+
+                                <Border
+                                    Grid.Column="1"
+                                    Padding="12,6"
+                                    StrokeThickness="0"
+                                    BackgroundColor="{AppThemeBinding Light=#E8F0FA, Dark=#1D3550}"
+                                    StrokeShape="RoundRectangle 14"
+                                    VerticalOptions="Center"
+                                    SemanticProperties.Description="{Binding EditText}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.EditSummarySectionCommand}"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Label
+                                        Text="{Binding EditText}"
+                                        FontSize="13"
+                                        FontAttributes="Bold"
+                                        TextColor="{AppThemeBinding Light=#004D9D, Dark=#9CC3EE}" />
+                                </Border>
+                            </Grid>
+
+                            <BoxView
+                                HeightRequest="1"
+                                Color="{AppThemeBinding Light=#EEF1EF, Dark=#2C3733}" />
+
+                            <Label
+                                IsVisible="{Binding IsEmpty}"
+                                Text="{Binding EmptyText}"
+                                FontSize="14"
+                                FontAttributes="Italic"
+                                TextColor="{AppThemeBinding Light=#8A958F, Dark=#8E9B95}" />
+
+                            <VerticalStackLayout
+                                IsVisible="{Binding HasRows}"
+                                Spacing="12"
+                                BindableLayout.ItemsSource="{Binding Rows}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:LeadSummaryRow">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label
+                                                Text="{Binding Label}"
+                                                IsVisible="{Binding HasLabel}"
+                                                FontSize="12"
+                                                LineBreakMode="WordWrap"
+                                                TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+                                            <Label
+                                                Text="{Binding Value}"
+                                                IsVisible="{Binding HasValue}"
+                                                FontSize="15"
+                                                LineBreakMode="WordWrap"
+                                                TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
         </VerticalStackLayout>
-    </Border>
+
+        <!-- Hinweis zum Speichern -->
+        <Border
+            Padding="14"
+            StrokeThickness="0"
+            BackgroundColor="{AppThemeBinding Light=#EBF5EC, Dark=#24402E}"
+            StrokeShape="RoundRectangle 16">
+            <Label
+                Text="{loc:Tr Summary_Hint}"
+                FontSize="13"
+                LineBreakMode="WordWrap"
+                TextColor="{AppThemeBinding Light=#2F5B3A, Dark=#CFE8D5}" />
+        </Border>
+
+    </VerticalStackLayout>
 </ContentView>

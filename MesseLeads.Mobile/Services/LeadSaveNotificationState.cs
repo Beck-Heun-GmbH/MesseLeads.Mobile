@@ -1,4 +1,4 @@
-namespace MesseLeads.Mobile.Services;
+﻿namespace MesseLeads.Mobile.Services;
 
 public enum LeadSaveNotificationKind
 {
@@ -20,9 +20,16 @@ public static class LeadSaveNotificationState
         _pendingNotification = new LeadSaveNotification(kind);
     }
 
+    /// <remarks>
+    /// Bleibt zusaetzlich liegen, bis die Startseite sie abholt. Ist sie gerade
+    /// nicht angemeldet - etwa weil der Benutzer schon in die Entwuerfe
+    /// gewechselt ist -, sieht er das Ergebnis beim Zurueckkehren.
+    /// </remarks>
     public static void Publish(LeadSaveNotificationKind kind)
     {
-        Published?.Invoke(new LeadSaveNotification(kind));
+        var notification = new LeadSaveNotification(kind);
+        _pendingNotification = notification;
+        Published?.Invoke(notification);
     }
 
     public static LeadSaveNotification? Consume()

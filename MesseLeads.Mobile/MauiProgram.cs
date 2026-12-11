@@ -1,15 +1,29 @@
-using MesseLeads.Mobile.Data;
+﻿using MesseLeads.Mobile.Data;
 using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 using MesseLeads.Mobile.ViewModels;
 using MesseLeads.Mobile.Views;
 using Microsoft.Extensions.Logging;
 using ZXing.Net.Maui.Controls;
+using MesseLeads.Mobile.Services.DeviceAccess;
 
 namespace MesseLeads.Mobile;
 
 public static class MauiProgram
 {
+    /// <summary>
+    /// Zeitgrenze fuer einen einzelnen Serveraufruf.
+    /// </summary>
+    /// <remarks>
+    /// Der Vorgabewert von <see cref="HttpClient"/> liegt bei 100 Sekunden. Im
+    /// Messe-WLAN, das haeufig gar nicht erst durchkommt, haengt die App damit
+    /// pro offenem Lead anderthalb Minuten. Eine Minute reicht auch fuer ein
+    /// Foto von einigen hundert Kilobyte ueber eine lahme Leitung; der
+    /// Synchronisationslauf bricht ausserdem ab, sobald der erste Aufruf an der
+    /// Verbindung scheitert.
+    /// </remarks>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
+
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
@@ -27,31 +41,40 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
-        builder.Services.AddSingleton<HttpClient>(_ =>
+        builder.Services.AddSingleton<SessionExpiredHandler>();
+
+        builder.Services.AddSingleton<HttpClient>(provider =>
         {
+            // Haengt sich vor jeden Aufruf und beendet die Sitzung bei HTTP 401.
+            var sessionHandler = provider.GetRequiredService<SessionExpiredHandler>();
+
 #if DEBUG && ANDROID
             // Nur der Android-Emulator erreicht den lokalen Entwicklungsserver:
             // 10.0.2.2 ist dort die Loopback-Adresse des Hostrechners. Das
             // aufgeweichte Zertifikatspruefen gilt ausschliesslich hier, weil der
             // Entwicklungsserver ein selbstsigniertes Zertifikat verwendet.
-            var handler = new HttpClientHandler
+            sessionHandler.InnerHandler = new HttpClientHandler
             {
                 ServerCertificateCustomValidationCallback =
                     HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
             };
 
-            return new HttpClient(handler)
+            return new HttpClient(sessionHandler)
             {
-                BaseAddress = new Uri("https://10.0.2.2:7013/")
+                BaseAddress = new Uri("https://10.0.2.2:7013/"),
+                Timeout = RequestTimeout
             };
 #else
             // iOS nutzt auch im Debug den regulaeren Server. Der iOS-Simulator
             // laeuft ueber Pair to Mac auf dem Mac und kann einen lokalen Server
             // auf dem Windows-Rechner ohnehin nicht erreichen. Die
             // Zertifikatspruefung bleibt dabei aktiv.
-            return new HttpClient
+            sessionHandler.InnerHandler = new HttpClientHandler();
+
+            return new HttpClient(sessionHandler)
             {
-                BaseAddress = new Uri("https://ml.beck-heun.de:8888/")
+                BaseAddress = new Uri("https://ml.beck-heun.de:8888/"),
+                Timeout = RequestTimeout
             };
 #endif
         });
@@ -68,6 +91,11 @@ public static class MauiProgram
         builder.Services.AddTransient<SyncViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
 
+        builder.Services.AddSingleton<ISecureStore, MauiSecureStore>();
+        builder.Services.AddSingleton<IPreferenceStore, MauiPreferenceStore>();
+        builder.Services.AddSingleton<IAppPaths, MauiAppPaths>();
+        builder.Services.AddSingleton<INetworkState, MauiNetworkState>();
+        builder.Services.AddSingleton<IAppEnvironment, MauiAppEnvironment>();
         builder.Services.AddSingleton<LocalDatabaseService>();
         builder.Services.AddSingleton<LocalLeadService>();
         builder.Services.AddSingleton<LookupSyncService>();
@@ -93,14 +121,45 @@ public static class MauiProgram
         builder.Services.AddSingleton<HeuristicBusinessCardService>();
 #if IOS
         builder.Services.AddSingleton<ILocalVisionService, AppleVisionService>();
+        builder.Services.AddSingleton<ICardBoundsDetector, AppleCardBoundsDetector>();
 #else
+        builder.Services.AddSingleton<ICardBoundsDetector, NoCardBoundsDetector>();
         builder.Services.AddSingleton<ILocalVisionService, LocalVisionService>();
 #endif
+#if ANDROID
+        builder.Services.AddSingleton<IBarcodeImageService, ZXingBarcodeImageService>();
+#elif IOS || MACCATALYST
+        builder.Services.AddSingleton<IBarcodeImageService, AppleVisionBarcodeService>();
+#else
+        builder.Services.AddSingleton<IBarcodeImageService, UnavailableBarcodeImageService>();
+#endif
+
+#if ANDROID
+        builder.Services.AddSingleton<IBiometricService, AndroidBiometricService>();
+#elif IOS || MACCATALYST
+        builder.Services.AddSingleton<IBiometricService, AppleBiometricService>();
+#else
+        builder.Services.AddSingleton<IBiometricService, UnavailableBiometricService>();
+#endif
+#if IOS
+        builder.Services.AddSingleton<IBiometricVault, AppleBiometricVault>();
+#else
+        builder.Services.AddSingleton<IBiometricVault, UnavailableBiometricVault>();
+#endif
+
         builder.Services.AddSingleton<AuthSessionService>();
+        builder.Services.AddSingleton<OfflineLoginService>();
+        builder.Services.AddSingleton<DeviceTokenStore>();
+        builder.Services.AddSingleton<AppLoginService>();
+        builder.Services.AddSingleton<AutoSyncService>();
         builder.Services.AddSingleton<AppStartupService>();
+        builder.Services.AddSingleton<UserActivityTracker>();
+        builder.Services.AddSingleton<SharedDeviceService>();
+        builder.Services.AddSingleton<SharedDeviceUploadService>();
 
         builder.Services.AddTransient<ChangePasswordViewModel>();
         builder.Services.AddTransient<ChangePasswordPage>();
+        builder.Services.AddTransient<DevicePinPage>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<TradeFairSelectionPage>();
         builder.Services.AddTransient<HomePage>();
@@ -110,6 +169,16 @@ public static class MauiProgram
         builder.Services.AddTransient<HistoryPage>();
         builder.Services.AddTransient<SyncPage>();
         builder.Services.AddTransient<SettingsPage>();
+
+#if IOS
+        Microsoft.Maui.Handlers.WindowHandler.Mapper.AppendToMapping("UserActivity", (handler, _) =>
+        {
+            if (!handler.PlatformView.GestureRecognizers?.OfType<Platforms.iOS.ActivityGestureRecognizer>().Any() ?? true)
+            {
+                handler.PlatformView.AddGestureRecognizer(new Platforms.iOS.ActivityGestureRecognizer());
+            }
+        });
+#endif
 
         return builder.Build();
     }

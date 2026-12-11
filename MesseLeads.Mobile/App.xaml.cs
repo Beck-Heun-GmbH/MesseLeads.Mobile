@@ -54,7 +54,7 @@ public partial class App : Application
                 try
                 {
                     var sessionService = Services.GetService<AuthSessionService>();
-                    sessionService?.Logout();
+                    sessionService?.EndSession();
                     await Shell.Current.GoToAsync("//login");
                 }
                 catch (Exception navigationException)
@@ -63,6 +63,12 @@ public partial class App : Application
                 }
             }
         });
+    }
+
+    protected override void OnSleep()
+    {
+        base.OnSleep();
+        _ = UserActivityTracker.Current?.FlushAsync();
     }
 
     protected override void OnResume()
@@ -74,11 +80,11 @@ public partial class App : Application
             try
             {
                 var startupService = Services.GetRequiredService<AppStartupService>();
-                await startupService.RefreshLookupsOnResumeAsync();
+                await startupService.HandleResumeAsync();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("Stammdaten-Abgleich beim Fortsetzen fehlgeschlagen: " + ex);
+                Debug.WriteLine("Abgleich beim Fortsetzen fehlgeschlagen: " + ex);
             }
         });
     }

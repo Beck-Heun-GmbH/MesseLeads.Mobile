@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView
     x:Class="MesseLeads.Mobile.Controls.Wizard.ContactStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    xmlns:wizard="clr-namespace:MesseLeads.Mobile.Controls.Wizard">
 
     <Border
         Padding="20"
@@ -14,102 +16,274 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
-                Text="Kontaktdaten"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="{loc:Tr Contact_Title}"
                 FontSize="21"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
 
-            <VerticalStackLayout Spacing="6">
+            <!--
+                Rueckmeldung der Rueckseitenaufnahme. Der Benutzer kehrt in ein
+                unveraendertes Formular zurueck; ohne diesen Satz bliebe offen,
+                ob das Foto angekommen ist.
+            -->
+            <Border
+                Padding="14,12"
+                IsVisible="{Binding HasBusinessCardBackStatus}"
+                StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#D8E4DD, Dark=#41524B}"
+                BackgroundColor="{AppThemeBinding Light=#F6FAF8, Dark=#17211E}"
+                StrokeShape="RoundRectangle 16">
+
                 <Label
-                    Text="Vorname"
+                    Text="{Binding BusinessCardBackStatusText}"
+                    FontSize="14"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+            </Border>
+
+            <wizard:FieldConflictsView
+                ItemsSource="{Binding ContactConflicts}"
+                Section="Contact"
+                IsVisible="{Binding HasContactConflicts}" />
+
+            <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Gender}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Gender}" />
+                </HorizontalStackLayout>
+                <!--
+                    Antippen statt Auswahlliste, im Stil der Entweder-oder-Felder
+                    der spaeteren Schritte. Erneutes Antippen hebt die Wahl auf.
+                    Der Rahmen erscheint nur, wenn die Anrede fehlt.
+                -->
+                <Border
+                    Padding="0"
+                    BackgroundColor="Transparent"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16"
+                    Stroke="{loc:LeadFieldStroke Gender}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsSalutationHighlighted}" Value="True">
+                            <Setter Property="StrokeThickness" Value="2" />
+                            <Setter Property="Padding" Value="3" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Button
+                            Text="{Binding SalutationMale}"
+                            MinimumHeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationMale, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationMale}" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{Binding SalutationFemale}"
+                            MinimumHeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationFemale, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationFemale}" />
+                        <Button
+                            Grid.Column="2"
+                            Text="{Binding SalutationDiverse}"
+                            MinimumHeightRequest="46"
+                            CornerRadius="14"
+                            BackgroundColor="{Binding IsSalutationDiverse, Converter={StaticResource SelectionBackgroundConverter}}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                            Command="{Binding SelectSalutationCommand}"
+                            CommandParameter="{Binding SalutationDiverse}" />
+                    </Grid>
+                </Border>
+                <Label
+                    Text="{loc:Tr Contact_SalutationSuggested}"
+                    IsVisible="{Binding IsSalutationSuggested}"
                     FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Vorname eingeben"
-                    Text="{Binding FirstName}" />
+                    TextColor="{AppThemeBinding Light=#5D6B66, Dark=#A9B8B2}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Nachname"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Nachname eingeben"
-                    Text="{Binding LastName}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel FirstName}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired FirstName}" />
+                    <Label Text="{Binding FieldSourceLabels[FirstName]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke FirstName}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_FirstNamePlaceholder}"
+                        Text="{Binding FirstName}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Firma"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Firma eingeben"
-                    Text="{Binding Company}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel LastName}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired LastName}" />
+                    <Label Text="{Binding FieldSourceLabels[LastName]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke LastName}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_LastNamePlaceholder}"
+                        Text="{Binding LastName}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Position"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Position eingeben"
-                    Text="{Binding JobTitle}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Company}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Company}" />
+                    <Label Text="{Binding FieldSourceLabels[Company]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Company}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_CompanyPlaceholder}"
+                        Text="{Binding Company}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="E-Mail"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="E-Mail-Adresse eingeben"
-                    Keyboard="Email"
-                    Text="{Binding Email}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel JobTitle}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired JobTitle}" />
+                    <Label Text="{Binding FieldSourceLabels[JobTitle]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke JobTitle}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_JobTitlePlaceholder}"
+                        Text="{Binding JobTitle}" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Email}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Email}" />
+                    <Label Text="{Binding FieldSourceLabels[Email]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Email}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_EmailPlaceholder}"
+                        Keyboard="Email"
+                        ClassId="Email"
+                        Unfocused="OnCheckedFieldUnfocused"
+                        Text="{Binding Email}" />
+                </Border>
                 <Label
-                    Text="Telefon"
+                    Text="{Binding EmailFormatError}"
+                    IsVisible="{Binding HasEmailFormatError}"
                     FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Telefonnummer eingeben"
-                    Keyboard="Telephone"
-                    Text="{Binding Phone}" />
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
+            </VerticalStackLayout>
+
+            <!--
+                Dublettenhinweis. Er haelt nichts auf: Ob der Treffer dieselbe
+                Person ist, entscheidet der Benutzer.
+            -->
+            <Border
+                Padding="14"
+                IsVisible="{Binding ShowDuplicateHint}"
+                StrokeThickness="1"
+                Stroke="#D8BB5D"
+                BackgroundColor="{AppThemeBinding Light=#FFF7E2, Dark=#332B16}"
+                StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="10">
+                    <Label
+                        Text="{Binding DuplicateHintText}"
+                        FontSize="14"
+                        LineBreakMode="WordWrap"
+                        TextColor="{AppThemeBinding Light=#4A3500, Dark=#FFF4CC}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button
+                            Text="{loc:Tr Check_DuplicateOpen}"
+                            FontSize="14"
+                            Command="{Binding OpenDuplicateCommand}"
+                            BackgroundColor="#004D9D"
+                            TextColor="#FFFFFF" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{loc:Tr Check_DuplicateIgnore}"
+                            FontSize="14"
+                            Command="{Binding IgnoreDuplicateCommand}"
+                            BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Phone}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Phone}" />
+                    <Label Text="{Binding FieldSourceLabels[Phone]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Phone}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_PhonePlaceholder}"
+                        Keyboard="Telephone"
+                        ClassId="Phone"
+                        Unfocused="OnCheckedFieldUnfocused"
+                        Text="{Binding Phone}" />
+                </Border>
+                <Label
+                    Text="{Binding PhoneFormatError}"
+                    IsVisible="{Binding HasPhoneFormatError}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Mobile}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Mobile}" />
+                    <Label Text="{Binding FieldSourceLabels[Mobile]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Mobile}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_MobilePlaceholder}"
+                        Keyboard="Telephone"
+                        ClassId="Mobile"
+                        Unfocused="OnCheckedFieldUnfocused"
+                        Text="{Binding Mobile}" />
+                </Border>
                 <Label
-                    Text="Mobil"
+                    Text="{Binding MobileFormatError}"
+                    IsVisible="{Binding HasMobileFormatError}"
                     FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Mobilnummer eingeben"
-                    Keyboard="Telephone"
-                    Text="{Binding Mobile}" />
+                    LineBreakMode="WordWrap"
+                    TextColor="{AppThemeBinding Light=#B42318, Dark=#FF9C92}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="Webseite"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
-                <Entry
-                    Placeholder="Webseite eingeben"
-                    Keyboard="Url"
-                    Text="{Binding Website}" />
+                <HorizontalStackLayout Spacing="3">
+                    <Label Text="{loc:LeadFieldLabel Website}" Style="{StaticResource FieldLabel}" />
+                    <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Website}" />
+                    <Label Text="{Binding FieldSourceLabels[Website]}" Style="{StaticResource FieldSourceTag}" />
+                </HorizontalStackLayout>
+                <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Website}">
+                    <Entry
+                        Placeholder="{loc:Tr Contact_WebsitePlaceholder}"
+                        Keyboard="Url"
+                        Text="{Binding Website}" />
+                </Border>
             </VerticalStackLayout>
+
+            <!--
+                Unter den Feldern und nicht darueber: Erst wer die Felder
+                durchgegangen ist, weiss, ob etwas fehlt.
+            -->
+            <Button
+                Text="{Binding BusinessCardBackActionText}"
+                IsVisible="{Binding ShowBusinessCardBackAction}"
+                Command="{Binding TakeBusinessCardBackPhotoCommand}"
+                BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                BorderWidth="1" />
 
         </VerticalStackLayout>
     </Border>
