@@ -178,6 +178,10 @@ public static partial class AppTexts
         ["Crop_Done"] = ("Foto zugeschnitten.", "Photo cropped."),
         ["Crop_FailedFormat"] = ("Zuschneiden fehlgeschlagen: {0}", "Cropping failed: {0}"),
         ["Crop_UsingOriginal"] = ("Originalfoto wird verwendet.", "Using the original photo."),
+        ["Crop_CardDetected"] = ("Kartenrand erkannt. Prüfe den Rahmen und passe ihn bei Bedarf an.", "Card edges detected. Check the frame and adjust it if needed."),
+        ["Crop_Rotate"] = ("Foto drehen ↻", "Rotate photo ↻"),
+        ["Crop_RotateHint"] = ("Dreht das Foto um 90 Grad im Uhrzeigersinn.", "Rotates the photo 90 degrees clockwise."),
+        ["Crop_RotateFailedFormat"] = ("Das Foto konnte nicht gedreht werden: {0}", "The photo could not be rotated: {0}"),
         ["Crop_Apply"] = ("Zuschneiden und analysieren", "Crop and analyse"),
         ["Crop_UseOriginal"] = ("Original analysieren", "Analyse the original"),
 
@@ -280,6 +284,14 @@ public static partial class AppTexts
         ["Analysis_EngineLocalRulesAfterAiError"] = (
             "Lokale Regeln (KI-Fehler)",
             "Local rules (AI error)"),
+        ["Analysis_EngineLocalRulesAfterCancel"] = (
+            "Lokale Regeln (KI abgebrochen)",
+            "Local rules (AI stopped)"),
+        ["Analysis_Cancel"] = ("Nicht warten", "Don't wait"),
+        ["Analysis_CancelHint"] = (
+            "Bricht das Sprachmodell ab. Die Felder füllen dann einfache Regeln – schneller, aber ungenauer.",
+            "Stops the language model. Simple rules fill the fields instead – faster, but less accurate."),
+        ["Analysis_Cancelling"] = ("Wird abgebrochen …", "Stopping …"),
         ["Analysis_EngineLocalRulesAfterTimeout"] = (
             "Lokale Regeln (KI zu langsam)",
             "Local rules (AI too slow)"),
@@ -381,6 +393,18 @@ public static partial class AppTexts
 
         ["Contact_Title"] = ("Kontaktdaten", "Contact details"),
         ["Contact_SalutationPlaceholder"] = ("Anrede wählen", "Select salutation"),
+        ["FieldSource_Manual"] = ("von Hand", "typed in"),
+        ["FieldSource_Code"] = ("aus Code", "from code"),
+        ["FieldSource_CardText"] = ("von der Karte gelesen", "read from card"),
+        ["FieldSource_BackText"] = ("von der Rückseite gelesen", "read from back"),
+        ["Conflict_Title"] = ("Abweichende Angaben", "Different details"),
+        ["Conflict_Hint"] = ("Die Erkennung hat andere Werte gefunden, als eingetragen sind. Tippe an, welcher bleiben soll. Bis dahin bleibt der eingetragene.", "Recognition found values that differ from the ones entered. Tap the one to keep. Until then, the entered value stays."),
+        ["Conflict_Current"] = ("Bisher", "Current"),
+        ["Conflict_IncomingFormat"] = ("Neu · {0}", "New · {0}"),
+        ["Conflict_KeepA11yFormat"] = ("{0}: bisherigen Wert {1} behalten", "{0}: keep current value {1}"),
+        ["Conflict_TakeA11yFormat"] = ("{0}: neuen Wert {1} übernehmen", "{0}: use new value {1}"),
+        ["Conflict_KeepAll"] = ("Alle behalten", "Keep all"),
+        ["Conflict_TakeAll"] = ("Alle neuen übernehmen", "Use all new"),
         ["Contact_SalutationSuggested"] = ("Aus dem Vornamen vorgeschlagen – bitte prüfen.", "Suggested from the first name – please check."),
         ["Contact_FirstNamePlaceholder"] = ("Vorname eingeben", "Enter first name"),
         ["Contact_LastNamePlaceholder"] = ("Nachname eingeben", "Enter last name"),

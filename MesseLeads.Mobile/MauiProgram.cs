@@ -121,7 +121,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<HeuristicBusinessCardService>();
 #if IOS
         builder.Services.AddSingleton<ILocalVisionService, AppleVisionService>();
+        builder.Services.AddSingleton<ICardBoundsDetector, AppleCardBoundsDetector>();
 #else
+        builder.Services.AddSingleton<ICardBoundsDetector, NoCardBoundsDetector>();
         builder.Services.AddSingleton<ILocalVisionService, LocalVisionService>();
 #endif
 #if ANDROID
@@ -138,6 +140,11 @@ public static class MauiProgram
         builder.Services.AddSingleton<IBiometricService, AppleBiometricService>();
 #else
         builder.Services.AddSingleton<IBiometricService, UnavailableBiometricService>();
+#endif
+#if IOS
+        builder.Services.AddSingleton<IBiometricVault, AppleBiometricVault>();
+#else
+        builder.Services.AddSingleton<IBiometricVault, UnavailableBiometricVault>();
 #endif
 
         builder.Services.AddSingleton<AuthSessionService>();

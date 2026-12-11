@@ -98,7 +98,15 @@ public partial class SelectableLookupItem : ObservableObject
         (ShowOptions && Options.Any(x => x.IsSelected)) ||
         (ShowSimpleSelection && IsSelected);
 
-    partial void OnIsSelectedChanged(bool value) => ClearRequiredErrorWhenFilled();
+    partial void OnIsSelectedChanged(bool value)
+    {
+        ClearRequiredErrorWhenFilled();
+        OnPropertyChanged(nameof(AccessibilityText));
+    }
+
+    /// <summary>Was ein Bildschirmleser zur Kachel vorliest: Name und ob sie gewaehlt ist.</summary>
+    public string AccessibilityText => LocalizationService.Current.Format(
+        IsSelected ? "A11y_SelectedFormat" : "A11y_NotSelectedFormat", DisplayLabel);
 
     partial void OnSelectedOptionChanged(string? value) => ClearRequiredErrorWhenFilled();
 

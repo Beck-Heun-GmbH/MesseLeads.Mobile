@@ -9,6 +9,16 @@
 		<integer>1</integer>
 		<integer>2</integer>
 	</array>
+	<!-- Deutsch und Englisch; die Abfragetexte stehen uebersetzt in
+	     Resources/de.lproj und Resources/en.lproj (InfoPlist.strings). Die
+	     Werte hier gelten fuer alle anderen Sprachen. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+		<string>en</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>FoxyLeads benötigt die Kamera, um Visitenkarten zu fotografieren und Kontakt-QR-Codes zu scannen.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

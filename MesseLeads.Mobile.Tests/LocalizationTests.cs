@@ -59,6 +59,21 @@ public sealed class LocalizationTests
         Assert.Equal(erwartetEnglisch, AppLanguage.For(code).IsEnglish);
     }
 
+    [Theory]
+    [InlineData("de-DE", false)]
+    [InlineData("de-AT", false)]
+    [InlineData("de_CH", false)]
+    [InlineData("de", false)]
+    [InlineData("en-US", true)]
+    [InlineData("fr-FR", true)]
+    [InlineData("pl", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    public void ForDevice_DeutschNurFuerDeutscheGeraete(string? tag, bool erwartetEnglisch)
+    {
+        Assert.Equal(erwartetEnglisch, AppLanguage.ForDevice(tag).IsEnglish);
+    }
+
     [Fact]
     public void Localize_NimmtDasGepflegteEnglischeFeld()
     {

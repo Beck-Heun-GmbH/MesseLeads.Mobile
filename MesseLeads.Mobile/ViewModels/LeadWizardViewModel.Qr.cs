@@ -39,7 +39,7 @@ public partial class LeadWizardViewModel
                 return;
             }
 
-            MergeContactFields(ContactFields.From(parsed), ContactMergeMode.Overwrite);
+            MergeContactFields(ContactFields.From(parsed), ContactMergeMode.Code, ContactFieldSource.Code);
 
             QrScanCompleted = true;
             QrStatusText = Texts.Get("Qr_TakenOver");

@@ -7,6 +7,14 @@ public static partial class AppTexts
     {
         ["App_Name"] = ("FoxyLeads", "FoxyLeads"),
         ["Common_Cancel"] = ("Abbrechen", "Cancel"),
+        // Nur fuer Bildschirmleser: Beschreibungen von Symbolen und Kacheln.
+        ["A11y_Back"] = ("Zurück", "Back"),
+        ["A11y_Home"] = ("Zur Startseite", "Go to home"),
+        ["A11y_Menu"] = ("Menü", "Menu"),
+        ["A11y_OpenSync"] = ("Öffnet die Übertragung.", "Opens the upload screen."),
+        ["A11y_DraftsFormat"] = ("{0} Entwürfe öffnen", "Open {0} drafts"),
+        ["A11y_SelectedFormat"] = ("{0}, ausgewählt", "{0}, selected"),
+        ["A11y_NotSelectedFormat"] = ("{0}, nicht ausgewählt", "{0}, not selected"),
         ["Common_Delete"] = ("Löschen", "Delete"),
         ["Common_Open"] = ("Öffnen", "Open"),
         ["Common_Refresh"] = ("Aktualisieren", "Refresh"),

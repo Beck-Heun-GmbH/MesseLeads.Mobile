@@ -75,7 +75,11 @@ public partial class HomeViewModel : BaseViewModel
     private int leadsAtTradeFair;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DraftsTileDescription))]
     private int openDrafts;
+
+    /// <summary>Was ein Bildschirmleser zur Kachel der Entwuerfe vorliest.</summary>
+    public string DraftsTileDescription => Texts.Format("A11y_DraftsFormat", OpenDrafts);
 
     [ObservableProperty]
     private bool showFailedUploads;

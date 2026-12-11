@@ -43,7 +43,10 @@ public sealed class QwenBusinessCardService
 
         var totalWatch = Stopwatch.StartNew();
         var modelWatch = Stopwatch.StartNew();
-        var model = await _modelService.EnsureInstalledFromAppPackageAsync(cancellationToken);
+        // Ohne Abbruch: Die Kopie schreibt direkt in die Zieldatei, und ein
+        // halb kopiertes Modell soll nicht liegen bleiben. Der Aufrufer wartet
+        // ohnehin nicht darauf, wenn er abbricht.
+        var model = await _modelService.EnsureInstalledFromAppPackageAsync(CancellationToken.None);
         modelWatch.Stop();
 
         if (!model.IsInstalled)

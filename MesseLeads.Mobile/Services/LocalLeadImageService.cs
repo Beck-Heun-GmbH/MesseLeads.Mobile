@@ -451,6 +451,67 @@ public sealed partial class LocalLeadImageService
 #endif
     }
 
+    /// <summary>
+    /// Dreht das Foto um eine Vierteldrehung im Uhrzeigersinn.
+    /// </summary>
+    /// <remarks>
+    /// Die gedrehte Fassung bekommt einen neuen Dateinamen. Unter dem alten
+    /// Pfad zeigte die Bildansicht weiter das ungedrehte Foto aus ihrem
+    /// Zwischenspeicher.
+    /// </remarks>
+    public async Task RotateClockwiseAsync(LocalLeadImage image)
+    {
+#if IOS || MACCATALYST || ANDROID
+        if (!File.Exists(image.LocalFilePath))
+        {
+            throw new FileNotFoundException(LocalizationService.Current.Get("Photo_FileNotFound"), image.LocalFilePath);
+        }
+
+        var sourcePath = image.LocalFilePath;
+        var directory = Path.GetDirectoryName(sourcePath) ?? _paths.DataDirectory;
+        var targetPath = Path.Combine(directory, $"{image.LeadLocalId:N}_{Guid.NewGuid():N}.jpg");
+
+        try
+        {
+            await Task.Run(() =>
+            {
+#if IOS || MACCATALYST
+                RotateWithUIKit(sourcePath, targetPath);
+#elif ANDROID
+                RotateWithAndroidBitmap(sourcePath, targetPath);
+#endif
+            });
+
+            image.LocalFilePath = targetPath;
+            image.SyncStatus = "Pending";
+
+            var db = await _databaseService.GetDatabaseAsync();
+            await db.UpdateAsync(image);
+        }
+        catch
+        {
+            if (File.Exists(targetPath))
+            {
+                File.Delete(targetPath);
+            }
+
+            throw;
+        }
+
+        try
+        {
+            File.Delete(sourcePath);
+        }
+        catch (IOException)
+        {
+            // Die alte Fassung haengt an keinem Datensatz mehr; bleibt sie
+            // liegen, kostet das nur Platz.
+        }
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
     public async Task OptimizeExistingImageForUploadAsync(LocalLeadImage image)
     {
 #if IOS || MACCATALYST || ANDROID
@@ -635,6 +696,35 @@ public sealed partial class LocalLeadImageService
         using var croppedImage = UIImage.FromImage(croppedCgImage, 1, UIImageOrientation.Up);
         using var resizedImage = ResizeForUpload(croppedImage);
         using var jpegData = resizedImage.AsJPEG((nfloat)UploadJpegQuality)
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
+
+        File.WriteAllBytes(targetPath, jpegData.ToArray());
+    }
+
+    private static void RotateWithUIKit(string sourcePath, string targetPath)
+    {
+        using var sourceImage = UIImage.FromFile(sourcePath)
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
+
+        var size = sourceImage.Size;
+        var targetSize = new CGSize(size.Height, size.Width);
+
+        var format = UIGraphicsImageRendererFormat.DefaultFormat;
+        format.Opaque = true;
+        format.Scale = sourceImage.CurrentScale;
+
+        using var renderer = new UIGraphicsImageRenderer(targetSize, format);
+        using var rotated = renderer.CreateImage(context =>
+        {
+            // UIKit zaehlt von oben links; ein positiver Winkel dreht dort im
+            // Uhrzeigersinn.
+            var cg = context.CGContext;
+            cg.TranslateCTM(targetSize.Width / 2, targetSize.Height / 2);
+            cg.RotateCTM((nfloat)(Math.PI / 2));
+            sourceImage.Draw(new CGRect(-size.Width / 2, -size.Height / 2, size.Width, size.Height));
+        });
+
+        using var jpegData = rotated.AsJPEG((nfloat)UploadJpegQuality)
             ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
 
         File.WriteAllBytes(targetPath, jpegData.ToArray());
@@ -836,6 +926,26 @@ public sealed partial class LocalLeadImageService
             ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_JpegUnavailable"));
 
         if (!croppedBitmap.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
+        {
+            throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
+        }
+    }
+
+    private static void RotateWithAndroidBitmap(string sourcePath, string targetPath)
+    {
+        using var sourceBitmap = AndroidBitmapFactory.DecodeFile(sourcePath)
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_DecodeFailed"));
+
+        using var matrix = new AndroidMatrix();
+        matrix.PostRotate(90);
+
+        using var rotated = AndroidBitmap.CreateBitmap(
+            sourceBitmap, 0, 0, sourceBitmap.Width, sourceBitmap.Height, matrix, true);
+        using var output = File.Create(targetPath);
+        var jpegFormat = AndroidBitmap.CompressFormat.Jpeg
+            ?? throw new InvalidOperationException(LocalizationService.Current.Get("Photo_JpegUnavailable"));
+
+        if (!rotated.Compress(jpegFormat, (int)(UploadJpegQuality * 100), output))
         {
             throw new InvalidOperationException(LocalizationService.Current.Get("Photo_CropSaveFailed"));
         }

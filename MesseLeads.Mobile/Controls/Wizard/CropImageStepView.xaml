@@ -17,6 +17,7 @@
             <VerticalStackLayout Spacing="16">
 
                 <Label
+                    SemanticProperties.HeadingLevel="Level1"
                     Text="{loc:Tr Crop_Title}"
                     FontSize="21"
                     FontAttributes="Bold"
@@ -37,6 +38,24 @@
                     HorizontalOptions="Start"
                     IsRunning="{Binding IsReadingBusinessCardBack}"
                     IsVisible="{Binding IsReadingBusinessCardBack}" />
+
+                <Button
+                    Text="{loc:Tr Analysis_Cancel}"
+                    SemanticProperties.Hint="{loc:Tr Analysis_CancelHint}"
+                    Command="{Binding CancelBusinessCardReadingCommand}"
+                    IsEnabled="{Binding IsBusinessCardReadingCancelling, Converter={StaticResource InvertedBoolConverter}}"
+                    IsVisible="{Binding IsReadingBusinessCardBack}"
+                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    BorderColor="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                    BorderWidth="1" />
+                <Label
+                    Text="{loc:Tr Analysis_CancelHint}"
+                    IsVisible="{Binding IsReadingBusinessCardBack}"
+                    FontSize="13"
+                    LineBreakMode="WordWrap"
+                    HorizontalTextAlignment="Start"
+                    TextColor="{AppThemeBinding Light=#7A8781, Dark=#A8B4AF}" />
 
                 <Border
                     Padding="0"
@@ -118,6 +137,13 @@
                     FontSize="13"
                     HorizontalTextAlignment="Center"
                     TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
+
+                <Button
+                    Text="{loc:Tr Crop_Rotate}"
+                    SemanticProperties.Hint="{loc:Tr Crop_RotateHint}"
+                    Command="{Binding RotateBusinessCardImageCommand}"
+                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
 
                 <!--
                     Beschriftung aus der ViewModel: Die Rueckseite wird nur

@@ -17,6 +17,7 @@
             <VerticalStackLayout Spacing="16">
 
                 <Label
+                    SemanticProperties.HeadingLevel="Level1"
                     Text="{loc:Tr Analysis_LocalTitle}"
                     FontSize="21"
                     FontAttributes="Bold" />

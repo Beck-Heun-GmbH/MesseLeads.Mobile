@@ -30,6 +30,8 @@ public partial class LeadWizardViewModel
             return false;
         }
 
+        using var reading = BeginBusinessCardReading();
+
         try
         {
             IsBusy = true;
@@ -64,7 +66,10 @@ public partial class LeadWizardViewModel
             OcrRawText = rawText;
             AiStatusText = Texts.Get("Analysis_TextRecognised");
 
-            var result = await _localAiService.ReadBusinessCardAsync(rawText);
+            var result = await _localAiService.ReadBusinessCardAsync(
+                rawText,
+                BusinessCardSide.Front,
+                reading.Token);
             result.OcrDurationMs = ocrWatch.ElapsedMilliseconds;
             ApplyAiDiagnostics(result);
 
@@ -98,10 +103,55 @@ public partial class LeadWizardViewModel
         }
         finally
         {
+            EndBusinessCardReading(reading);
             IsAnalyzingBusinessCard = false;
             IsBusy = false;
             UpdateStep();
         }
+    }
+
+    /// <summary>
+    /// Abbruch fuer das laufende Auslesen von Vorder- oder Rueckseite.
+    /// </summary>
+    private CancellationTokenSource? _readingCancellation;
+
+    private CancellationTokenSource BeginBusinessCardReading()
+    {
+        var source = new CancellationTokenSource();
+        _readingCancellation = source;
+        IsBusinessCardReadingCancelling = false;
+        return source;
+    }
+
+    private void EndBusinessCardReading(CancellationTokenSource source)
+    {
+        if (ReferenceEquals(_readingCancellation, source))
+        {
+            _readingCancellation = null;
+        }
+
+        IsBusinessCardReadingCancelling = false;
+    }
+
+    /// <summary>Wahr zwischen dem Tipp auf Abbrechen und dem Ende des Laufs.</summary>
+    [ObservableProperty]
+    private bool isBusinessCardReadingCancelling;
+
+    /// <summary>
+    /// Wartet nicht laenger auf das Sprachmodell. Die Felder fuellen dann die
+    /// lokalen Regeln; sie brauchen Millisekunden.
+    /// </summary>
+    [RelayCommand]
+    private void CancelBusinessCardReading()
+    {
+        if (_readingCancellation is not { IsCancellationRequested: false } source)
+        {
+            return;
+        }
+
+        IsBusinessCardReadingCancelling = true;
+        AiStatusText = Texts.Get("Analysis_Cancelling");
+        source.Cancel();
     }
 
     /// <summary>
@@ -120,11 +170,12 @@ public partial class LeadWizardViewModel
     ///
     /// Jetzt fuellt sie leere Felder und ersetzt nur, was eine fruehere
     /// Auswertung eingetragen hat und seitdem unveraendert ist. Was der
-    /// Benutzer selbst eingegeben oder geaendert hat, bleibt stehen.
+    /// Benutzer selbst eingegeben oder geaendert hat, bleibt stehen; weicht
+    /// das Ergebnis davon ab, darf der Benutzer waehlen.
     /// </remarks>
     private void ApplyAnalysisResult(BusinessCardAiResult result)
     {
-        MergeContactFields(ContactFields.From(result), ContactMergeMode.Analysis, _analysisValues);
+        MergeContactFields(ContactFields.From(result), ContactMergeMode.Analysis, ContactFieldSource.CardText, _analysisValues);
     }
 
     private async Task MoveAfterFailedAutomaticBusinessCardAnalysisAsync(bool shouldMove)

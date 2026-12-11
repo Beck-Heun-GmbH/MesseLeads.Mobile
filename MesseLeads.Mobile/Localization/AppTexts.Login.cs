@@ -93,6 +93,9 @@ public static partial class AppTexts
         ["Biometric_Unavailable"] = (
             "Die biometrische Prüfung steht gerade nicht zur Verfügung.",
             "Biometric verification is not available right now."),
+        ["Biometric_Invalidated"] = (
+            "Face ID oder Touch ID wurde auf diesem Gerät geändert. Bitte melde dich mit deinem Passwort an und schalte die Anmeldung ohne Passwort in den Einstellungen wieder ein.",
+            "Face ID or Touch ID has changed on this device. Please sign in with your password and turn passwordless sign-in back on in the settings."),
         ["Biometric_NotConfigured"] = (
             "Für dieses Gerät ist noch keine Anmeldung ohne Passwort eingerichtet. Das geht in den Einstellungen.",
             "Password-free sign-in is not set up on this device yet. You can do that in the settings."),

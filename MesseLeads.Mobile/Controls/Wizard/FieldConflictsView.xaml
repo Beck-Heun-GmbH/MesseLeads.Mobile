@@ -1,0 +1,122 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Abweichende Werte aus der Erkennung. Je Feld zwei Kacheln zum Antippen:
+    der eingetragene Wert und der neue. Bis der Benutzer waehlt, bleibt der
+    eingetragene stehen. BindingContext ist das Wizard-ViewModel.
+-->
+<ContentView
+    x:Class="MesseLeads.Mobile.Controls.Wizard.FieldConflictsView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    xmlns:wizard="clr-namespace:MesseLeads.Mobile.Controls.Wizard"
+    x:Name="Root">
+
+    <Border
+        Padding="14"
+        StrokeThickness="1"
+        Stroke="{AppThemeBinding Light=#E8C77A, Dark=#7A6430}"
+        BackgroundColor="{AppThemeBinding Light=#FFF8E6, Dark=#2A2516}"
+        StrokeShape="RoundRectangle 16">
+
+        <VerticalStackLayout Spacing="12">
+            <Label
+                Text="{loc:Tr Conflict_Title}"
+                FontSize="16"
+                FontAttributes="Bold"
+                SemanticProperties.HeadingLevel="Level2"
+                TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+            <Label
+                Text="{loc:Tr Conflict_Hint}"
+                FontSize="13"
+                LineBreakMode="WordWrap"
+                TextColor="{AppThemeBinding Light=#5D6B66, Dark=#A9B8B2}" />
+
+            <VerticalStackLayout
+                x:Name="ConflictList"
+                Spacing="14"
+                BindableLayout.ItemsSource="{Binding Source={x:Reference Root}, Path=ItemsSource}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding FieldLabel}" Style="{StaticResource FieldLabel}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Border
+                                    Padding="12,10"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                                    SemanticProperties.Description="{Binding KeepDescription}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type wizard:FieldConflictsView}}, Path=BindingContext.KeepCurrentValueCommand}"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label
+                                            Text="{loc:Tr Conflict_Current}"
+                                            FontSize="12"
+                                            TextColor="{AppThemeBinding Light=#5D6B66, Dark=#A9B8B2}" />
+                                        <Label
+                                            Text="{Binding Current}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            LineBreakMode="WordWrap"
+                                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border
+                                    Grid.Column="1"
+                                    Padding="12,10"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 14"
+                                    BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
+                                    SemanticProperties.Description="{Binding TakeDescription}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type wizard:FieldConflictsView}}, Path=BindingContext.TakeIncomingValueCommand}"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label
+                                            Text="{Binding IncomingCaption}"
+                                            FontSize="12"
+                                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+                                        <Label
+                                            Text="{Binding Incoming}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            LineBreakMode="WordWrap"
+                                            TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button
+                    Text="{loc:Tr Conflict_KeepAll}"
+                    MinimumHeightRequest="44"
+                    CornerRadius="14"
+                    BackgroundColor="Transparent"
+                    BorderWidth="1"
+                    BorderColor="{AppThemeBinding Light=#B9C5BF, Dark=#5A6A64}"
+                    TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
+                    Command="{Binding KeepAllCurrentValuesCommand}"
+                    CommandParameter="{Binding Source={x:Reference Root}, Path=Section}" />
+                <Button
+                    Grid.Column="1"
+                    Text="{loc:Tr Conflict_TakeAll}"
+                    MinimumHeightRequest="44"
+                    CornerRadius="14"
+                    BackgroundColor="#004D9D"
+                    TextColor="#FFFFFF"
+                    Command="{Binding TakeAllIncomingValuesCommand}"
+                    CommandParameter="{Binding Source={x:Reference Root}, Path=Section}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

@@ -23,6 +23,12 @@ ML_LLAMA_EXPORT int ml_llama_generate(
     unsigned char * output,
     int output_capacity);
 
+/* Ab API-Version 2: bricht einen laufenden ml_llama_generate ab, der dann
+   -15 liefert. Vor jedem Lauf mit ml_llama_reset_cancel zuruecksetzen. */
+ML_LLAMA_EXPORT void ml_llama_request_cancel(void);
+
+ML_LLAMA_EXPORT void ml_llama_reset_cancel(void);
+
 ML_LLAMA_EXPORT int ml_llama_get_last_error(
     unsigned char * output,
     int output_capacity);

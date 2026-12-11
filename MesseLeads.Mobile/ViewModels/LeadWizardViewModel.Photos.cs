@@ -258,10 +258,22 @@ public partial class LeadWizardViewModel
                 return 0;
             }
 
-            var result = await _localAiService.ReadBusinessCardAsync(rawText, BusinessCardSide.Back);
+            using var reading = BeginBusinessCardReading();
 
-            // Nur in leere Felder: Die Rueckseite ist die unsicherere Quelle.
-            return MergeContactFields(ContactFields.From(result), ContactMergeMode.FillEmpty);
+            try
+            {
+                var backResult = await _localAiService.ReadBusinessCardAsync(
+                    rawText,
+                    BusinessCardSide.Back,
+                    reading.Token);
+
+                // Nur in leere Felder: Die Rueckseite ist die unsicherere Quelle.
+                return MergeContactFields(ContactFields.From(backResult), ContactMergeMode.FillEmpty, ContactFieldSource.BackText);
+            }
+            finally
+            {
+                EndBusinessCardReading(reading);
+            }
         }
         catch (Exception)
         {
@@ -346,6 +358,7 @@ public partial class LeadWizardViewModel
         ResetCropSelection();
 
         await LoadCropImageAsync(image);
+        await ApplyDetectedCardBoundsAsync(image.LocalFilePath);
         ImageStatusText = Texts.Get(IsCapturingBusinessCardBack
             ? "Photo_BackTakenCropOptional"
             : "Photo_TakenCropOptional");
@@ -419,6 +432,81 @@ public partial class LeadWizardViewModel
 
         ResetCropSelection();
         await LoadCropImageAsync(image);
+        await ApplyDetectedCardBoundsAsync(image.LocalFilePath);
+    }
+
+    /// <summary>
+    /// Legt den Rahmen auf die erkannte Karte, wenn eine zu sehen ist.
+    /// </summary>
+    /// <remarks>
+    /// Der Benutzer sieht den Vorschlag und kann ihn verschieben wie bisher.
+    /// Ohne Treffer bleibt der gewohnte Rahmen; daran aendert sich nichts.
+    /// </remarks>
+    private async Task ApplyDetectedCardBoundsAsync(string? imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath) || CropImageAspectRatio <= 0d)
+        {
+            return;
+        }
+
+        var bounds = await _cardBoundsDetector.DetectAsync(imagePath);
+
+        // Waehrend der Erkennung kann der Benutzer schon weiter sein oder ein
+        // anderes Foto gewaehlt haben.
+        if (bounds is not { } found ||
+            !string.Equals(CropImagePath, imagePath, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        CropLeft = found.Left;
+        CropTop = found.Top;
+        CropRight = found.Right;
+        CropBottom = found.Bottom;
+        UpdateCropSelectionText();
+        CropStatusText = Texts.Get("Crop_CardDetected");
+    }
+
+    /// <summary>
+    /// Dreht das Foto um eine Vierteldrehung, fuer Karten, die quer zum
+    /// Telefon fotografiert wurden. Die Texterkennung liest nur aufrechte
+    /// Zeilen zuverlaessig.
+    /// </summary>
+    [RelayCommand]
+    private async Task RotateBusinessCardImageAsync()
+    {
+        if (Lead is null || IsBusy || IsReadingBusinessCardBack)
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+
+            var image = await _imageService.GetLatestBusinessCardImageAsync(Lead.LocalId, _captureImageType);
+            if (image is null)
+            {
+                CropStatusText = Texts.Get("Analysis_NoPhoto");
+                return;
+            }
+
+            await _imageService.RotateClockwiseAsync(image);
+            await LoadImagesAsync(updateStatusText: false);
+
+            ResetCropSelection();
+            await LoadCropImageAsync(image);
+            await ApplyDetectedCardBoundsAsync(image.LocalFilePath);
+        }
+        catch (Exception ex)
+        {
+            CropStatusText = Texts.Format("Crop_RotateFailedFormat", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            UpdateStep();
+        }
     }
 
     /// <summary>
@@ -483,7 +571,7 @@ public partial class LeadWizardViewModel
     private async Task<string> TakeOverBackCardDataAsync()
     {
         var fromCode = _backCardContact is { } contact
-            ? MergeContactFields(ContactFields.From(contact), ContactMergeMode.FillEmpty)
+            ? MergeContactFields(ContactFields.From(contact), ContactMergeMode.FillEmpty, ContactFieldSource.Code)
             : 0;
 
         var fromText = 0;

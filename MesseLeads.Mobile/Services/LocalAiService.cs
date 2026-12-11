@@ -45,26 +45,34 @@ public sealed class LocalAiService : ILocalAiService
 
         if (_qwenService.IsRuntimeAvailable)
         {
+            // Eigene Quelle fuer den Abbruch des Modells: Bei Zeitueberschreitung
+            // und bei Abbruch durch den Benutzer soll es aufhoeren zu rechnen,
+            // statt im Hintergrund weiter Akku zu kosten. Nicht entsorgt, weil
+            // der verworfene Lauf ihr Token noch halten kann.
+            var abort = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
             try
             {
                 return await _qwenService
-                    .ReadBusinessCardAsync(ocrText, side, cancellationToken)
+                    .ReadBusinessCardAsync(ocrText, side, abort.Token)
                     .WaitAsync(_options.AnalysisTimeout, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
             }
             catch (Exception ex)
             {
+                abort.Cancel();
+
+                // Abbruch heisst hier: nicht laenger auf das Modell warten. Die
+                // lokalen Regeln brauchen Millisekunden und liefern trotzdem
+                // ein Ergebnis, mit dem der Benutzer weiterarbeiten kann.
+                var cancelled = cancellationToken.IsCancellationRequested;
                 var fallback = _fallbackService.Read(ocrText);
-                var modelState = await _modelService.GetStateAsync(cancellationToken);
+                var modelState = await _modelService.GetStateAsync(CancellationToken.None);
                 totalWatch.Stop();
 
                 fallback.Engine = LocalizationService.Current.Get(
-                    ex is TimeoutException
-                        ? "Analysis_EngineLocalRulesAfterTimeout"
-                        : "Analysis_EngineLocalRulesAfterAiError");
+                    cancelled ? "Analysis_EngineLocalRulesAfterCancel"
+                    : ex is TimeoutException ? "Analysis_EngineLocalRulesAfterTimeout"
+                    : "Analysis_EngineLocalRulesAfterAiError");
                 fallback.NativeRuntimeAvailable = true;
                 fallback.UsedFallback = true;
                 fallback.ModelStatus = modelState.StatusText;

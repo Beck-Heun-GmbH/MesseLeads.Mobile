@@ -17,6 +17,7 @@
 
         <VerticalStackLayout Spacing="16">
             <Label
+                SemanticProperties.HeadingLevel="Level1"
                 Text="{loc:Tr Qr_ScanTitle}"
                 FontSize="21"
                 FontAttributes="Bold"
@@ -88,7 +89,7 @@
                         BarcodesDetected="OnBarcodesDetected" />
 
                     <!-- Tippen stellt scharf; Autofokus trifft bei Ausweisen hinter Folie oft daneben. -->
-                    <Grid BackgroundColor="#00000000">
+                    <Grid BackgroundColor="#00000000" AutomationProperties.IsInAccessibleTree="False">
                         <Grid.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnPreviewTapped" />
                         </Grid.GestureRecognizers>

@@ -44,6 +44,9 @@
     <Compile Include="..\MesseLeads.Mobile\Models\LocalLookupGroup.cs" Link="Models\LocalLookupGroup.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LocalSyncHistory.cs" Link="Models\LocalSyncHistory.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\ContactFieldMerger.cs" Link="Models\ContactFieldMerger.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\ContactFieldSource.cs" Link="Models\ContactFieldSource.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\ContactValueComparer.cs" Link="Models\ContactValueComparer.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\CropBounds.cs" Link="Models\CropBounds.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\BusinessCardAiResult.cs" Link="Models\BusinessCardAiResult.cs" />
     <Compile Include="..\MesseLeads.Mobile\Models\LocalLeadImage.cs" Link="Models\LocalLeadImage.cs" />
     <!-- Die Texttabellen haengen an keiner MAUI-API; nur der Lokalisierungsdienst tut das. -->
@@ -78,6 +81,7 @@
     <Compile Include="..\MesseLeads.Mobile\Services\OfflineLoginService.cs" Link="Services\OfflineLoginService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\DeviceTokenStore.cs" Link="Services\DeviceTokenStore.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\IBiometricService.cs" Link="Services\IBiometricService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\IBiometricVault.cs" Link="Services\IBiometricVault.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\DeviceAccess\PlatformAbstractions.cs" Link="Services\DeviceAccess\PlatformAbstractions.cs" />
     <Compile Include="..\MesseLeads.Mobile\Localization\LocalizationService.cs" Link="Localization\LocalizationService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\SessionRejection.cs" Link="Services\SessionRejection.cs" />

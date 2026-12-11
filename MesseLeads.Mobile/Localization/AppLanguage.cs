@@ -33,6 +33,25 @@ public sealed class AppLanguage
     public static AppLanguage For(string? code) =>
         string.Equals(code, "en", StringComparison.OrdinalIgnoreCase) ? English : German;
 
+    /// <summary>
+    /// Startsprache aus der Geraetesprache, solange niemand selbst gewaehlt
+    /// hat: Deutsch fuer ein deutschsprachiges Geraet, sonst Englisch - fuer
+    /// Kollegen mit franzoesischem oder polnischem Telefon ist Englisch die
+    /// naehere der beiden. Ohne Angabe bleibt es bei Deutsch.
+    /// </summary>
+    /// <param name="languageTag">Etwa "de-AT", "en-US" oder "fr".</param>
+    public static AppLanguage ForDevice(string? languageTag)
+    {
+        if (string.IsNullOrWhiteSpace(languageTag))
+        {
+            return German;
+        }
+
+        var primary = languageTag.Split('-', '_')[0];
+
+        return string.Equals(primary, "de", StringComparison.OrdinalIgnoreCase) ? German : English;
+    }
+
     public string Choose(string german, string english) => IsEnglish ? english : german;
 
     /// <summary>

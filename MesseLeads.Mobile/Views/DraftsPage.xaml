@@ -137,7 +137,7 @@
                                 </Border>
 
                                 <VerticalStackLayout Grid.Column="1" Spacing="6">
-                                    <Label Text="{Binding Title}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                                    <Label SemanticProperties.HeadingLevel="Level1" Text="{Binding Title}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                                     <Label Text="{Binding Subtitle}" FontSize="14" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
 
                                     <Border
@@ -199,7 +199,7 @@
 
                                     <Button
                                         Text="{loc:Tr Common_Retry}"
-                                        HeightRequest="44"
+                                        MinimumHeightRequest="44"
                                         HorizontalOptions="Start"
                                         IsVisible="{Binding CanRetry}"
                                         Command="{Binding Source={x:Reference Page}, Path=BindingContext.RetryCommand}"
@@ -221,12 +221,12 @@
 
                                 <HorizontalStackLayout Grid.Column="1" Spacing="8">
                                     <Button Text="{loc:Tr Common_Open}"
-                                            HeightRequest="46"
+                                            MinimumHeightRequest="46"
                                             Command="{Binding Source={x:Reference Page}, Path=BindingContext.OpenCommand}"
                                             CommandParameter="{Binding .}" />
 
                                     <Button Text="{loc:Tr Common_Delete}"
-                                            HeightRequest="46"
+                                            MinimumHeightRequest="46"
                                             BackgroundColor="#CD1719"
                                             TextColor="White"
                                             Command="{Binding Source={x:Reference Page}, Path=BindingContext.DeleteCommand}"

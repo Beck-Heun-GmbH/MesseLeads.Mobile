@@ -17,39 +17,78 @@ public sealed class ContactFieldMergerTests
         Country = "Deutschland"
     };
 
-    // ---- QR-Code: jeder gefundene Wert ersetzt ----
+    // ---- QR-Code: fuellt Leeres, fragt bei Abweichungen ----
 
     [Fact]
-    public void Overwrite_ErsetztGefundeneWerte_BehaeltDenRest()
+    public void Code_FuelltLeereFelder_UndMeldetAbweichungenAlsKonflikt()
     {
         var incoming = new ContactFields { Company = "Neue AG", Phone = "+49 30 123456" };
 
-        var result = ContactFieldMerger.Merge(Filled, incoming, ContactMergeMode.Overwrite);
+        var result = ContactFieldMerger.Merge(Filled, incoming, ContactMergeMode.Code, incomingSource: ContactFieldSource.Code);
 
-        Assert.Equal("Neue AG", result.Fields.Company);
+        Assert.Equal("Beispiel GmbH", result.Fields.Company);
         Assert.Equal("+49 30 123456", result.Fields.Phone);
-        Assert.Equal("Vorname", result.Fields.FirstName);
-        Assert.Equal("kontakt@example.com", result.Fields.Email);
-        Assert.Equal(2, result.Changed);
+        Assert.Equal(1, result.Changed);
+        Assert.Equal(["Phone"], result.Taken);
+
+        var conflict = Assert.Single(result.Conflicts);
+        Assert.Equal(new ContactFieldConflict("Company", "Beispiel GmbH", "Neue AG", ContactFieldSource.Code), conflict);
     }
 
     [Fact]
-    public void Overwrite_LeererWert_UeberschreibtNichts()
+    public void Code_LeererWert_UeberschreibtNichts_UndMeldetNichts()
     {
         var incoming = new ContactFields { FirstName = "  ", Email = "" };
 
-        var result = ContactFieldMerger.Merge(Filled, incoming, ContactMergeMode.Overwrite);
+        var result = ContactFieldMerger.Merge(Filled, incoming, ContactMergeMode.Code);
 
         Assert.Equal(Filled, result.Fields);
         Assert.Equal(0, result.Changed);
+        Assert.Empty(result.Conflicts);
     }
 
     [Fact]
-    public void Overwrite_ErsetztAuchDasVorbelegteLand()
+    public void Code_ErsetztDasVorbelegteLand_OhneZuFragen()
     {
-        var result = ContactFieldMerger.Merge(Filled, new ContactFields { Country = "Österreich" }, ContactMergeMode.Overwrite);
+        var result = ContactFieldMerger.Merge(
+            Filled,
+            new ContactFields { Country = "Österreich" },
+            ContactMergeMode.Code,
+            placeholders: new HashSet<string> { "Country" });
 
         Assert.Equal("Österreich", result.Fields.Country);
+        Assert.Empty(result.Conflicts);
+    }
+
+    [Fact]
+    public void Code_GewaehltesLand_WirdNichtStillErsetzt()
+    {
+        var result = ContactFieldMerger.Merge(Filled, new ContactFields { Country = "Österreich" }, ContactMergeMode.Code);
+
+        Assert.Equal("Deutschland", result.Fields.Country);
+        Assert.Equal("Country", Assert.Single(result.Conflicts).Field);
+    }
+
+    [Fact]
+    public void Code_GleicherWertAndersGeschrieben_IstKeinKonflikt()
+    {
+        var current = Filled with { Phone = "0211 1234567", Email = "Kontakt@Example.com", Website = "https://www.example.com/" };
+        var incoming = new ContactFields { Phone = "+49 211 1234567", Email = "kontakt@example.com", Website = "example.com" };
+
+        var result = ContactFieldMerger.Merge(current, incoming, ContactMergeMode.Code);
+
+        Assert.Empty(result.Conflicts);
+        Assert.Equal("0211 1234567", result.Fields.Phone);
+    }
+
+    [Fact]
+    public void Code_ZweiterScan_SelberWert_IstUebernommenOhneAenderung()
+    {
+        var result = ContactFieldMerger.Merge(Filled, new ContactFields { FirstName = "Vorname" }, ContactMergeMode.Code);
+
+        Assert.Equal(["FirstName"], result.Taken);
+        Assert.Equal(0, result.Changed);
+        Assert.Empty(result.Conflicts);
     }
 
     // ---- Rueckseite: nur leere Felder ----
@@ -128,7 +167,94 @@ public sealed class ContactFieldMergerTests
             edited, new ContactFields { Company = "Beispiel GmbH" }, ContactMergeMode.Analysis, memory);
 
         Assert.Equal("Beispiel GmbH & Co. KG", second.Fields.Company);
+        Assert.Equal("Beispiel GmbH", Assert.Single(second.Conflicts).Incoming);
     }
+
+    [Fact]
+    public void Analysis_ErgebnisGleichDemErstenLauf_ErsetztUndMeldetNichts()
+    {
+        var memory = new Dictionary<string, string>();
+        var first = ContactFieldMerger.Merge(
+            new ContactFields(), new ContactFields { Company = "Beispiel GmbH" }, ContactMergeMode.Analysis, memory);
+
+        var second = ContactFieldMerger.Merge(
+            first.Fields, new ContactFields { Company = "Beispiel GmbH" }, ContactMergeMode.Analysis, memory);
+
+        Assert.Empty(second.Conflicts);
+        Assert.Equal(0, second.Changed);
+    }
+
+    [Fact]
+    public void Analysis_VorbelegtesLand_BleibtWieBisher_OhneKonflikt()
+    {
+        var memory = new Dictionary<string, string>();
+
+        var result = ContactFieldMerger.Merge(
+            new ContactFields { Country = "Deutschland" },
+            new ContactFields { Country = "Germany" },
+            ContactMergeMode.Analysis,
+            memory,
+            new HashSet<string> { "Country" });
+
+        Assert.Equal("Deutschland", result.Fields.Country);
+        Assert.Empty(result.Conflicts);
+    }
+
+    [Fact]
+    public void FillEmpty_MeldetNieEinenKonflikt()
+    {
+        var result = ContactFieldMerger.Merge(Filled, new ContactFields { FirstName = "Anders" }, ContactMergeMode.FillEmpty);
+
+        Assert.Empty(result.Conflicts);
+    }
+
+    // ---- Vergleich und Herkunft ----
+
+    [Theory]
+    [InlineData("Phone", "+49 211 1234567", "0211 1234567", true)]
+    [InlineData("Phone", "0049 211 1234567", "0211-123 45 67", true)]
+    [InlineData("Phone", "0211 1234567", "0211 7654321", false)]
+    [InlineData("Mobile", "123", "0123", false)]
+    [InlineData("Website", "http://example.com", "www.example.com/", true)]
+    [InlineData("Website", "example.com", "example.org", false)]
+    [InlineData("Company", "Beispiel  GmbH", " beispiel gmbh", true)]
+    [InlineData("Company", "Beispiel GmbH", "Beispiel AG", false)]
+    public void Vergleich_ErkenntGleicheWerte(string field, string left, string right, bool expected) =>
+        Assert.Equal(expected, ContactValueComparer.AreEquivalent(field, left, right));
+
+    [Fact]
+    public void Herkunft_HinUndZurueck()
+    {
+        var sources = ContactFieldSources.Empty
+            .With("FirstName", ContactFieldSource.Code)
+            .With("Email", ContactFieldSource.CardText)
+            .With("City", ContactFieldSource.Manual);
+
+        var copy = ContactFieldSources.Parse(sources.Serialize());
+
+        Assert.Equal(ContactFieldSource.Code, copy.Get("FirstName"));
+        Assert.Equal(ContactFieldSource.CardText, copy.Get("Email"));
+        Assert.Equal(ContactFieldSource.Manual, copy.Get("City"));
+        Assert.Equal(ContactFieldSource.None, copy.Get("Phone"));
+        Assert.True(copy.HasRecognizedField);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("kein json")]
+    [InlineData("{\"Unbekannt\":\"Code\",\"Email\":\"Quatsch\"}")]
+    public void Herkunft_Unlesbar_GiltAlsUnbekannt(string? json)
+    {
+        var sources = ContactFieldSources.Parse(json);
+
+        Assert.Equal(ContactFieldSource.None, sources.Get("Email"));
+        Assert.False(sources.HasRecognizedField);
+    }
+
+    [Fact]
+    public void Herkunft_NurVonHand_ZaehltNichtAlsErkannt() =>
+        Assert.False(ContactFieldSources.Empty.With("FirstName", ContactFieldSource.Manual).HasRecognizedField);
 
     [Fact]
     public void Analysis_BewusstGewaehltesLand_BleibtStehen()

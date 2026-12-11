@@ -19,6 +19,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     private readonly LeadSyncService _leadSyncService;
     private readonly VCardParserService _vCardParserService;
     private readonly IBarcodeImageService _barcodeImageService;
+    private readonly ICardBoundsDetector _cardBoundsDetector;
     private readonly LocalAiDiagnosticsService _aiDiagnosticsService;
     private readonly AuthSessionService _authSessionService;
 
@@ -121,6 +122,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         base.OnPropertyChanged(e);
         UpdateFieldChecks(e.PropertyName);
+        TrackManualFieldEdit(e.PropertyName);
 
         if (e.PropertyName == nameof(HighlightedFields))
         {
@@ -494,8 +496,10 @@ public partial class LeadWizardViewModel : BaseViewModel
         VCardParserService vCardParserService,
         IBarcodeImageService barcodeImageService,
         LocalAiDiagnosticsService aiDiagnosticsService,
-        AuthSessionService authSessionService)
+        AuthSessionService authSessionService,
+        ICardBoundsDetector cardBoundsDetector)
     {
+        _cardBoundsDetector = cardBoundsDetector;
         _navigationService = navigationService;
         _localLeadService = localLeadService;
         _lookupSyncService = lookupSyncService;
@@ -816,6 +820,7 @@ public partial class LeadWizardViewModel : BaseViewModel
     {
         lead.Gender = Salutation;
         ReadContactFields().ApplyTo(lead);
+        lead.FieldSourcesJson = _fieldSources.Serialize();
 
         lead.VisitDay = VisitDay;
         lead.WantsNewsletter = WantsNewsletter;
@@ -1087,6 +1092,7 @@ public partial class LeadWizardViewModel : BaseViewModel
 
         try
         {
+            LoadFieldSources(Lead);
             WriteContactFields(string.IsNullOrWhiteSpace(stored.Country)
                 ? stored with { Country = DefaultCountry }
                 : stored);

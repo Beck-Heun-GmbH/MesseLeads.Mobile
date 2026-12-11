@@ -41,7 +41,7 @@
 
                 <VerticalStackLayout Spacing="16">
 
-                    <Border Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
+                    <Border SemanticProperties.Description="{loc:Tr Start_PhotoTitle}" SemanticProperties.Hint="{loc:Tr Start_PhotoHint}" Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding StartWithPhotoCommand}" />
                         </Border.GestureRecognizers>
@@ -56,7 +56,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
+                    <Border SemanticProperties.Description="{loc:Tr Start_GalleryTitle}" SemanticProperties.Hint="{loc:Tr Start_GalleryHint}" Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding StartWithGalleryCommand}" />
                         </Border.GestureRecognizers>
@@ -71,7 +71,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
+                    <Border SemanticProperties.Description="{loc:Tr Start_QrTitle}" SemanticProperties.Hint="{loc:Tr Start_QrHint}" Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding StartWithQrCommand}" />
                         </Border.GestureRecognizers>
@@ -86,7 +86,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
+                    <Border SemanticProperties.Description="{loc:Tr Start_ManualTitle}" SemanticProperties.Hint="{loc:Tr Start_ManualHint}" Padding="18" MinimumHeightRequest="132" StrokeThickness="1" Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}" StrokeShape="RoundRectangle 24">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding StartManualCommand}" />
                         </Border.GestureRecognizers>

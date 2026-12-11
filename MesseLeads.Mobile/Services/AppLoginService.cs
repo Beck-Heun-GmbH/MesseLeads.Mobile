@@ -153,18 +153,23 @@ public sealed class AppLoginService
         // Passwort anlegt. Damit liess sich die App per Fingerabdruck oder
         // Gesicht oeffnen, obwohl die biometrische Anmeldung nie eingeschaltet
         // oder ihr Token abgelaufen war.
-        var deviceToken = await _deviceTokenStore.GetTokenAsync();
-
-        if (deviceToken is null)
+        if (!await _deviceTokenStore.HasTokenAsync())
         {
             return new LoginAttempt(
                 LoginOutcome.NotConfigured,
                 Texts.Get("Biometric_NotConfigured"));
         }
 
-        if (!await _biometricService.AuthenticateAsync(
-                Texts.Get("Biometric_Reason"),
-                cancellationToken))
+        var unlock = await UnlockDeviceTokenAsync(Texts.Get("Biometric_Reason"), cancellationToken);
+
+        if (unlock.Status == VaultReadStatus.Invalidated)
+        {
+            return new LoginAttempt(
+                LoginOutcome.NotConfigured,
+                Texts.Get("Biometric_Invalidated"));
+        }
+
+        if (unlock.Status != VaultReadStatus.Success || unlock.Secret is not { } deviceToken)
         {
             return new LoginAttempt(LoginOutcome.BiometricFailed);
         }
@@ -211,6 +216,39 @@ public sealed class AppLoginService
                 LoginOutcome.OfflineUnavailable,
                 Texts.Get("Login_OfflineUnavailable"))
         };
+    }
+
+    /// <summary>
+    /// Holt das Geraete-Token hinter der Biometrie hervor.
+    /// </summary>
+    /// <remarks>
+    /// Liegt es geschuetzt, ist die Abfrage des Schluesselbunds selbst die
+    /// Biometrie-Pruefung. Ein Token aus einer frueheren Version liegt noch
+    /// ungeschuetzt: Dann pruefen wie bisher und es danach in den
+    /// geschuetzten Speicher legen.
+    /// </remarks>
+    private async Task<VaultReadResult> UnlockDeviceTokenAsync(
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        if (await _deviceTokenStore.IsProtectedAsync())
+        {
+            return await _deviceTokenStore.UnlockAsync(reason, cancellationToken);
+        }
+
+        if (await _deviceTokenStore.GetTokenAsync() is not { } plainToken)
+        {
+            return new VaultReadResult(VaultReadStatus.Invalidated);
+        }
+
+        if (!await _biometricService.AuthenticateAsync(reason, cancellationToken))
+        {
+            return new VaultReadResult(VaultReadStatus.Cancelled);
+        }
+
+        await _deviceTokenStore.ProtectAsync(plainToken);
+
+        return new VaultReadResult(VaultReadStatus.Success, plainToken);
     }
 
     /// <summary>

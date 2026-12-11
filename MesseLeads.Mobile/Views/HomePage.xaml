@@ -243,7 +243,8 @@
                         StrokeThickness="1"
                         Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
-                        StrokeShape="RoundRectangle 16">
+                        StrokeShape="RoundRectangle 16"
+                        SemanticProperties.Description="{Binding DraftsTileDescription}">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding DraftsCommand}" />
                         </Border.GestureRecognizers>
@@ -319,7 +320,9 @@
                     StrokeThickness="1"
                     Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                     BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C2522}"
-                    StrokeShape="RoundRectangle 20">
+                    StrokeShape="RoundRectangle 20"
+                    SemanticProperties.Description="{Binding SyncStatusText}"
+                    SemanticProperties.Hint="{loc:Tr A11y_OpenSync}">
 
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer
@@ -426,6 +429,7 @@
                 <!-- Hauptaktionen -->
                 <VerticalStackLayout Spacing="8">
                     <Label
+                        SemanticProperties.HeadingLevel="Level1"
                         Text="{loc:Tr Home_HowToCapture}"
                         FontSize="{OnIdiom Phone=22, Tablet=28, Desktop=28}"
                         FontAttributes="Bold"
@@ -445,6 +449,8 @@
 
                     <!-- Foto -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_PhotoTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_PhotoHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -490,6 +496,8 @@
 
                     <!-- Galerie -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_GalleryTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_GalleryHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -535,6 +543,8 @@
 
                     <!-- QR -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_QrTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_QrHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"
@@ -582,6 +592,8 @@
 
                     <!-- Manuell -->
                     <Border
+                        SemanticProperties.Description="{loc:Tr Start_ManualTitle}"
+                        SemanticProperties.Hint="{loc:Tr Start_ManualHint}"
                         Padding="18"
                         Margin="0,0,0,16"
                         MinimumHeightRequest="132"

@@ -35,7 +35,8 @@ public sealed class ServiceTestBed : IDisposable
 
         AuthClient = new MobileAuthClient(client, Session, SecureStore, new FakeAppEnvironment());
         OfflineLogins = new OfflineLoginService(SecureStore);
-        DeviceTokens = new DeviceTokenStore(SecureStore);
+        Vault = new FakeBiometricVault(Biometrics);
+        DeviceTokens = new DeviceTokenStore(SecureStore, Vault);
         Login = new AppLoginService(AuthClient, Session, OfflineLogins, DeviceTokens, Biometrics);
 
         // Ohne eigene Pflichtfelder: Der Server verlangt nichts zusaetzlich.
@@ -47,6 +48,8 @@ public sealed class ServiceTestBed : IDisposable
     public FakePreferenceStore Preferences { get; } = new();
     public FakeNetworkState Network { get; } = new();
     public FakeBiometricService Biometrics { get; } = new();
+
+    public FakeBiometricVault Vault { get; }
 
     public LocalDatabaseService Database { get; }
     public AuthSessionService Session { get; }

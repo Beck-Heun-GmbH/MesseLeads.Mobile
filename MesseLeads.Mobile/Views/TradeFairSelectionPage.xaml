@@ -59,6 +59,7 @@
                     <VerticalStackLayout Spacing="18">
                         <VerticalStackLayout Spacing="6">
                             <Label
+                                SemanticProperties.HeadingLevel="Level1"
                                 Text="{loc:Tr TradeFair_Select}"
                                 FontSize="{OnIdiom Phone=32, Tablet=40, Desktop=40}"
                                 FontAttributes="Bold"

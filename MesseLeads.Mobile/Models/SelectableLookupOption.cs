@@ -25,4 +25,10 @@ public partial class SelectableLookupOption : ObservableObject
 
     [ObservableProperty]
     private bool isSelected;
+
+    /// <summary>Was ein Bildschirmleser vorliest: der Wert und ob er gewaehlt ist.</summary>
+    public string AccessibilityText => LocalizationService.Current.Format(
+        IsSelected ? "A11y_SelectedFormat" : "A11y_NotSelectedFormat", DisplayValue);
+
+    partial void OnIsSelectedChanged(bool value) => OnPropertyChanged(nameof(AccessibilityText));
 }

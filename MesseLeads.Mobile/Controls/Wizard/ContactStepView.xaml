@@ -3,7 +3,8 @@
     x:Class="MesseLeads.Mobile.Controls.Wizard.ContactStepView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization">
+    xmlns:loc="clr-namespace:MesseLeads.Mobile.Localization"
+    xmlns:wizard="clr-namespace:MesseLeads.Mobile.Controls.Wizard">
 
     <Border
         Padding="20"
@@ -15,6 +16,7 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
+                SemanticProperties.HeadingLevel="Level1"
                 Text="{loc:Tr Contact_Title}"
                 FontSize="21"
                 FontAttributes="Bold"
@@ -39,6 +41,11 @@
                     LineBreakMode="WordWrap"
                     TextColor="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
             </Border>
+
+            <wizard:FieldConflictsView
+                ItemsSource="{Binding ContactConflicts}"
+                Section="Contact"
+                IsVisible="{Binding HasContactConflicts}" />
 
             <VerticalStackLayout Spacing="6">
                 <HorizontalStackLayout Spacing="3">
@@ -65,7 +72,7 @@
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                         <Button
                             Text="{Binding SalutationMale}"
-                            HeightRequest="46"
+                            MinimumHeightRequest="46"
                             CornerRadius="14"
                             BackgroundColor="{Binding IsSalutationMale, Converter={StaticResource SelectionBackgroundConverter}}"
                             TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
@@ -74,7 +81,7 @@
                         <Button
                             Grid.Column="1"
                             Text="{Binding SalutationFemale}"
-                            HeightRequest="46"
+                            MinimumHeightRequest="46"
                             CornerRadius="14"
                             BackgroundColor="{Binding IsSalutationFemale, Converter={StaticResource SelectionBackgroundConverter}}"
                             TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
@@ -83,7 +90,7 @@
                         <Button
                             Grid.Column="2"
                             Text="{Binding SalutationDiverse}"
-                            HeightRequest="46"
+                            MinimumHeightRequest="46"
                             CornerRadius="14"
                             BackgroundColor="{Binding IsSalutationDiverse, Converter={StaticResource SelectionBackgroundConverter}}"
                             TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
@@ -102,6 +109,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel FirstName}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired FirstName}" />
+                    <Label Text="{Binding FieldSourceLabels[FirstName]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke FirstName}">
                     <Entry
@@ -114,6 +122,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel LastName}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired LastName}" />
+                    <Label Text="{Binding FieldSourceLabels[LastName]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke LastName}">
                     <Entry
@@ -126,6 +135,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Company}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Company}" />
+                    <Label Text="{Binding FieldSourceLabels[Company]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Company}">
                     <Entry
@@ -138,6 +148,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel JobTitle}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired JobTitle}" />
+                    <Label Text="{Binding FieldSourceLabels[JobTitle]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke JobTitle}">
                     <Entry
@@ -150,6 +161,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Email}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Email}" />
+                    <Label Text="{Binding FieldSourceLabels[Email]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Email}">
                     <Entry
@@ -206,6 +218,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Phone}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Phone}" />
+                    <Label Text="{Binding FieldSourceLabels[Phone]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Phone}">
                     <Entry
@@ -227,6 +240,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Mobile}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Mobile}" />
+                    <Label Text="{Binding FieldSourceLabels[Mobile]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Mobile}">
                     <Entry
@@ -248,6 +262,7 @@
                 <HorizontalStackLayout Spacing="3">
                     <Label Text="{loc:LeadFieldLabel Website}" Style="{StaticResource FieldLabel}" />
                     <Label Text="*" Style="{StaticResource FieldRequiredMark}" IsVisible="{loc:LeadFieldRequired Website}" />
+                    <Label Text="{Binding FieldSourceLabels[Website]}" Style="{StaticResource FieldSourceTag}" />
                 </HorizontalStackLayout>
                 <Border Style="{StaticResource FieldBox}" Stroke="{loc:LeadFieldStroke Website}">
                     <Entry

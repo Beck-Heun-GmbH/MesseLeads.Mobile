@@ -29,7 +29,7 @@
                     </Border>
 
                     <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
-                        <Label Text="{loc:Tr Sync_PendingUploads}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
+                        <Label SemanticProperties.HeadingLevel="Level1" Text="{loc:Tr Sync_PendingUploads}" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}" />
                         <Label Text="{Binding PendingText}" FontSize="15" TextColor="{AppThemeBinding Light=#69756E, Dark=#B9C5BF}" />
                     </VerticalStackLayout>
                 </Grid>
@@ -93,6 +93,7 @@
             <VerticalStackLayout Spacing="10" IsVisible="{Binding HasErrors}">
 
                 <Label
+                    SemanticProperties.HeadingLevel="Level1"
                     Text="{loc:Tr Sync_NotUploaded}"
                     FontSize="20"
                     FontAttributes="Bold"
@@ -142,6 +143,7 @@
 
             <VerticalStackLayout Spacing="10">
                 <Label
+                    SemanticProperties.HeadingLevel="Level1"
                     Text="{loc:Tr Sync_History}"
                     FontSize="20"
                     FontAttributes="Bold"

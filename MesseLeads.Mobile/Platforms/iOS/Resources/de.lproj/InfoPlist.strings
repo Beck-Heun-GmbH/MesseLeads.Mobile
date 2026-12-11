@@ -1,0 +1,5 @@
+/* Texte der iOS-Berechtigungsabfragen. Die Werte in Info.plist sind der
+   Rueckfall fuer Sprachen ohne eigene Datei. */
+"NSCameraUsageDescription" = "FoxyLeads benötigt die Kamera, um Visitenkarten zu fotografieren und Kontakt-QR-Codes zu scannen.";
+"NSPhotoLibraryUsageDescription" = "FoxyLeads benötigt Zugriff auf Fotos, um Visitenkartenbilder auszuwählen.";
+"NSFaceIDUsageDescription" = "FoxyLeads verwendet Face ID, um dich ohne Passwort anzumelden.";

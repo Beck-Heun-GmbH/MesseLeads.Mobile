@@ -68,6 +68,7 @@
                             Stroke="{Binding HasRequiredError, Converter={StaticResource FieldStrokeConverter}}"
                             BackgroundColor="{Binding IsSelected, Converter={StaticResource SelectionBackgroundConverter}}"
                             StrokeShape="RoundRectangle 18"
+                            SemanticProperties.Description="{Binding AccessibilityText}"
                             IsVisible="{Binding ShowSimpleSelection}">
 
                             <Border.GestureRecognizers>
@@ -141,6 +142,7 @@
                                                 StrokeThickness="1"
                                                 Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                                                 BackgroundColor="{Binding IsSelected, Converter={StaticResource SelectionBackgroundConverter}}"
+                                                SemanticProperties.Description="{Binding AccessibilityText}"
                                                 StrokeShape="RoundRectangle 14">
 
                                                 <Border.GestureRecognizers>
@@ -202,7 +204,7 @@
 
                                     <Button
                                         Text="{Binding DisplayOptionA}"
-                                        HeightRequest="46"
+                                        MinimumHeightRequest="46"
                                         CornerRadius="14"
                                         BackgroundColor="{Binding OptionAChosen, Converter={StaticResource SelectionBackgroundConverter}}"
                                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"
@@ -212,7 +214,7 @@
                                     <Button
                                         Grid.Column="1"
                                         Text="{Binding DisplayOptionB}"
-                                        HeightRequest="46"
+                                        MinimumHeightRequest="46"
                                         CornerRadius="14"
                                         BackgroundColor="{Binding OptionBChosen, Converter={StaticResource SelectionBackgroundConverter}}"
                                         TextColor="{AppThemeBinding Light=#394348, Dark=#FFFFFF}"

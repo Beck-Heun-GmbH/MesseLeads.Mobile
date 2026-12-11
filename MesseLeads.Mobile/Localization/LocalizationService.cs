@@ -21,11 +21,20 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
 
     private LocalizationService()
     {
-        Language = AppLanguage.For(ReadStoredLanguage());
+        // Eine eigene Wahl gilt immer. Ohne sie folgt die App der
+        // Geraetesprache - gemerkt wird das nicht, damit sie einem spaeteren
+        // Wechsel der Geraetesprache weiter folgt.
+        var stored = ReadStoredLanguage();
+        Language = stored is null
+            ? AppLanguage.ForDevice(ReadDeviceLanguage())
+            : AppLanguage.For(stored);
         ApplyCulture();
     }
 
     private static partial string? ReadStoredLanguage();
+
+    /// <summary>Bevorzugte Sprache des Geraets, etwa "de-DE"; vor ApplyCulture gelesen.</summary>
+    private static partial string? ReadDeviceLanguage();
 
     private static partial void StoreLanguage(string code);
 

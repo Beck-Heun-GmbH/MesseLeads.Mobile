@@ -57,6 +57,14 @@
                 <Setter Property="TextColor" Value="{AppThemeBinding Light=#A32727, Dark=#FFB4AB}" />
             </Style>
 
+            <!-- Herkunft des Werts neben der Beschriftung, etwa "aus Code". -->
+            <Style x:Key="FieldSourceTag" TargetType="Label">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="6,0,0,0" />
+                <Setter Property="VerticalTextAlignment" Value="Center" />
+                <Setter Property="TextColor" Value="{AppThemeBinding Light=#004D9D, Dark=#8BBEFF}" />
+            </Style>
+
             <Style x:Key="FieldBox" TargetType="Border">
                 <Setter Property="Padding" Value="12,2" />
                 <Setter Property="StrokeThickness" Value="1" />

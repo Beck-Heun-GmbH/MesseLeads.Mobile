@@ -74,6 +74,7 @@
                             TextColor="#004D9D" />
 
                         <Label
+                            SemanticProperties.HeadingLevel="Level1"
                             Text="{Binding StepTitle}"
                             FontSize="{OnIdiom Phone=27, Tablet=34, Desktop=34}"
                             FontAttributes="Bold"

@@ -123,4 +123,10 @@ public sealed class LocalLead
     }
 
     public string SelectionsJson { get; set; } = "[]";
+
+    /// <summary>
+    /// Woher die Kontaktfelder stammen, als JSON (siehe ContactFieldSources).
+    /// Nur fuer die Anzeige auf dem Geraet; geht nicht zum Server.
+    /// </summary>
+    public string? FieldSourcesJson { get; set; }
 }

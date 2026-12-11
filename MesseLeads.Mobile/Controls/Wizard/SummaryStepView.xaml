@@ -79,16 +79,21 @@
                     TextColor="{AppThemeBinding Light=#111111, Dark=#FFFFFF}"
                     SemanticProperties.HeadingLevel="Level2" />
 
+                <!--
+                    Das ganze Foto, klein: AspectFit statt AspectFill, damit
+                    nichts abgeschnitten wird. Es dient nur dem Wiedererkennen.
+                -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout IsVisible="{Binding HasSummaryFrontImage}" Spacing="6">
                         <Border
-                            HeightRequest="110"
+                            HeightRequest="80"
+                            Padding="4"
                             StrokeThickness="0"
                             BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                             StrokeShape="RoundRectangle 12">
                             <Image
                                 Source="{Binding SummaryFrontImagePath}"
-                                Aspect="AspectFill"
+                                Aspect="AspectFit"
                                 SemanticProperties.Description="{loc:Tr Summary_Front}" />
                         </Border>
                         <Label
@@ -103,13 +108,14 @@
                         IsVisible="{Binding HasSummaryBackImage}"
                         Spacing="6">
                         <Border
-                            HeightRequest="110"
+                            HeightRequest="80"
+                            Padding="4"
                             StrokeThickness="0"
                             BackgroundColor="{AppThemeBinding Light=#EEF1EF, Dark=#26312D}"
                             StrokeShape="RoundRectangle 12">
                             <Image
                                 Source="{Binding SummaryBackImagePath}"
-                                Aspect="AspectFill"
+                                Aspect="AspectFit"
                                 SemanticProperties.Description="{loc:Tr Summary_Back}" />
                         </Border>
                         <Label

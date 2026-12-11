@@ -15,6 +15,7 @@
         <VerticalStackLayout Spacing="16">
 
             <Label
+                SemanticProperties.HeadingLevel="Level1"
                 Text="{loc:Tr Photo_Title}"
                 FontSize="21"
                 FontAttributes="Bold"

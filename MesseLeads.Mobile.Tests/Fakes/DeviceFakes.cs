@@ -70,6 +70,50 @@ public sealed class FakeBiometricService : IBiometricService
 }
 
 /// <summary>
+/// Geschuetzter Speicher: gibt das Geheimnis nur heraus, wenn die
+/// Biometrie-Attrappe zustimmt - wie der Schluesselbund auf dem iPhone.
+/// </summary>
+public sealed class FakeBiometricVault(FakeBiometricService biometrics) : IBiometricVault
+{
+    public bool IsSupported { get; set; } = true;
+
+    /// <summary>Simuliert ein neu hinterlegtes Gesicht: Der Eintrag ist danach unlesbar.</summary>
+    public bool Invalidated { get; set; }
+
+    public string? Secret { get; private set; }
+
+    public int Prompts { get; private set; }
+
+    public Task<bool> SaveAsync(string secret)
+    {
+        if (!IsSupported)
+        {
+            return Task.FromResult(false);
+        }
+
+        Secret = secret;
+        Invalidated = false;
+        return Task.FromResult(true);
+    }
+
+    public Task<VaultReadResult> ReadAsync(string reason, CancellationToken cancellationToken = default)
+    {
+        Prompts++;
+
+        if (Invalidated || Secret is null)
+        {
+            return Task.FromResult(new VaultReadResult(VaultReadStatus.Invalidated));
+        }
+
+        return Task.FromResult(biometrics.Succeeds
+            ? new VaultReadResult(VaultReadStatus.Success, Secret)
+            : new VaultReadResult(VaultReadStatus.Cancelled));
+    }
+
+    public void Delete() => Secret = null;
+}
+
+/// <summary>
 /// Server-Attrappe: beantwortet jede Anfrage ueber eine Funktion je Pfad und
 /// merkt sich, was ankam.
 /// </summary>

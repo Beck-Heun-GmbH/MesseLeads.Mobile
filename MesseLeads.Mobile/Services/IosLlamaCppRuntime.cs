@@ -10,6 +10,17 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
     private readonly SemaphoreSlim _runLock = new(1, 1);
     private Exception? _availabilityError;
 
+    /// <summary>
+    /// Fehlercode der Bruecke fuer einen abgebrochenen Lauf (ab API-Version 2).
+    /// </summary>
+    private const int CancelledCode = -15;
+
+    /// <summary>
+    /// API-Version der geladenen Bruecke. Ab 2 laesst sich ein Lauf abbrechen;
+    /// mit Version 1 rechnet er zu Ende, sein Ergebnis wird nur verworfen.
+    /// </summary>
+    private int _apiVersion;
+
     public bool IsAvailable
     {
         get
@@ -17,14 +28,15 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
             try
             {
                 var apiVersion = NativeMethods.GetApiVersion();
-                if (apiVersion == 1)
+                if (apiVersion is 1 or 2)
                 {
+                    _apiVersion = apiVersion;
                     _availabilityError = null;
                     return true;
                 }
 
                 _availabilityError = new InvalidOperationException(
-                    $"MesseLeadsLlamaBridge meldet API-Version {apiVersion}, erwartet wurde 1.");
+                    $"MesseLeadsLlamaBridge meldet API-Version {apiVersion}, erwartet wurde 1 oder 2.");
 
                 return false;
             }
@@ -78,6 +90,21 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var canCancel = _apiVersion >= 2;
+
+            // Zuruecksetzen vor dem Anmelden: Ein Abbruch, der zwischen beidem
+            // eintrifft, ginge sonst verloren.
+            if (canCancel)
+            {
+                NativeMethods.ResetCancel();
+            }
+
+            using var registration = canCancel
+                ? cancellationToken.Register(NativeMethods.RequestCancel)
+                : default;
+
             return await Task.Run(
                 () => GenerateCore(
                     modelPath,
@@ -86,8 +113,9 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
                     maxOutputTokens,
                     threadCount,
                     temperature,
-                    topP),
-                cancellationToken);
+                    topP,
+                    cancellationToken),
+                CancellationToken.None);
         }
         finally
         {
@@ -102,7 +130,8 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
         int maxOutputTokens,
         int threadCount,
         float temperature,
-        float topP)
+        float topP,
+        CancellationToken cancellationToken)
     {
         const int outputCapacity = 64 * 1024;
         var output = new byte[outputCapacity];
@@ -117,6 +146,11 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
             topP,
             output,
             output.Length);
+
+        if (result == CancelledCode && cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
 
         if (result < 0)
         {
@@ -168,6 +202,20 @@ public sealed class IosLlamaCppRuntime : ILocalLlmRuntime
             float topP,
             [Out] byte[] output,
             int outputCapacity);
+
+        // Erst ab API-Version 2 vorhanden. Nur aufrufen, wenn die Bruecke
+        // diese Version meldet - sonst fehlt der Einsprungpunkt.
+        [DllImport(
+            NativeLibraryName,
+            EntryPoint = "ml_llama_request_cancel",
+            CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void RequestCancel();
+
+        [DllImport(
+            NativeLibraryName,
+            EntryPoint = "ml_llama_reset_cancel",
+            CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void ResetCancel();
 
         [DllImport(
             NativeLibraryName,

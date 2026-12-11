@@ -47,7 +47,7 @@
 
                     <Border
                         Padding="12,0"
-                        HeightRequest="54"
+                        MinimumHeightRequest="54"
                         StrokeThickness="1"
                         Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                         BackgroundColor="{AppThemeBinding Light=#F8FAF9, Dark=#101614}"

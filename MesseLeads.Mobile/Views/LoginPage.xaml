@@ -143,7 +143,7 @@
 
                             <Border
                                 Padding="16,0"
-                                HeightRequest="58"
+                                MinimumHeightRequest="58"
                                 StrokeThickness="1"
                                 Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                                 BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
@@ -165,7 +165,7 @@
 
                             <Border
                                 Padding="16,0"
-                                HeightRequest="58"
+                                MinimumHeightRequest="58"
                                 StrokeThickness="1"
                                 Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
                                 BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
