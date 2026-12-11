@@ -37,7 +37,9 @@ public sealed class ServiceTestBed : IDisposable
         OfflineLogins = new OfflineLoginService(SecureStore);
         Vault = new FakeBiometricVault(Biometrics);
         DeviceTokens = new DeviceTokenStore(SecureStore, Vault);
-        Login = new AppLoginService(AuthClient, Session, OfflineLogins, DeviceTokens, Biometrics);
+        SharedDevice = new SharedDeviceService(SecureStore, Session, OfflineLogins);
+        Login = new AppLoginService(AuthClient, Session, OfflineLogins, DeviceTokens, Biometrics, SharedDevice);
+        SharedUploads = new SharedDeviceUploadService(SharedDevice, Leads, Sync, AuthClient, Session, Network);
 
         // Ohne eigene Pflichtfelder: Der Server verlangt nichts zusaetzlich.
         Server.On("api/mobile/config/required-lead-fields", () => FakeServer.Json("[]"));
@@ -63,6 +65,8 @@ public sealed class ServiceTestBed : IDisposable
     public OfflineLoginService OfflineLogins { get; }
     public DeviceTokenStore DeviceTokens { get; }
     public AppLoginService Login { get; }
+    public SharedDeviceService SharedDevice { get; }
+    public SharedDeviceUploadService SharedUploads { get; }
 
     /// <summary>Angemeldet wie nach einem erfolgreichen Login.</summary>
     public Task SignInAsync() => Session.SaveLoginAsync(

@@ -48,6 +48,10 @@ public partial class HomeViewModel : BaseViewModel
 
     public bool ShowLocalDataWarning => ShowForeignPendingWarning || ShowUnassignedDataWarning;
 
+    /// <summary>Geteiltes Geraet: Abmelden steht direkt auf der Startseite.</summary>
+    [ObservableProperty]
+    private bool isSharedDevice;
+
     [ObservableProperty]
     private bool showSaveBanner;
 
@@ -90,13 +94,17 @@ public partial class HomeViewModel : BaseViewModel
     [ObservableProperty]
     private string failedUploadsMessage = "";
 
+    private readonly AppLoginService _loginService;
+
     public HomeViewModel(
         INavigationService navigationService,
         LocalLeadService localLeadService,
         LeadSyncService leadSyncService,
         AuthSessionService authSessionService,
-        TradeFairSelectionService tradeFairSelectionService)
+        TradeFairSelectionService tradeFairSelectionService,
+        AppLoginService loginService)
     {
+        _loginService = loginService;
         _navigationService = navigationService;
         _localLeadService = localLeadService;
         _leadSyncService = leadSyncService;
@@ -180,13 +188,18 @@ public partial class HomeViewModel : BaseViewModel
             : Texts.Get("Home_Synced");
 
         // Offene Leads eines Kollegen kann niemand ausser ihm selbst hochladen.
-        // Ohne diesen Hinweis laegen sie unsichtbar auf dem Geraet.
+        // Ohne diesen Hinweis laegen sie unsichtbar auf dem Geraet. Auf einem
+        // geteilten Geraet gehen sie im Hintergrund in seinem Namen hoch;
+        // dann steht hier nur, wie viele noch warten - ohne Namen.
         var foreignPending = await _localLeadService.CountForeignPendingAsync();
+        IsSharedDevice = await _authSessionService.IsSharedDeviceAsync();
 
         ShowForeignPendingWarning = foreignPending > 0;
-        ForeignPendingText = foreignPending == 1
-            ? Texts.Get("Home_ForeignLeadsOne")
-            : Texts.Format("Home_ForeignLeadsManyFormat", foreignPending);
+        ForeignPendingText = IsSharedDevice
+            ? Texts.Format("Shared_ColleaguesPendingFormat", foreignPending)
+            : foreignPending == 1
+                ? Texts.Get("Home_ForeignLeadsOne")
+                : Texts.Format("Home_ForeignLeadsManyFormat", foreignPending);
         ShowUnassignedDataWarning = await _localLeadService.HasUnassignedDataAsync();
 
         var lastSync = await _authSessionService.GetLastSyncUtcAsync();
@@ -256,6 +269,16 @@ public partial class HomeViewModel : BaseViewModel
     private Task NewLeadAsync()
     {
         return _navigationService.GoToNewLeadStartAsync();
+    }
+
+    /// <summary>
+    /// "Der Naechste bitte": PIN und Leads bleiben, nur die Sitzung endet.
+    /// </summary>
+    [RelayCommand]
+    private async Task SignOutAsync()
+    {
+        await _loginService.SignOutAsync(keepPasswordlessSignIn: true);
+        await _navigationService.GoToLoginAsync();
     }
 
     [RelayCommand]

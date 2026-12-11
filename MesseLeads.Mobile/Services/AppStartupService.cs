@@ -16,6 +16,7 @@ public sealed class AppStartupService
     private readonly AutoSyncService _autoSyncService;
     private readonly AppLoginService _loginService;
     private readonly OfflineLoginService _offlineLoginService;
+    private readonly UserActivityTracker _activityTracker;
 
     public AppStartupService(
         AuthSessionService sessionService,
@@ -24,8 +25,10 @@ public sealed class AppStartupService
         TradeFairSelectionService tradeFairSelectionService,
         AutoSyncService autoSyncService,
         AppLoginService loginService,
-        OfflineLoginService offlineLoginService)
+        OfflineLoginService offlineLoginService,
+        UserActivityTracker activityTracker)
     {
+        _activityTracker = activityTracker;
         _offlineLoginService = offlineLoginService;
         _sessionService = sessionService;
         _navigationService = navigationService;
@@ -44,6 +47,7 @@ public sealed class AppStartupService
             _sessionService.EndSession();
 
             await _navigationService.GoToLoginAsync();
+            StartSharedDeviceUploadsSafely();
             return;
         }
 
@@ -58,6 +62,16 @@ public sealed class AppStartupService
         if (mustChangePassword)
         {
             await _navigationService.GoToChangePasswordAsync();
+            return;
+        }
+
+        // Geteiltes Geraet: Jeder Benutzer braucht ein eigenes Geraete-Token,
+        // damit seine Leads auch nach dem Abmelden hochgehen, und eine PIN.
+        await _loginService.EnsureSharedDeviceTokenAsync();
+
+        if (await _loginService.NeedsDevicePinAsync())
+        {
+            await _navigationService.GoToDevicePinAsync();
             return;
         }
 
@@ -105,6 +119,25 @@ public sealed class AppStartupService
     }
 
     /// <summary>
+    /// Geteiltes Geraet: Auch auf der Loginseite gehen die Leads der Kollegen
+    /// hoch, sobald Verbindung da ist. Genau dann liegt das iPad oft herum.
+    /// </summary>
+    private async void StartSharedDeviceUploadsSafely()
+    {
+        try
+        {
+            if (await _sessionService.IsSharedDeviceAsync())
+            {
+                StartAutoSyncSafely();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Hintergrund-Upload fuer geteiltes Geraet nicht gestartet: " + ex);
+        }
+    }
+
+    /// <summary>
     /// Die App kommt wieder nach vorne.
     /// </summary>
     /// <remarks>
@@ -116,9 +149,13 @@ public sealed class AppStartupService
     {
         await ObserveClockSafelyAsync();
 
+        // Nicht hier als Bedienung zaehlen: Wer das iPad nach fuenf Stunden
+        // aufweckt, soll sich neu anmelden muessen.
+
         if (!await TrackSessionExpiryAsync())
         {
             await EndExpiredSessionAsync();
+            StartSharedDeviceUploadsSafely();
             return;
         }
 
@@ -201,6 +238,9 @@ public sealed class AppStartupService
     {
         try
         {
+            // Wer zwischendurch getippt hat, bekommt die Zeit gutgeschrieben.
+            await _activityTracker.FlushAsync();
+
             if (!await TrackSessionExpiryAsync())
             {
                 await EndExpiredSessionAsync();

@@ -369,6 +369,16 @@
                     </Grid>
                 </Border>
 
+                <!-- Geteiltes Geraet: Uebergabe an den naechsten Kollegen ohne Umweg
+                     ueber die Einstellungen. -->
+                <Button
+                    Text="{loc:Tr Settings_Logout}"
+                    IsVisible="{Binding IsSharedDevice}"
+                    Command="{Binding SignOutCommand}"
+                    BackgroundColor="#CD1719"
+                    TextColor="White"
+                    MinimumHeightRequest="52" />
+
                 <!-- Hinweise zu lokalen Daten auf einem gemeinsam genutzten Gerät -->
                 <Border
                     Padding="16"

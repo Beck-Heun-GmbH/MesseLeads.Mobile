@@ -24,8 +24,35 @@ public sealed class AuthSessionService
     private const string IsAdminKey = "is_admin";
     private const string LastSyncUtcKey = "last_sync_utc";
     private const string OfflineSessionKey = "session_offline";
+    private const string LastActivityUtcKey = "last_activity_utc";
 
     private static readonly TimeSpan SessionDuration = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// So lange darf die App unbenutzt offen bleiben, bevor sie abmeldet.
+    /// </summary>
+    /// <remarks>
+    /// Die Geraete am Stand wechseln zwischen Kollegen. Wer ein iPad liegen
+    /// laesst, soll nicht den ganzen Tag unter seinem Namen erfassen lassen.
+    /// Die harte Grenze von einem Tag gilt weiterhin.
+    /// </remarks>
+    public static readonly TimeSpan InactivityLimit = TimeSpan.FromHours(4);
+
+    /// <summary>
+    /// Auf einem geteilten Geraet: Wer es liegen laesst, ist nach einer
+    /// Viertelstunde abgemeldet, bevor der naechste Kollege unter seinem
+    /// Namen erfasst.
+    /// </summary>
+    public static readonly TimeSpan SharedDeviceInactivityLimit = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Schalter fuer den Modus "Geteiltes Geraet". Gehoert dem Geraet, nicht
+    /// der Sitzung - das Abmelden laesst ihn deshalb stehen.
+    /// </summary>
+    public const string SharedDeviceModeKey = "shared_device_mode";
+
+    public async Task<bool> IsSharedDeviceAsync() =>
+        string.Equals(await ReadSecureStorageAsync(SharedDeviceModeKey), "true", StringComparison.OrdinalIgnoreCase);
 
     public async Task SaveLoginAsync(MobileLoginResponse response, string fallbackDisplayName)
     {
@@ -57,6 +84,7 @@ public sealed class AuthSessionService
             // gleich, was der Server meldete.
             response.IsAdmin ? "true" : "false");
         await _secureStore.SetAsync(OfflineSessionKey, "false");
+        await _secureStore.SetAsync(LastActivityUtcKey, now.ToString("O"));
     }
 
     /// <summary>
@@ -92,6 +120,23 @@ public sealed class AuthSessionService
         await _secureStore.SetAsync(MustChangePasswordKey, "false");
         await _secureStore.SetAsync(IsAdminKey, credential.IsAdmin ? "true" : "false");
         await _secureStore.SetAsync(OfflineSessionKey, "true");
+        await _secureStore.SetAsync(LastActivityUtcKey, now.ToString("O"));
+    }
+
+    /// <summary>
+    /// Haelt fest, dass die App gerade benutzt wurde. Das schiebt die
+    /// Abmeldung wegen Inaktivitaet hinaus, nie aber die Tagesgrenze.
+    /// </summary>
+    public async Task RecordActivityAsync(DateTime utc)
+    {
+        try
+        {
+            await _secureStore.SetAsync(LastActivityUtcKey, utc.ToUniversalTime().ToString("O"));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Letzte Bedienung konnte nicht gespeichert werden: " + ex);
+        }
     }
 
     /// <summary>
@@ -165,7 +210,18 @@ public sealed class AuthSessionService
 
         var maximumExpiry = login.ToUniversalTime().Add(SessionDuration);
         var savedExpiry = expiration.ToUniversalTime();
-        return savedExpiry < maximumExpiry ? savedExpiry : maximumExpiry;
+        var expiry = savedExpiry < maximumExpiry ? savedExpiry : maximumExpiry;
+
+        // Ohne Eintrag - Sitzung aus einer frueheren App-Version - zaehlt
+        // die Anmeldung als letzte Bedienung.
+        var activityRaw = await ReadSecureStorageAsync(LastActivityUtcKey);
+        var lastActivity = DateTime.TryParse(activityRaw, out var activity)
+            ? activity.ToUniversalTime()
+            : login.ToUniversalTime();
+        var limit = await IsSharedDeviceAsync() ? SharedDeviceInactivityLimit : InactivityLimit;
+        var inactivityExpiry = lastActivity.Add(limit);
+
+        return inactivityExpiry < expiry ? inactivityExpiry : expiry;
     }
 
     public Task<string?> GetTokenAsync()
@@ -276,6 +332,7 @@ public sealed class AuthSessionService
         RemoveSecureStorage(MustChangePasswordKey);
         RemoveSecureStorage(IsAdminKey);
         RemoveSecureStorage(OfflineSessionKey);
+        RemoveSecureStorage(LastActivityUtcKey);
     }
 
     private async Task<string?> ReadSecureStorageAsync(string key)

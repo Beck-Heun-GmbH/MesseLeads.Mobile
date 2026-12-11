@@ -1,4 +1,5 @@
 ﻿using MesseLeads.Mobile.Localization;
+using MesseLeads.Mobile.Models;
 using MesseLeads.Mobile.Services;
 
 namespace MesseLeads.Mobile.Views;
@@ -7,12 +8,17 @@ public partial class LoginPage : ContentPage
 {
     private readonly AppLoginService _loginService;
     private readonly AppStartupService _startupService;
+    private readonly SharedDeviceService _sharedDevice;
+    private IReadOnlyList<DeviceAccount> _pinAccounts = [];
 
     public LoginPage(
         AppLoginService loginService,
-        AppStartupService startupService)
+        AppStartupService startupService,
+        SharedDeviceService sharedDevice)
     {
         InitializeComponent();
+        _sharedDevice = sharedDevice;
+        PinUserPicker.ItemDisplayBinding = new Binding(nameof(DeviceAccount.DisplayName));
         VersionLabel.Text = LocalizationService.Current.Format(
             "Login_VersionFormat", AppInfo.VersionString, AppInfo.BuildString);
         _loginService = loginService;
@@ -31,6 +37,103 @@ public partial class LoginPage : ContentPage
         }
 
         _ = PrepareBiometricLoginAsync();
+        _ = PrepareSharedDeviceLoginAsync();
+    }
+
+    /// <summary>
+    /// Geteiltes Geraet: Liegen Benutzer mit gueltiger PIN vor, steht die
+    /// Auswahl vorn. Die Anmeldung mit Passwort bleibt einen Tipp entfernt -
+    /// fuer neue Kollegen und abgelaufene PINs.
+    /// </summary>
+    private async Task PrepareSharedDeviceLoginAsync()
+    {
+        try
+        {
+            _pinAccounts = await _sharedDevice.GetPinAccountsAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Benutzer des Geraets nicht lesbar: " + ex);
+            _pinAccounts = [];
+        }
+
+        PinUserPicker.ItemsSource = _pinAccounts.ToList();
+        PinUserPicker.SelectedIndex = _pinAccounts.Count == 1 ? 0 : -1;
+        PinEntry.Text = "";
+        ShowPinPanel(_pinAccounts.Count > 0);
+    }
+
+    private void ShowPinPanel(bool showPin)
+    {
+        PinPanel.IsVisible = showPin;
+        PasswordPanel.IsVisible = !showPin;
+        UsePinButton.IsVisible = !showPin && _pinAccounts.Count > 0;
+    }
+
+    private void OnUsePasswordClicked(object? sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+        ShowPinPanel(false);
+    }
+
+    private void OnUsePinClicked(object? sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+        ShowPinPanel(true);
+    }
+
+    private async void OnPinLoginClicked(object? sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+
+        var pin = PinEntry.Text ?? "";
+        if (PinUserPicker.SelectedItem is not DeviceAccount account || string.IsNullOrEmpty(pin))
+        {
+            ShowError(LocalizationService.Current.Get("Login_PinMissing"));
+            return;
+        }
+
+        try
+        {
+            SetLoading(true);
+
+            var attempt = await _loginService.SignInWithPinAsync(account.UserId, pin);
+            PinEntry.Text = "";
+
+            if (!attempt.IsUnlocked)
+            {
+                ShowError(attempt.Message ?? LocalizationService.Current.Get("Login_Failed"));
+
+                // Gesperrt, abgelaufen oder am Server aufgehoben: Der Benutzer
+                // verschwindet aus der Auswahl, und das Passwortfeld steht bereit.
+                var message = ErrorLabel.Text;
+                await PrepareSharedDeviceLoginAsync();
+
+                if (!_pinAccounts.Any(x => x.UserId == account.UserId))
+                {
+                    UsernameEntry.Text = account.UserName;
+                    ShowPinPanel(false);
+                }
+                else
+                {
+                    PinUserPicker.SelectedItem = _pinAccounts.First(x => x.UserId == account.UserId);
+                }
+
+                ShowError(message);
+
+                return;
+            }
+
+            await ContinueAsync(attempt);
+        }
+        catch (Exception ex)
+        {
+            ShowError(LocalizationService.Current.Format("Login_FailedFormat", ex.Message));
+        }
+        finally
+        {
+            SetLoading(false);
+        }
     }
 
     /// <summary>
@@ -183,6 +286,7 @@ public partial class LoginPage : ContentPage
     private void SetLoading(bool isLoading)
     {
         LoginButton.IsEnabled = !isLoading;
+        PinLoginButton.IsEnabled = !isLoading;
         BiometricButton.IsEnabled = !isLoading;
         LoadingIndicator.IsVisible = isLoading;
         LoadingIndicator.IsRunning = isLoading;

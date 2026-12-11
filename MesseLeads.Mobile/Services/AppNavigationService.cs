@@ -50,6 +50,11 @@ public sealed class AppNavigationService : INavigationService
         return Shell.Current.GoToAsync("//change-password");
     }
 
+    public Task GoToDevicePinAsync()
+    {
+        return Shell.Current.GoToAsync("//device-pin");
+    }
+
     public Task GoBackAsync() => Shell.Current.GoToAsync("..");
 }
 

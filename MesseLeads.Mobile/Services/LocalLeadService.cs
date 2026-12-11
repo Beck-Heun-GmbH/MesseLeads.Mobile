@@ -66,11 +66,15 @@ public sealed class LocalLeadService
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
 
-        if (ownerKey is null)
-        {
-            return [];
-        }
+        return ownerKey is null ? [] : await GetAllForOwnerAsync(ownerKey);
+    }
 
+    /// <summary>
+    /// Alle Leads eines bestimmten Besitzers - fuer den Hintergrund-Upload
+    /// auf geteilten Geraeten, nie fuer die Anzeige.
+    /// </summary>
+    public async Task<List<LocalLead>> GetAllForOwnerAsync(string ownerKey)
+    {
         var db = await _databaseService.GetDatabaseAsync();
 
         return await db.Table<LocalLead>()
@@ -195,11 +199,12 @@ public sealed class LocalLeadService
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();
 
-        if (ownerKey is null)
-        {
-            return [];
-        }
+        return ownerKey is null ? [] : await GetPendingSyncForOwnerAsync(ownerKey, respectBackoff);
+    }
 
+    /// <inheritdoc cref="GetPendingSyncAsync"/>
+    public async Task<List<LocalLead>> GetPendingSyncForOwnerAsync(string ownerKey, bool respectBackoff = false)
+    {
         var db = await _databaseService.GetDatabaseAsync();
 
         var pending = await db.Table<LocalLead>()
@@ -385,6 +390,42 @@ public sealed class LocalLeadService
     /// Dieselbe Abgrenzung wie in <see cref="CountPendingAsync"/>, zusaetzlich
     /// ohne Fotos, deren Wartezeit nach einem Fehlschlag noch laeuft.
     /// </remarks>
+    /// <summary>
+    /// Besitzer, von denen noch etwas hochzuladen ist: offene Leads oder
+    /// offene Fotos zu schon uebertragenen Leads.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> GetOwnersWithPendingWorkAsync()
+    {
+        var db = await _databaseService.GetDatabaseAsync();
+
+        var owners = await db.QueryScalarsAsync<string>(
+            """
+            SELECT DISTINCT l.OwnerKey
+            FROM LocalLead AS l
+            WHERE l.OwnerKey IS NOT NULL
+              AND (l.SyncStatus = 'PendingUpload'
+                   OR l.SyncStatus = 'PendingUpdate'
+                   OR (l.ServerId IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM LocalLeadImage AS i
+                        WHERE i.LeadLocalId = l.LocalId AND i.SyncStatus = 'Pending')))
+            """);
+
+        return owners.Where(x => !string.IsNullOrEmpty(x)).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Offene Leads eines Besitzers, fuer die Rueckfrage beim Entfernen.</summary>
+    public async Task<int> CountPendingForOwnerAsync(string ownerKey)
+    {
+        var db = await _databaseService.GetDatabaseAsync();
+
+        return await db.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*) FROM LocalLead
+            WHERE OwnerKey = ? AND (SyncStatus = 'PendingUpload' OR SyncStatus = 'PendingUpdate')
+            """,
+            ownerKey);
+    }
+
     public async Task<int> CountDueImagesAsync(DateTime nowUtc)
     {
         var ownerKey = await _authSessionService.GetOwnerKeyAsync();

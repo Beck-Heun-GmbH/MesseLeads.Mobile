@@ -95,6 +95,16 @@ public static partial class AppTexts
             "Leads that have not been uploaded yet are kept."),
         ["Settings_LogoutServerUnavailable"] = (
             "Du bist auf diesem Gerät abgemeldet. Der Server konnte die Sitzung nicht bestätigen. Sie läuft spätestens 24 Stunden nach der Anmeldung ab.",
-            "You are signed out on this device. The server could not confirm sign-out. The session expires within 24 hours of sign-in.")
+            "You are signed out on this device. The server could not confirm sign-out. The session expires within 24 hours of sign-in."),
+        ["Settings_RoleAdmin"] = ("Admin", "Admin"),
+        ["Settings_RoleUser"] = ("Benutzer", "User"),
+        ["Settings_On"] = ("Ein", "On"),
+        ["Settings_Off"] = ("Aus", "Off"),
+        ["Settings_SectionSignIn"] = ("Anmeldung", "Sign-in"),
+        ["Settings_SectionPrivacy"] = ("Datenschutz & Daten", "Privacy & data"),
+        ["Settings_TradeFairHint"] = ("Neue Leads werden dieser Messe zugeordnet.", "New leads are assigned to this trade fair."),
+        ["Settings_MasterDataShowGroups"] = ("Bereiche anzeigen", "Show sections"),
+        ["Settings_MasterDataHideGroups"] = ("Bereiche ausblenden", "Hide sections"),
+        ["Settings_FooterFormat"] = ("FoxyLeads {0} ({1}) · {2}", "FoxyLeads {0} ({1}) · {2}")
     };
 }

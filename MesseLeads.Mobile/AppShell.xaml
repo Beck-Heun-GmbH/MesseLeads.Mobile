@@ -16,6 +16,10 @@
     ContentTemplate="{DataTemplate views:ChangePasswordPage}" />
 
     <ShellContent
+        Route="device-pin"
+        ContentTemplate="{DataTemplate views:DevicePinPage}" />
+
+    <ShellContent
         Route="trade-fair-selection"
         ContentTemplate="{DataTemplate views:TradeFairSelectionPage}" />
 

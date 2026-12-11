@@ -73,6 +73,11 @@
     <Compile Include="..\MesseLeads.Mobile\Services\SyncHistoryService.cs" Link="Services\SyncHistoryService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\TradeFairSelectionService.cs" Link="Services\TradeFairSelectionService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\AuthSessionService.cs" Link="Services\AuthSessionService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\UserActivityTracker.cs" Link="Services\UserActivityTracker.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\SharedDeviceService.cs" Link="Services\SharedDeviceService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\SharedDeviceUploadService.cs" Link="Services\SharedDeviceUploadService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\DevicePin.cs" Link="Models\DevicePin.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\DeviceAccount.cs" Link="Models\DeviceAccount.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\LookupSyncService.cs" Link="Services\LookupSyncService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Data\LocalDatabaseService.cs" Link="Data\LocalDatabaseService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\BackupExclusion.cs" Link="Services\BackupExclusion.cs" />

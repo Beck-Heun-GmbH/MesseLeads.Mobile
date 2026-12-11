@@ -14,7 +14,7 @@ public partial class SettingsPage : ContentPage
         _viewModel = viewModel;
     }
 
-    private async void OnPrivacyPolicyClicked(object? sender, EventArgs e)
+    private async void OnPrivacyRowTapped(object? sender, TappedEventArgs e)
     {
         await MesseLeads.Mobile.Services.PrivacyPolicyLauncher.OpenAsync(this);
     }

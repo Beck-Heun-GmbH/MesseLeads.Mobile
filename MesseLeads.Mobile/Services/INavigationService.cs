@@ -7,6 +7,9 @@ public interface INavigationService
     Task GoToHomeAsync();
     Task GoToLoginAsync();
     Task GoToChangePasswordAsync();
+
+    /// <summary>Geteiltes Geraet: PIN fuer dieses Geraet vergeben.</summary>
+    Task GoToDevicePinAsync();
     Task GoToTradeFairSelectionAsync();
     Task GoToNewLeadStartAsync();
     Task GoToDraftsAsync();

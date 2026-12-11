@@ -220,6 +220,19 @@ public sealed class OfflineLoginService
         }
     }
 
+    /// <summary>
+    /// Die spaeteste je gesehene Zeit, mindestens aber jetzt.
+    /// </summary>
+    /// <remarks>
+    /// Fuer Fristen, die eine zurueckgestellte Uhr nicht verlaengern darf -
+    /// etwa die der Geraete-PIN.
+    /// </remarks>
+    public async Task<DateTime> GetEffectiveNowAsync()
+    {
+        var guard = await ReadGuardAsync();
+        return guard.EffectiveNow(DateTime.UtcNow);
+    }
+
     private async Task<OfflineLoginGuard> ReadGuardAsync()
     {
         try

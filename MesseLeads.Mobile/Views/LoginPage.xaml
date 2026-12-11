@@ -134,6 +134,72 @@
                             HorizontalTextAlignment="Center"
                             Margin="0,-8,0,12" />
 
+                        <!-- Geteiltes Geraet: Benutzer aus der Liste waehlen, PIN eingeben.
+                             Erscheint nur, wenn hier schon jemand eine PIN vergeben hat. -->
+                        <VerticalStackLayout x:Name="PinPanel" Spacing="18" IsVisible="False">
+                            <VerticalStackLayout Spacing="7">
+                                <Label
+                                    Text="{loc:Tr Login_PinUser}"
+                                    FontSize="13"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
+                                <Border
+                                    Padding="16,0"
+                                    MinimumHeightRequest="58"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                                    StrokeShape="RoundRectangle 14">
+
+                                    <Picker
+                                        x:Name="PinUserPicker"
+                                        Title="{loc:Tr Login_PinUserPlaceholder}"
+                                        SemanticProperties.Description="{loc:Tr Login_PinUser}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="7">
+                                <Label
+                                    Text="{loc:Tr Login_Pin}"
+                                    FontSize="13"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light=#394348, Dark=#DCE7E1}" />
+
+                                <Border
+                                    Padding="16,0"
+                                    MinimumHeightRequest="58"
+                                    StrokeThickness="1"
+                                    Stroke="{AppThemeBinding Light=#DCE4DF, Dark=#46524D}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#101614}"
+                                    StrokeShape="RoundRectangle 14">
+
+                                    <Entry
+                                        x:Name="PinEntry"
+                                        Placeholder="{loc:Tr Login_Pin}"
+                                        Keyboard="Numeric"
+                                        IsPassword="True"
+                                        MaxLength="8"
+                                        Completed="OnPinLoginClicked" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Button
+                                x:Name="PinLoginButton"
+                                Text="{loc:Tr Login_PinSubmit}"
+                                Clicked="OnPinLoginClicked"
+                                Margin="0,8,0,0" />
+
+                            <Button
+                                Text="{loc:Tr Login_UsePassword}"
+                                Clicked="OnUsePasswordClicked"
+                                BackgroundColor="Transparent"
+                                TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                                FontSize="14"
+                                MinimumHeightRequest="44" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="PasswordPanel" Spacing="18">
                         <VerticalStackLayout Spacing="7">
                             <Label
                                 Text="{loc:Tr Login_UserName}"
@@ -198,6 +264,17 @@
                             TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
                             MinimumHeightRequest="48"
                             SemanticProperties.Hint="{loc:Tr Biometric_SignInHint}" />
+
+                        <Button
+                            x:Name="UsePinButton"
+                            Text="{loc:Tr Login_UsePin}"
+                            Clicked="OnUsePinClicked"
+                            IsVisible="False"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light=#004D9D, Dark=#99C8FF}"
+                            FontSize="14"
+                            MinimumHeightRequest="44" />
+                        </VerticalStackLayout>
 
                         <ActivityIndicator
                             x:Name="LoadingIndicator"

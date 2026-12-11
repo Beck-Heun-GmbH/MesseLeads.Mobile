@@ -267,7 +267,7 @@ public sealed class AppLoginServiceTests : IDisposable
 
         // Nach einem Neustart: Das Token liegt nur noch geschuetzt vor.
         var restarted = new DeviceTokenStore(_bed.SecureStore, _bed.Vault);
-        var login = new AppLoginService(_bed.AuthClient, _bed.Session, _bed.OfflineLogins, restarted, _bed.Biometrics);
+        var login = new AppLoginService(_bed.AuthClient, _bed.Session, _bed.OfflineLogins, restarted, _bed.Biometrics, _bed.SharedDevice);
         ServerUnreachable();
 
         var offline = await login.SignInWithBiometricsAsync();

@@ -65,14 +65,17 @@ public sealed class AppLoginService
     private readonly OfflineLoginService _offlineLoginService;
     private readonly DeviceTokenStore _deviceTokenStore;
     private readonly IBiometricService _biometricService;
+    private readonly SharedDeviceService _sharedDevice;
 
     public AppLoginService(
         MobileAuthClient authClient,
         AuthSessionService sessionService,
         OfflineLoginService offlineLoginService,
         DeviceTokenStore deviceTokenStore,
-        IBiometricService biometricService)
+        IBiometricService biometricService,
+        SharedDeviceService sharedDevice)
     {
+        _sharedDevice = sharedDevice;
         _authClient = authClient;
         _sessionService = sessionService;
         _offlineLoginService = offlineLoginService;
@@ -96,6 +99,7 @@ public sealed class AppLoginService
         if (response.Success && !string.IsNullOrWhiteSpace(response.Token))
         {
             await SaveOnlineLoginAsync(response, userName, password);
+            await RecordSharedDeviceLoginAsync(response, userName, cancellationToken);
             return new LoginAttempt(LoginOutcome.Success);
         }
 
@@ -141,7 +145,10 @@ public sealed class AppLoginService
     public async Task<LoginAttempt> SignInWithBiometricsAsync(
         CancellationToken cancellationToken = default)
     {
-        if (await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
+        // Auf einem geteilten Geraet gehoert das Gesicht dem, der es
+        // eingerichtet hat - nicht dem Kollegen, der gerade davor steht.
+        if (await _sharedDevice.IsEnabledAsync() ||
+            await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
         {
             return new LoginAttempt(
                 LoginOutcome.BiometricUnavailable,
@@ -256,7 +263,8 @@ public sealed class AppLoginService
     /// </summary>
     public async Task<bool> IsBiometricSignInReadyAsync()
     {
-        if (await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
+        if (await _sharedDevice.IsEnabledAsync() ||
+            await _biometricService.GetAvailabilityAsync() != BiometricAvailability.Available)
         {
             return false;
         }
@@ -319,6 +327,13 @@ public sealed class AppLoginService
                 availability == BiometricAvailability.NotEnrolled
                     ? Texts.Get("Biometric_NotEnrolled")
                     : Texts.Get("Biometric_Unavailable"));
+        }
+
+        if (await _sharedDevice.IsEnabledAsync())
+        {
+            return new LoginAttempt(
+                LoginOutcome.BiometricUnavailable,
+                Texts.Get("Shared_BiometricOff"));
         }
 
         if (!await _sessionService.HasValidSessionAsync())
@@ -462,6 +477,11 @@ public sealed class AppLoginService
             return false;
         }
 
+        if (await _sharedDevice.IsEnabledAsync())
+        {
+            return await TryRestoreSharedDeviceSessionAsync(cancellationToken);
+        }
+
         if (await _deviceTokenStore.GetTokenAsync() is not { } deviceToken)
         {
             return false;
@@ -487,6 +507,231 @@ public sealed class AppLoginService
         await _offlineLoginService.TouchAsync();
 
         return true;
+    }
+
+    private async Task<bool> TryRestoreSharedDeviceSessionAsync(CancellationToken cancellationToken)
+    {
+        if (await _sessionService.GetUserIdAsync() is not int userId ||
+            await _sharedDevice.GetAsync(userId) is not { DeviceToken: { } deviceToken } account)
+        {
+            return false;
+        }
+
+        var response = await _authClient.RefreshAsync(deviceToken, cancellationToken);
+
+        if (!response.Success || string.IsNullOrWhiteSpace(response.Token))
+        {
+            if (!response.NetworkUnavailable)
+            {
+                await _sharedDevice.ForgetDeviceTokenAsync(userId);
+            }
+
+            return false;
+        }
+
+        // Der Offline-Nachweis gehoert womoeglich einem Kollegen; seine Frist
+        // wird hier deshalb nicht verlaengert.
+        await _sessionService.SaveLoginAsync(response, account.UserName);
+        await _sharedDevice.UpdateDeviceTokenExpiryAsync(userId, response.DeviceTokenExpiresUtc);
+
+        return true;
+    }
+
+    // ---- Geteiltes Geraet ----
+
+    /// <summary>
+    /// Anmeldung mit der Geraete-PIN eines Benutzers aus der Auswahl.
+    /// </summary>
+    /// <remarks>
+    /// Mit Verbindung holt das Geraete-Token des Benutzers eine echte
+    /// Sitzung, ohne Verbindung geht die App offline auf - gestuetzt auf die
+    /// letzte Anmeldung mit Passwort, hoechstens 7 Tage alt.
+    /// </remarks>
+    public async Task<LoginAttempt> SignInWithPinAsync(
+        int userId,
+        string pin,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _sharedDevice.IsEnabledAsync())
+        {
+            return new LoginAttempt(LoginOutcome.NotConfigured, Texts.Get("Pin_NotSet"));
+        }
+
+        var check = await _sharedDevice.VerifyPinAsync(userId, pin);
+
+        switch (check.Result)
+        {
+            case PinCheckResult.WrongPin:
+                return new LoginAttempt(
+                    LoginOutcome.Rejected,
+                    Texts.Format("Pin_WrongFormat", check.RemainingAttempts));
+            case PinCheckResult.Locked:
+                return new LoginAttempt(LoginOutcome.Rejected, Texts.Get("Pin_Locked"));
+            case PinCheckResult.Expired:
+                return new LoginAttempt(LoginOutcome.OfflineExpired, Texts.Get("Pin_Expired"));
+            case PinCheckResult.NoPin:
+                return new LoginAttempt(LoginOutcome.NotConfigured, Texts.Get("Pin_NotSet"));
+        }
+
+        var account = check.Account!;
+
+        if (account.DeviceToken is { } deviceToken)
+        {
+            var response = await _authClient.RefreshAsync(deviceToken, cancellationToken);
+
+            if (response.Success && !string.IsNullOrWhiteSpace(response.Token))
+            {
+                await _sessionService.SaveLoginAsync(response, account.UserName);
+                await _sharedDevice.UpdateDeviceTokenExpiryAsync(userId, response.DeviceTokenExpiresUtc);
+
+                return new LoginAttempt(LoginOutcome.Success);
+            }
+
+            if (!response.NetworkUnavailable)
+            {
+                await _sharedDevice.ForgetDeviceTokenAsync(userId);
+
+                return new LoginAttempt(
+                    LoginOutcome.Rejected,
+                    response.Error ?? Texts.Get("Pin_Revoked"));
+            }
+        }
+
+        return await StartOfflineSessionAsync(new OfflineLoginCredential
+        {
+            UserName = account.UserName,
+            UserId = account.UserId,
+            DisplayName = account.DisplayName,
+            IsAdmin = account.IsAdmin,
+            LastOnlineLoginUtc = account.LastPasswordLoginUtc
+        });
+    }
+
+    /// <summary>
+    /// Schaltet den Modus "Geteiltes Geraet" um - nur fuer Admins mit
+    /// Verbindung zum Server.
+    /// </summary>
+    /// <remarks>
+    /// Admin heisst: Der Server hat es bei dieser Sitzung gemeldet. Nach einer
+    /// Offline-Entsperrung stammt das Kennzeichen aus einem bis zu 7 Tage alten
+    /// Nachweis; das reicht fuer diese Entscheidung nicht.
+    /// </remarks>
+    public async Task<LoginAttempt> SetSharedDeviceModeAsync(
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _sessionService.HasValidSessionAsync() ||
+            await _sessionService.IsOfflineSessionAsync())
+        {
+            return new LoginAttempt(LoginOutcome.NotConfigured, Texts.Get("Shared_NeedsOnline"));
+        }
+
+        if (!await _sessionService.IsAdminAsync())
+        {
+            return new LoginAttempt(LoginOutcome.Rejected, Texts.Get("Shared_AdminOnly"));
+        }
+
+        if (!enabled)
+        {
+            await _sharedDevice.SetEnabledAsync(false);
+            return new LoginAttempt(LoginOutcome.Success);
+        }
+
+        // Face ID gehoert nicht auf ein Geraet, das reihum geht.
+        await DisableBiometricLoginAsync(cancellationToken);
+        await _sharedDevice.SetEnabledAsync(true);
+
+        // Der Admin selbst wird der erste Benutzer des Geraets. Den
+        // Benutzernamen kennt nur der Offline-Nachweis seiner letzten
+        // Anmeldung mit Passwort.
+        if (await _sessionService.GetUserIdAsync() is int userId)
+        {
+            var credential = await _offlineLoginService.GetAsync();
+            await _sharedDevice.RecordPasswordLoginAsync(
+                userId,
+                credential?.UserId == userId ? credential.UserName : "",
+                await _sessionService.GetDisplayNameAsync(),
+                isAdmin: true);
+            await EnsureSharedDeviceTokenAsync(cancellationToken);
+        }
+
+        return new LoginAttempt(LoginOutcome.Success);
+    }
+
+    /// <summary>
+    /// Holt fuer den Angemeldeten ein Geraete-Token, falls ihm noch keines
+    /// gehoert. Ohne Token blieben seine Leads nach dem Abmelden liegen.
+    /// </summary>
+    /// <param name="renew">
+    /// Auch ein vorhandenes ersetzen. Das alte bleibt stehen, bis das neue da ist.
+    /// </param>
+    public async Task EnsureSharedDeviceTokenAsync(
+        CancellationToken cancellationToken = default,
+        bool renew = false)
+    {
+        try
+        {
+            if (!await _sharedDevice.IsEnabledAsync() ||
+                !await _sessionService.HasValidSessionAsync() ||
+                await _sessionService.MustChangePasswordAsync() ||
+                await _sessionService.GetUserIdAsync() is not int userId ||
+                await _sharedDevice.GetAsync(userId) is not { } account ||
+                (account.DeviceToken is not null && !renew))
+            {
+                return;
+            }
+
+            var response = await _authClient.RequestDeviceTokenAsync(cancellationToken);
+
+            if (response.Success && !string.IsNullOrWhiteSpace(response.DeviceToken))
+            {
+                await _sharedDevice.SaveDeviceTokenAsync(userId, response.DeviceToken, response.ExpiresUtc);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Der naechste Start versucht es wieder. Die Anmeldung selbst steht.
+            Debug.WriteLine("Geraete-Token fuer geteiltes Geraet fehlt: " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Muss der Angemeldete auf diesem Geraet noch eine PIN vergeben?
+    /// </summary>
+    public async Task<bool> NeedsDevicePinAsync() =>
+        await _sessionService.GetUserIdAsync() is int userId &&
+        !await _sessionService.MustChangePasswordAsync() &&
+        await _sharedDevice.NeedsPinAsync(userId);
+
+    public async Task<DevicePinProblem> SetDevicePinAsync(string pin)
+    {
+        if (await _sessionService.GetUserIdAsync() is not int userId)
+        {
+            return DevicePinProblem.Length;
+        }
+
+        return await _sharedDevice.SetPinAsync(userId, pin);
+    }
+
+    private async Task RecordSharedDeviceLoginAsync(
+        MobileLoginResponse response,
+        string userName,
+        CancellationToken cancellationToken)
+    {
+        if (!await _sharedDevice.IsEnabledAsync() || response.UserId is not int userId)
+        {
+            return;
+        }
+
+        await _sharedDevice.RecordPasswordLoginAsync(
+            userId,
+            userName,
+            response.DisplayName ?? userName,
+            response.IsAdmin);
+
+        // Ein frisches Token bei jeder Anmeldung mit Passwort: Das alte hat
+        // der Server womoeglich zurueckgezogen, etwa nach einem Passwortwechsel.
+        await EnsureSharedDeviceTokenAsync(cancellationToken, renew: true);
     }
 
     private async Task SaveOnlineLoginAsync(

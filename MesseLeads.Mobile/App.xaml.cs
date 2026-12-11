@@ -65,6 +65,12 @@ public partial class App : Application
         });
     }
 
+    protected override void OnSleep()
+    {
+        base.OnSleep();
+        _ = UserActivityTracker.Current?.FlushAsync();
+    }
+
     protected override void OnResume()
     {
         base.OnResume();

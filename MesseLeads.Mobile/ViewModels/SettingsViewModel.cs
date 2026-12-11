@@ -15,6 +15,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly LocalLeadService _localLeadService;
     private readonly AppLoginService _loginService;
+    private readonly SharedDeviceService _sharedDevice;
 
     /// <summary>
     /// Verhindert, dass das Zuruecksetzen des Schalters nach einem Fehlschlag
@@ -57,7 +58,10 @@ public partial class SettingsViewModel : BaseViewModel
     private bool hasTradeFairs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeleteOwnDataStatus))]
     private string deleteOwnDataStatusText = "";
+
+    public bool HasDeleteOwnDataStatus => !string.IsNullOrEmpty(DeleteOwnDataStatusText);
 
     /// <summary>Das Geraet kann Biometrie - sonst bleibt der Abschnitt verborgen.</summary>
     [ObservableProperty]
@@ -75,6 +79,89 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private string offlineLoginText = "";
 
+    // ---- Geteiltes Geraet ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeTradeFair))]
+    [NotifyPropertyChangedFor(nameof(SharedDeviceButtonText))]
+    private bool isSharedDevice;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeTradeFair))]
+    private bool isAdmin;
+
+    [ObservableProperty]
+    private string sharedDeviceStatusText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoSharedDeviceUsers))]
+    private bool hasSharedDeviceUsers;
+
+    public bool HasNoSharedDeviceUsers => !HasSharedDeviceUsers;
+
+    /// <summary>Initialen fuer den Kreis im Kopf der Seite.</summary>
+    public string Initials => BuildInitials(DisplayName);
+
+    /// <summary>Rolle und Modus als kurze Zeile unter dem Namen.</summary>
+    public string AccountDetailText => string.Join(" · ", new[]
+    {
+        IsAdmin ? Texts.Get("Settings_RoleAdmin") : Texts.Get("Settings_RoleUser"),
+        IsSharedDevice ? Texts.Get("Shared_Title") : null
+    }.Where(x => !string.IsNullOrEmpty(x)));
+
+    /// <summary>Nur Admins koennen umschalten; alle anderen sehen den Abschnitt nur, wenn er an ist.</summary>
+    public bool ShowSharedDeviceSection => IsAdmin || IsSharedDevice;
+
+    public string SharedDeviceStateText => Texts.Get(IsSharedDevice ? "Settings_On" : "Settings_Off");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LookupGroupsToggleText))]
+    private bool showLookupGroupDetails;
+
+    public string LookupGroupsToggleText =>
+        Texts.Get(ShowLookupGroupDetails ? "Settings_MasterDataHideGroups" : "Settings_MasterDataShowGroups");
+
+    public string FooterText => Texts.Format(
+        "Settings_FooterFormat",
+        AppInfo.VersionString,
+        AppInfo.BuildString,
+        ServerUrl.Replace("https://", "", StringComparison.OrdinalIgnoreCase).TrimEnd('/'));
+
+    [RelayCommand]
+    private void ToggleLookupGroups() => ShowLookupGroupDetails = !ShowLookupGroupDetails;
+
+    partial void OnDisplayNameChanged(string value) => OnPropertyChanged(nameof(Initials));
+
+    partial void OnIsAdminChanged(bool value) => RaiseAccountState();
+
+    partial void OnIsSharedDeviceChanged(bool value) => RaiseAccountState();
+
+    private void RaiseAccountState()
+    {
+        OnPropertyChanged(nameof(AccountDetailText));
+        OnPropertyChanged(nameof(ShowSharedDeviceSection));
+        OnPropertyChanged(nameof(SharedDeviceStateText));
+    }
+
+    private static string BuildInitials(string? name)
+    {
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
+        };
+    }
+
+    /// <summary>Auf einem geteilten Geraet gilt die Messe fuer alle - aendern darf sie nur ein Admin.</summary>
+    public bool CanChangeTradeFair => !IsSharedDevice || IsAdmin;
+
+    public string SharedDeviceButtonText =>
+        Texts.Get(IsSharedDevice ? "Shared_Disable" : "Shared_Enable");
+
+    public ObservableCollection<SharedDeviceUserItem> SharedDeviceUsers { get; } = [];
+
     public ObservableCollection<LookupGroupSummary> LookupGroups { get; } = [];
     public ObservableCollection<TradeFairSelection> TradeFairs { get; } = [];
 
@@ -84,8 +171,10 @@ public partial class SettingsViewModel : BaseViewModel
         AuthSessionService authSessionService,
         TradeFairSelectionService tradeFairSelectionService,
         LocalLeadService localLeadService,
-        AppLoginService loginService)
+        AppLoginService loginService,
+        SharedDeviceService sharedDevice)
     {
+        _sharedDevice = sharedDevice;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
         _authSessionService = authSessionService;
@@ -125,7 +214,11 @@ public partial class SettingsViewModel : BaseViewModel
 
         TradeFairStatusText = TradeFairs.Count == 0
             ? Texts.Get("TradeFair_NoneActive")
-            : Texts.Get("TradeFair_SaveHint");
+            : Texts.Get(CanChangeTradeFair ? "Settings_TradeFairHint" : "Shared_TradeFairAdminOnly");
+
+        OnPropertyChanged(nameof(LookupGroupsToggleText));
+        OnPropertyChanged(nameof(FooterText));
+        RaiseAccountState();
 
         OnPropertyChanged(nameof(IsGerman));
         OnPropertyChanged(nameof(IsEnglish));
@@ -139,6 +232,7 @@ public partial class SettingsViewModel : BaseViewModel
     public async Task LoadAsync()
     {
         DisplayName = await _authSessionService.GetDisplayNameAsync();
+        await LoadSharedDeviceStateAsync();
 
         var count = await _lookupSyncService.CountAsync();
         _lookupCount = count;
@@ -203,6 +297,15 @@ public partial class SettingsViewModel : BaseViewModel
     [RelayCommand]
     private async Task LogoutAsync()
     {
+        // Geteiltes Geraet: Abmelden heisst nur "der Naechste bitte". PIN und
+        // Geraete-Token bleiben, die Leads gehen weiter im Hintergrund hoch.
+        if (IsSharedDevice)
+        {
+            await _loginService.SignOutAsync(keepPasswordlessSignIn: true);
+            await _navigationService.GoToLoginAsync();
+            return;
+        }
+
         var keepPasswordlessSignIn = false;
 
         if (await _loginService.IsBiometricLoginEnabledAsync())
@@ -270,7 +373,8 @@ public partial class SettingsViewModel : BaseViewModel
                 _ => "Biometric_MethodGeneric"
             }));
 
-        IsBiometricSupported = availability != BiometricAvailability.NoHardware;
+        // Auf einem geteilten Geraet gibt es die Anmeldung per Biometrie nicht.
+        IsBiometricSupported = availability != BiometricAvailability.NoHardware && !IsSharedDevice;
 
         _isApplyingBiometricSetting = true;
         IsBiometricLoginEnabled = await _loginService.IsBiometricLoginEnabledAsync();
@@ -487,12 +591,41 @@ public partial class SettingsViewModel : BaseViewModel
         }
     }
 
+    /// <summary>Waehrend die Liste neu geladen wird, ist eine Auswahl kein Wunsch des Benutzers.</summary>
+    private bool _loadingTradeFairs;
+
+    /// <summary>
+    /// Die Messe gilt, sobald sie gewaehlt ist - ein eigener Speichern-Knopf
+    /// brachte nur einen Schritt mehr, den man vergessen konnte.
+    /// </summary>
+    partial void OnSelectedTradeFairChanged(TradeFairSelection? value)
+    {
+        if (_loadingTradeFairs || value is null)
+        {
+            return;
+        }
+
+        _ = SaveTradeFairAsync();
+    }
+
     [RelayCommand]
     private async Task SaveTradeFairAsync()
     {
+        if (!CanChangeTradeFair)
+        {
+            TradeFairStatusText = Texts.Get("Shared_TradeFairAdminOnly");
+            return;
+        }
+
         if (SelectedTradeFair is null)
         {
             TradeFairStatusText = Texts.Get("TradeFair_PleaseSelect");
+            return;
+        }
+
+        var current = await _tradeFairSelectionService.GetSelectedAsync();
+        if (current?.Key == SelectedTradeFair.Key)
+        {
             return;
         }
 
@@ -521,20 +654,141 @@ public partial class SettingsViewModel : BaseViewModel
             }
         }
 
-        TradeFairs.Clear();
-
-        foreach (var tradeFair in tradeFairs)
+        _loadingTradeFairs = true;
+        try
         {
-            TradeFairs.Add(tradeFair);
-        }
+            TradeFairs.Clear();
 
-        HasTradeFairs = TradeFairs.Count > 0;
-        SelectedTradeFair =
-            TradeFairs.FirstOrDefault(x => x.Key == currentSelection?.Key) ??
-            TradeFairs.FirstOrDefault();
+            foreach (var tradeFair in tradeFairs)
+            {
+                TradeFairs.Add(tradeFair);
+            }
+
+            HasTradeFairs = TradeFairs.Count > 0;
+            SelectedTradeFair = TradeFairs.FirstOrDefault(x => x.Key == currentSelection?.Key);
+        }
+        finally
+        {
+            _loadingTradeFairs = false;
+        }
 
         TradeFairStatusText = TradeFairs.Count == 0
             ? Texts.Get("TradeFair_NoneActive")
-            : Texts.Get("TradeFair_SaveHint");
+            : CanChangeTradeFair
+                ? Texts.Get("Settings_TradeFairHint")
+                : Texts.Get("Shared_TradeFairAdminOnly");
+    }
+
+    private async Task LoadSharedDeviceStateAsync()
+    {
+        IsSharedDevice = await _sharedDevice.IsEnabledAsync();
+        IsAdmin = await _authSessionService.IsAdminAsync();
+        SharedDeviceStatusText = Texts.Get(IsAdmin ? "Shared_Hint" : "Shared_AdminOnlyHint");
+
+        SharedDeviceUsers.Clear();
+
+        if (IsSharedDevice)
+        {
+            var now = DateTime.UtcNow;
+            foreach (var account in (await _sharedDevice.GetAccountsAsync())
+                         .Where(x => !x.IsRemoved)
+                         .OrderBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+            {
+                SharedDeviceUsers.Add(new SharedDeviceUserItem(
+                    account.UserId,
+                    account.DisplayName,
+                    account switch
+                    {
+                        { IsPinLocked: true } => Texts.Get("Shared_UserLocked"),
+                        { HasPin: false } => Texts.Get("Shared_UserNoPin"),
+                        _ when account.PinValidUntilUtc <= now => Texts.Get("Shared_UserPinExpired"),
+                        _ => Texts.Format(
+                            "Shared_UserPinUntilFormat",
+                            account.PinValidUntilUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                    },
+                    Texts.Format("Shared_RemoveA11yFormat", account.DisplayName)));
+            }
+        }
+
+        HasSharedDeviceUsers = SharedDeviceUsers.Count > 0;
+    }
+
+    /// <summary>
+    /// Schaltet den Modus "Geteiltes Geraet" um - nur fuer Admins.
+    /// </summary>
+    [RelayCommand]
+    private async Task ToggleSharedDeviceAsync()
+    {
+        if (!IsAdmin)
+        {
+            SharedDeviceStatusText = Texts.Get("Shared_AdminOnly");
+            return;
+        }
+
+        var enable = !IsSharedDevice;
+
+        if (!await Shell.Current.DisplayAlertAsync(
+                Texts.Get("Shared_Title"),
+                Texts.Get(enable ? "Shared_EnableQuestion" : "Shared_DisableQuestion"),
+                Texts.Get(enable ? "Shared_Enable" : "Shared_Disable"),
+                Texts.Get("Common_Cancel")))
+        {
+            return;
+        }
+
+        var attempt = await _loginService.SetSharedDeviceModeAsync(enable);
+
+        if (attempt.Outcome != LoginOutcome.Success)
+        {
+            await Shell.Current.DisplayAlertAsync(
+                Texts.Get("Shared_Title"),
+                attempt.Message ?? Texts.Get("Shared_AdminOnly"),
+                "OK");
+            return;
+        }
+
+        await LoadSharedDeviceStateAsync();
+        await LoadBiometricStateAsync();
+        await LoadTradeFairsAsync();
+
+        // Der Admin ist der erste Benutzer des Geraets und vergibt gleich seine PIN.
+        if (enable && await _loginService.NeedsDevicePinAsync())
+        {
+            await _navigationService.GoToDevicePinAsync();
+        }
+    }
+
+    /// <summary>
+    /// Nimmt einen Benutzer aus der Auswahl auf der Loginseite - nur fuer Admins.
+    /// </summary>
+    [RelayCommand]
+    private async Task RemoveSharedDeviceUserAsync(SharedDeviceUserItem? item)
+    {
+        if (item is null || !IsAdmin)
+        {
+            return;
+        }
+
+        var pending = await _localLeadService.CountPendingForOwnerAsync(DeviceAccount.OwnerKeyFor(item.UserId));
+        var question = Texts.Format("Shared_RemoveQuestionFormat", item.DisplayName);
+        if (pending > 0)
+        {
+            question += "\n\n" + Texts.Format("Shared_RemovePendingFormat", pending);
+        }
+
+        if (!await Shell.Current.DisplayAlertAsync(
+                Texts.Get("Shared_UsersTitle"),
+                question,
+                Texts.Get("Shared_Remove"),
+                Texts.Get("Common_Cancel")))
+        {
+            return;
+        }
+
+        await _sharedDevice.RemoveUserAsync(item.UserId, pending > 0);
+        await LoadSharedDeviceStateAsync();
     }
 }
+
+/// <summary>Eine Zeile der Benutzerliste eines geteilten Geraets.</summary>
+public sealed record SharedDeviceUserItem(int UserId, string DisplayName, string StatusText, string RemoveDescription);

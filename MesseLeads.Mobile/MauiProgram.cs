@@ -153,9 +153,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppLoginService>();
         builder.Services.AddSingleton<AutoSyncService>();
         builder.Services.AddSingleton<AppStartupService>();
+        builder.Services.AddSingleton<UserActivityTracker>();
+        builder.Services.AddSingleton<SharedDeviceService>();
+        builder.Services.AddSingleton<SharedDeviceUploadService>();
 
         builder.Services.AddTransient<ChangePasswordViewModel>();
         builder.Services.AddTransient<ChangePasswordPage>();
+        builder.Services.AddTransient<DevicePinPage>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<TradeFairSelectionPage>();
         builder.Services.AddTransient<HomePage>();
@@ -165,6 +169,16 @@ public static class MauiProgram
         builder.Services.AddTransient<HistoryPage>();
         builder.Services.AddTransient<SyncPage>();
         builder.Services.AddTransient<SettingsPage>();
+
+#if IOS
+        Microsoft.Maui.Handlers.WindowHandler.Mapper.AppendToMapping("UserActivity", (handler, _) =>
+        {
+            if (!handler.PlatformView.GestureRecognizers?.OfType<Platforms.iOS.ActivityGestureRecognizer>().Any() ?? true)
+            {
+                handler.PlatformView.AddGestureRecognizer(new Platforms.iOS.ActivityGestureRecognizer());
+            }
+        });
+#endif
 
         return builder.Build();
     }

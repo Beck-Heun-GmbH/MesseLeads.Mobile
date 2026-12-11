@@ -42,6 +42,7 @@ public sealed class AutoSyncService : IDisposable
     private readonly LeadSyncService _leadSyncService;
     private readonly TradeFairSelectionService _tradeFairSelectionService;
     private readonly AppLoginService _loginService;
+    private readonly SharedDeviceUploadService _sharedDeviceUploads;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -53,8 +54,10 @@ public sealed class AutoSyncService : IDisposable
         LocalLeadService localLeadService,
         LeadSyncService leadSyncService,
         TradeFairSelectionService tradeFairSelectionService,
-        AppLoginService loginService)
+        AppLoginService loginService,
+        SharedDeviceUploadService sharedDeviceUploads)
     {
+        _sharedDeviceUploads = sharedDeviceUploads;
         _sessionService = sessionService;
         _localLeadService = localLeadService;
         _leadSyncService = leadSyncService;
@@ -141,18 +144,23 @@ public sealed class AutoSyncService : IDisposable
             // nur mit Geraete-Token; ohne eines bleibt es beim Passwort.
             await TryRestoreServerSessionAsync();
 
-            if (!await ShouldRunAsync())
+            if (await ShouldRunAsync())
             {
-                return;
+                _lastRunUtc = DateTime.UtcNow;
+
+                var result = await _leadSyncService.SyncPendingAsync(
+                    trigger,
+                    automatic: true);
+
+                Debug.WriteLine($"Automatischer Abgleich ({trigger}): {result.Message}");
             }
 
-            _lastRunUtc = DateTime.UtcNow;
-
-            var result = await _leadSyncService.SyncPendingAsync(
-                trigger,
-                automatic: true);
-
-            Debug.WriteLine($"Automatischer Abgleich ({trigger}): {result.Message}");
+            // Geteiltes Geraet: die Leads der Kollegen, jeweils in deren Namen.
+            var others = await _sharedDeviceUploads.UploadOtherUsersAsync();
+            if (others > 0)
+            {
+                Debug.WriteLine($"Leads anderer Benutzer hochgeladen: {others}");
+            }
         }
         catch (Exception ex)
         {

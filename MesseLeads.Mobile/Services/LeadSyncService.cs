@@ -107,6 +107,63 @@ public sealed class LeadSyncService
     }
 
     /// <summary>
+    /// Laedt die offenen Leads eines anderen Benutzers dieses Geraets hoch,
+    /// mit dessen eigenem Sitzungs-Token.
+    /// </summary>
+    /// <remarks>
+    /// Fuer geteilte Geraete. Der Lauf erscheint weder im Verlauf noch in der
+    /// Anzeige des Angemeldeten - es sind nicht seine Leads. Fehler landen
+    /// wie immer am Lead selbst und bekommen die uebliche Wartezeit.
+    /// </remarks>
+    public async Task<LeadSyncResult> SyncOwnerInBackgroundAsync(
+        string ownerKey,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        await _runGate.WaitAsync(cancellationToken);
+
+        var state = new SyncRunState();
+
+        try
+        {
+            var pending = await _localLeadService.GetPendingSyncForOwnerAsync(ownerKey, respectBackoff: true);
+            state.LeadTotal = pending.Count;
+
+            var uploadedLeadIds = new HashSet<Guid>();
+            var abort = await UploadLeadsAsync(
+                pending,
+                token,
+                state,
+                uploadedLeadIds,
+                progress: null,
+                cancellationToken);
+
+            if (abort == SyncAbortReason.None)
+            {
+                abort = await UploadRemainingImagesAsync(
+                    token,
+                    state,
+                    uploadedLeadIds,
+                    progress: null,
+                    automatic: true,
+                    cancellationToken,
+                    ownerKey);
+            }
+
+            return BuildResult(state, abort);
+        }
+        catch (Exception ex)
+        {
+            return state.ToResult(false, Text.Format("Sync_FailedFormatLong", ex.Message));
+        }
+        finally
+        {
+            await CleanUpImagesAsync();
+            _runGate.Release();
+        }
+    }
+
+    /// <summary>
     /// Klammert jeden Lauf: Ergebnis sichern, protokollieren, Zeitstempel.
     /// </summary>
     private async Task<LeadSyncResult> RunAsync(
@@ -459,7 +516,8 @@ public sealed class LeadSyncService
         HashSet<Guid> uploadedLeadIds,
         IProgress<LeadSyncProgress>? progress,
         bool automatic,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ownerKey = null)
     {
         // Eine Abfrage fuer alle offenen Fotos statt einer je Lead. Vorher lief
         // hier eine Schleife ueber saemtliche Leads des Benutzers, die fuer
@@ -479,7 +537,9 @@ public sealed class LeadSyncService
 
         // Die Fotoabfrage kennt keinen Besitzer, die Leadabfrage schon. Ueber
         // diese Zuordnung bleibt die Abgrenzung auf geteilten Geraeten erhalten.
-        var ownLeads = (await _localLeadService.GetAllAsync())
+        var ownLeads = (ownerKey is null
+                ? await _localLeadService.GetAllAsync()
+                : await _localLeadService.GetAllForOwnerAsync(ownerKey))
             .Where(x => x.ServerId is not null)
             .ToDictionary(x => x.LocalId);
 

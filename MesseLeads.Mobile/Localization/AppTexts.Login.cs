@@ -160,6 +160,144 @@ public static partial class AppTexts
         ["Password_SavedTitle"] = ("Passwort gespeichert", "Password saved"),
         ["Password_SavedText"] = (
             "Dein persönliches Passwort wurde gespeichert. Melde dich damit erneut an.",
-            "Your new password has been saved. Sign in again with it.")
+            "Your new password has been saved. Sign in again with it."),
+        ["Shared_Title"] = (
+            "Geteiltes Gerät",
+            "Shared device"),
+        ["Shared_Hint"] = (
+            "Für Standgeräte, die mehrere Kollegen nutzen: Anmeldung mit Geräte-PIN, Abmeldung nach 15 Minuten ohne Bedienung, kein Face ID. Die Leads aller Benutzer werden im Hintergrund hochgeladen; jeder sieht nur seine eigenen.",
+            "For booth devices shared by several colleagues: sign-in with a device PIN, sign-out after 15 minutes of inactivity, no Face ID. Leads of all users are uploaded in the background; everyone sees only their own."),
+        ["Shared_SwitchHint"] = (
+            "Schaltet den Modus für geteilte Geräte ein oder aus. Nur für Admins.",
+            "Turns shared device mode on or off. Admins only."),
+        ["Shared_AdminOnlyHint"] = (
+            "Diese Einstellung kann nur ein Admin ändern.",
+            "Only an admin can change this setting."),
+        ["Shared_EnableQuestion"] = (
+            "Dieses Gerät als geteiltes Gerät nutzen? Face ID wird dabei ausgeschaltet, und jeder Benutzer vergibt nach der Anmeldung eine PIN für dieses Gerät.",
+            "Use this device as a shared device? Face ID will be turned off, and every user sets a PIN for this device after signing in."),
+        ["Shared_DisableQuestion"] = (
+            "Den Modus für geteilte Geräte ausschalten? Alle PINs auf diesem Gerät werden gelöscht. Noch nicht übertragene Leads der Kollegen werden weiter hochgeladen.",
+            "Turn off shared device mode? All PINs on this device will be deleted. Colleagues' leads that have not been uploaded yet will still be uploaded."),
+        ["Shared_Enable"] = (
+            "Einschalten",
+            "Turn on"),
+        ["Shared_Disable"] = (
+            "Ausschalten",
+            "Turn off"),
+        ["Shared_NeedsOnline"] = (
+            "Den Modus kann nur ein Admin mit Verbindung zum Server umschalten. Bitte mit Passwort anmelden, während das Gerät online ist.",
+            "Only an admin connected to the server can switch this mode. Please sign in with your password while the device is online."),
+        ["Shared_AdminOnly"] = (
+            "Nur Admins können den Modus für geteilte Geräte umschalten.",
+            "Only admins can switch shared device mode."),
+        ["Shared_BiometricOff"] = (
+            "Auf einem geteilten Gerät ist die Anmeldung mit Face ID oder Fingerabdruck ausgeschaltet.",
+            "On a shared device, sign-in with Face ID or fingerprint is turned off."),
+        ["Shared_UsersTitle"] = (
+            "Benutzer auf diesem Gerät",
+            "Users on this device"),
+        ["Shared_UsersEmpty"] = (
+            "Noch hat sich niemand auf diesem Gerät angemeldet.",
+            "Nobody has signed in on this device yet."),
+        ["Shared_UserPinUntilFormat"] = (
+            "PIN gültig bis {0}",
+            "PIN valid until {0}"),
+        ["Shared_UserPinExpired"] = (
+            "PIN abgelaufen – Anmeldung mit Passwort nötig",
+            "PIN expired – password sign-in required"),
+        ["Shared_UserLocked"] = (
+            "PIN gesperrt – Anmeldung mit Passwort nötig",
+            "PIN locked – password sign-in required"),
+        ["Shared_UserNoPin"] = (
+            "Ohne PIN – offene Leads werden noch hochgeladen",
+            "No PIN – pending leads are still being uploaded"),
+        ["Shared_Remove"] = (
+            "Entfernen",
+            "Remove"),
+        ["Shared_RemoveA11yFormat"] = (
+            "{0} von diesem Gerät entfernen",
+            "Remove {0} from this device"),
+        ["Shared_RemoveQuestionFormat"] = (
+            "{0} von diesem Gerät entfernen? Die PIN wird gelöscht; zum Anmelden braucht {0} dann wieder das Passwort.",
+            "Remove {0} from this device? The PIN will be deleted; {0} will need their password to sign in again."),
+        ["Shared_RemovePendingFormat"] = (
+            "{0} Leads sind noch nicht übertragen. Sie bleiben auf dem Gerät und werden weiter im Hintergrund hochgeladen.",
+            "{0} leads have not been uploaded yet. They stay on the device and will still be uploaded in the background."),
+        ["Shared_TradeFairAdminOnly"] = (
+            "Auf einem geteilten Gerät gilt die Messe für alle Benutzer. Ändern kann sie nur ein Admin.",
+            "On a shared device the trade fair applies to all users. Only an admin can change it."),
+        ["Shared_ColleaguesPendingFormat"] = (
+            "{0} Leads von Kollegen warten noch auf die Übertragung.",
+            "{0} leads from colleagues are still waiting to be uploaded."),
+        ["Pin_Title"] = (
+            "PIN für dieses Gerät",
+            "PIN for this device"),
+        ["Pin_Intro"] = (
+            "Mit dieser PIN meldest du dich in den nächsten 7 Tagen an diesem Gerät an, ohne Passwort. Danach brauchst du einmal wieder dein Passwort.",
+            "Use this PIN to sign in on this device for the next 7 days without your password. After that you will need your password once again."),
+        ["Pin_Rules"] = (
+            "4 bis 8 Ziffern. Einfache Folgen wie 1234, 0000 oder 1212 sind nicht erlaubt.",
+            "4 to 8 digits. Simple sequences like 1234, 0000 or 1212 are not allowed."),
+        ["Pin_New"] = (
+            "PIN",
+            "PIN"),
+        ["Pin_Repeat"] = (
+            "PIN wiederholen",
+            "Repeat PIN"),
+        ["Pin_Save"] = (
+            "PIN speichern",
+            "Save PIN"),
+        ["Pin_Mismatch"] = (
+            "Die beiden PINs stimmen nicht überein.",
+            "The two PINs do not match."),
+        ["Pin_ProblemLength"] = (
+            "Die PIN muss 4 bis 8 Ziffern haben.",
+            "The PIN must have 4 to 8 digits."),
+        ["Pin_ProblemDigits"] = (
+            "Die PIN darf nur Ziffern enthalten.",
+            "The PIN may only contain digits."),
+        ["Pin_ProblemSimple"] = (
+            "Diese PIN ist zu leicht zu erraten. Bitte keine Folgen wie 1234, 0000 oder 1212.",
+            "This PIN is too easy to guess. Please avoid sequences like 1234, 0000 or 1212."),
+        ["Pin_SignOut"] = (
+            "Abmelden",
+            "Sign out"),
+        ["Pin_WrongFormat"] = (
+            "PIN falsch. Noch {0} Versuche, danach ist die PIN gesperrt.",
+            "Wrong PIN. {0} attempts left before the PIN is locked."),
+        ["Pin_Locked"] = (
+            "Zu viele Fehlversuche – die PIN ist gesperrt. Bitte melde dich mit deinem Passwort an und vergib eine neue PIN.",
+            "Too many failed attempts – the PIN is locked. Please sign in with your password and set a new PIN."),
+        ["Pin_Expired"] = (
+            "Deine letzte Anmeldung mit Passwort ist länger als 7 Tage her. Bitte melde dich mit deinem Passwort an.",
+            "Your last sign-in with password was more than 7 days ago. Please sign in with your password."),
+        ["Pin_NotSet"] = (
+            "Für diesen Benutzer ist auf diesem Gerät keine PIN vergeben. Bitte mit Passwort anmelden.",
+            "No PIN has been set for this user on this device. Please sign in with your password."),
+        ["Pin_Revoked"] = (
+            "Deine Anmeldung auf diesem Gerät wurde am Server aufgehoben. Bitte melde dich mit deinem Passwort an.",
+            "Your sign-in on this device was revoked on the server. Please sign in with your password."),
+        ["Login_PinUser"] = (
+            "Benutzer",
+            "User"),
+        ["Login_PinUserPlaceholder"] = (
+            "Benutzer wählen",
+            "Choose user"),
+        ["Login_Pin"] = (
+            "PIN",
+            "PIN"),
+        ["Login_PinSubmit"] = (
+            "Mit PIN anmelden",
+            "Sign in with PIN"),
+        ["Login_PinMissing"] = (
+            "Bitte Benutzer wählen und PIN eingeben.",
+            "Please choose a user and enter the PIN."),
+        ["Login_UsePassword"] = (
+            "Mit Benutzername und Passwort anmelden",
+            "Sign in with user name and password"),
+        ["Login_UsePin"] = (
+            "Zurück zur Anmeldung mit PIN",
+            "Back to PIN sign-in")
     };
 }

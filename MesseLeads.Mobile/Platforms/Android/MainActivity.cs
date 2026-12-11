@@ -1,5 +1,7 @@
 ﻿using Android.App;
 using Android.Content.PM;
+using Android.Views;
+using MesseLeads.Mobile.Services;
 
 namespace MesseLeads.Mobile;
 
@@ -16,4 +18,16 @@ namespace MesseLeads.Mobile;
         ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    /// <summary>
+    /// Jede Beruehrung zaehlt als Bedienung, bevor die Seite sie bekommt.
+    /// </summary>
+    public override bool DispatchTouchEvent(MotionEvent? e)
+    {
+        if (e?.Action == MotionEventActions.Down)
+        {
+            UserActivityTracker.Current?.Touch();
+        }
+
+        return base.DispatchTouchEvent(e);
+    }
 }
