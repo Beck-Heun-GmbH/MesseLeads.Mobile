@@ -48,7 +48,15 @@ public static class MauiProgram
             // Haengt sich vor jeden Aufruf und beendet die Sitzung bei HTTP 401.
             var sessionHandler = provider.GetRequiredService<SessionExpiredHandler>();
 
-#if DEBUG && ANDROID
+#if DEMO
+            sessionHandler.InnerHandler = new Services.Demo.DemoServerHandler();
+
+            return new HttpClient(sessionHandler)
+            {
+                BaseAddress = new Uri("https://demo.invalid/"),
+                Timeout = RequestTimeout
+            };
+#elif DEBUG && ANDROID
             // Nur der Android-Emulator erreicht den lokalen Entwicklungsserver:
             // 10.0.2.2 ist dort die Loopback-Adresse des Hostrechners. Das
             // aufgeweichte Zertifikatspruefen gilt ausschliesslich hier, weil der
@@ -112,7 +120,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<QwenBusinessCardJsonParser>();
         builder.Services.AddSingleton<QwenBusinessCardService>();
         builder.Services.AddSingleton<LocalAiDiagnosticsService>();
-#if IOS
+#if DEMO
+        // Fuer ein reproduzierbares Video: Kartentext ueber die Regeln statt
+        // ueber das Sprachmodell auslesen, das je nach Rechner unterschiedlich
+        // lange braucht.
+        builder.Services.AddSingleton<ILocalLlmRuntime, UnavailableLocalLlmRuntime>();
+#elif IOS
         builder.Services.AddSingleton<ILocalLlmRuntime, IosLlamaCppRuntime>();
 #else
         builder.Services.AddSingleton<ILocalLlmRuntime, UnavailableLocalLlmRuntime>();
@@ -125,6 +138,10 @@ public static class MauiProgram
 #else
         builder.Services.AddSingleton<ICardBoundsDetector, NoCardBoundsDetector>();
         builder.Services.AddSingleton<ILocalVisionService, LocalVisionService>();
+#endif
+#if DEMO
+        // Spaeter registriert, damit diese Variante gewinnt.
+        builder.Services.AddSingleton<ILocalVisionService, Services.Demo.DemoVisionService>();
 #endif
 #if ANDROID
         builder.Services.AddSingleton<IBarcodeImageService, ZXingBarcodeImageService>();

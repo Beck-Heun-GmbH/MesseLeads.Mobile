@@ -300,6 +300,19 @@
 	</ItemGroup>
 
 
+	<!-- Demo-Build fuer das Erklaervideo: erfundene Serverdaten und automatische
+	     Tour. Nur mit -p:DemoMode=true, nie im regulaeren Build. -->
+	<PropertyGroup Condition="'$(DemoMode)' == 'true'">
+		<DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(DemoMode)' == 'true'">
+		<MauiAsset Include="Demo\visitenkarte.jpg" LogicalName="Demo/visitenkarte.jpg" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(DemoMode)' != 'true'">
+		<None Remove="Demo\**" />
+		<Compile Remove="Services\Demo\**" />
+	</ItemGroup>
+
 	<!-- Native llama.cpp is required for iOS builds. Keep this unconditional so
 	     missing XCFrameworks fail the build instead of silently using fallback. -->
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
