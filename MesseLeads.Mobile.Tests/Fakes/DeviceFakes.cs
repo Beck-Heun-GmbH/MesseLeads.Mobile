@@ -53,6 +53,8 @@ public sealed class FakeAppEnvironment : IAppEnvironment
     public string DeviceName => "Testgeraet";
 
     public string AppVersion => "0.0.0";
+
+    public string AppBuild { get; set; } = "10";
 }
 
 public sealed class FakeBiometricService : IBiometricService

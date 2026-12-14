@@ -110,6 +110,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<TradeFairSelectionService>();
         builder.Services.AddSingleton<SyncHistoryService>();
         builder.Services.AddSingleton<LeadSyncService>();
+        builder.Services.AddSingleton<AppUpdateService>();
         builder.Services.AddSingleton<LocalLeadImageService>();
         builder.Services.AddSingleton<ILocalAiService, LocalAiService>();
         builder.Services.AddSingleton<VCardParserService>();

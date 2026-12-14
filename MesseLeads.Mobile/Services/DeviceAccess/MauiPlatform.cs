@@ -58,4 +58,6 @@ public sealed class MauiAppEnvironment : IAppEnvironment
     public string DeviceName => DeviceInfo.Name;
 
     public string AppVersion => AppInfo.VersionString;
+
+    public string AppBuild => AppInfo.BuildString;
 }

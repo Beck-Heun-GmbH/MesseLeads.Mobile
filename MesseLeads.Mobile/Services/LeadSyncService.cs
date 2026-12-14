@@ -41,6 +41,7 @@ public sealed class LeadSyncService
 
     private readonly ISecureStore _secureStore;
     private readonly INetworkState _network;
+    private readonly AppUpdateService _appUpdateService;
 
     public LeadSyncService(
         HttpClient client,
@@ -51,8 +52,10 @@ public sealed class LeadSyncService
         AuthSessionService authSessionService,
         LookupSyncService lookupSyncService,
         ISecureStore secureStore,
-        INetworkState network)
+        INetworkState network,
+        AppUpdateService appUpdateService)
     {
+        _appUpdateService = appUpdateService;
         _secureStore = secureStore;
         _network = network;
         _client = client;
@@ -120,6 +123,11 @@ public sealed class LeadSyncService
         string token,
         CancellationToken cancellationToken = default)
     {
+        if (_appUpdateService.BlocksUploads)
+        {
+            return new SyncRunState().ToResult(false, Text.Get("Update_UploadBlocked"));
+        }
+
         await _runGate.WaitAsync(cancellationToken);
 
         var state = new SyncRunState();
@@ -171,6 +179,15 @@ public sealed class LeadSyncService
         Func<SyncRunState, CancellationToken, Task<LeadSyncResult>> core,
         CancellationToken cancellationToken)
     {
+        // Unter dem Mindest-Build ruht der Upload, bis Intune das Update
+        // installiert hat. Die Leads bleiben unveraendert offen; der Lauf
+        // landet bewusst nicht im Verlauf, sonst stuende dort bei jedem
+        // automatischen Versuch ein Fehlschlag.
+        if (_appUpdateService.BlocksUploads)
+        {
+            return new SyncRunState().ToResult(false, Text.Get("Update_UploadBlocked"));
+        }
+
         try
         {
             await _runGate.WaitAsync(cancellationToken);

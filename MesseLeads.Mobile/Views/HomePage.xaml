@@ -266,6 +266,47 @@
                     </Grid>
                 </VerticalStackLayout>
 
+                <!-- Neuere App-Version freigegeben (blau) oder Update erforderlich (rot) -->
+                <Border
+                    Padding="16"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 18"
+                    IsVisible="{Binding ShowUpdateBanner}"
+                    SemanticProperties.Description="{Binding UpdateBannerTitle}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsUpdateRequired}" Value="False">
+                            <Setter Property="Stroke" Value="{AppThemeBinding Light=#A9C8EC, Dark=#2F4E73}" />
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EEF5FD, Dark=#17263A}" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsUpdateRequired}" Value="True">
+                            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E5A3A3, Dark=#7A3434}" />
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FDEEEE, Dark=#3A1C1C}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <VerticalStackLayout Spacing="4">
+                        <Label
+                            Text="{Binding UpdateBannerTitle}"
+                            FontSize="16"
+                            FontAttributes="Bold"
+                            TextColor="{AppThemeBinding Light=#1B2A24, Dark=#F1F5F3}" />
+                        <Label
+                            Text="{Binding UpdateBannerText}"
+                            FontSize="13"
+                            LineBreakMode="WordWrap"
+                            TextColor="{AppThemeBinding Light=#3D4A44, Dark=#C9D3CE}" />
+                        <Button
+                            Margin="0,6,0,0"
+                            Padding="16,8"
+                            HorizontalOptions="Start"
+                            Text="{loc:Tr Update_OpenPortal}"
+                            Command="{Binding OpenCompanyPortalCommand}"
+                            IsVisible="{Binding CanOpenCompanyPortal}"
+                            BackgroundColor="#004D9D"
+                            TextColor="#FFFFFF"
+                            FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Uploads, die beim letzten Versuch scheiterten -->
                 <Border
                     Padding="16"

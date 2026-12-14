@@ -368,6 +368,13 @@
                 Margin="0,4,0,0"
                 TextColor="{AppThemeBinding Light=#A3AFA8, Dark=#6E7D75}" />
 
+            <Label
+                Text="{Binding UpdateStatusText}"
+                IsVisible="{Binding HasUpdateStatus}"
+                FontSize="12"
+                HorizontalTextAlignment="Center"
+                TextColor="{AppThemeBinding Light=#A3AFA8, Dark=#6E7D75}" />
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

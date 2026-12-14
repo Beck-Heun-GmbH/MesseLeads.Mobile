@@ -121,6 +121,13 @@ public partial class SettingsViewModel : BaseViewModel
     public string LookupGroupsToggleText =>
         Texts.Get(ShowLookupGroupDetails ? "Settings_MasterDataHideGroups" : "Settings_MasterDataShowGroups");
 
+    private readonly AppUpdateService _appUpdateService;
+
+    /// <summary>Stand der Updatepruefung unter der Versionszeile; leer, solange nichts bekannt ist.</summary>
+    public string UpdateStatusText => _appUpdateService.StatusText ?? "";
+
+    public bool HasUpdateStatus => _appUpdateService.StatusText is not null;
+
     public string FooterText => Texts.Format(
         "Settings_FooterFormat",
         AppInfo.VersionString,
@@ -172,8 +179,10 @@ public partial class SettingsViewModel : BaseViewModel
         TradeFairSelectionService tradeFairSelectionService,
         LocalLeadService localLeadService,
         AppLoginService loginService,
-        SharedDeviceService sharedDevice)
+        SharedDeviceService sharedDevice,
+        AppUpdateService appUpdateService)
     {
+        _appUpdateService = appUpdateService;
         _sharedDevice = sharedDevice;
         _navigationService = navigationService;
         _lookupSyncService = lookupSyncService;
@@ -205,6 +214,7 @@ public partial class SettingsViewModel : BaseViewModel
     public override void ApplyLanguage()
     {
         Title = Texts.Get("Settings_Title");
+        OnPropertyChanged(nameof(UpdateStatusText));
 
         LookupStatusText = _lookupCount is null
             ? Texts.Get("Settings_MasterDataNotLoaded")
@@ -231,6 +241,8 @@ public partial class SettingsViewModel : BaseViewModel
 
     public async Task LoadAsync()
     {
+        OnPropertyChanged(nameof(UpdateStatusText));
+        OnPropertyChanged(nameof(HasUpdateStatus));
         DisplayName = await _authSessionService.GetDisplayNameAsync();
         await LoadSharedDeviceStateAsync();
 

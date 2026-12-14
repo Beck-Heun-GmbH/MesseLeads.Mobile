@@ -68,6 +68,8 @@
   -->
   <ItemGroup>
     <Compile Include="..\MesseLeads.Mobile\Services\LeadSyncService.cs" Link="Services\LeadSyncService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Services\AppUpdateService.cs" Link="Services\AppUpdateService.cs" />
+    <Compile Include="..\MesseLeads.Mobile\Models\AppUpdateCheck.cs" Link="Models\AppUpdateCheck.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\LocalLeadService.cs" Link="Services\LocalLeadService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\LocalLeadImageService.cs" Link="Services\LocalLeadImageService.cs" />
     <Compile Include="..\MesseLeads.Mobile\Services\SyncHistoryService.cs" Link="Services\SyncHistoryService.cs" />
