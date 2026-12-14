@@ -95,6 +95,29 @@ public partial class HomeViewModel : BaseViewModel
     private string failedUploadsMessage = "";
 
     private readonly AppLoginService _loginService;
+    private readonly AppUpdateService _appUpdateService;
+
+    /// <summary>
+    /// Companyportal-Schema der Intune-App. Steht in LSApplicationQueriesSchemes,
+    /// sonst darf iOS gar nicht erst nachsehen, ob es installiert ist.
+    /// </summary>
+    private const string CompanyPortalUri = "companyportal://";
+
+    [ObservableProperty]
+    private bool showUpdateBanner;
+
+    /// <summary>Unter dem Mindest-Build: rot statt blau, Uploads ruhen.</summary>
+    [ObservableProperty]
+    private bool isUpdateRequired;
+
+    [ObservableProperty]
+    private string updateBannerTitle = "";
+
+    [ObservableProperty]
+    private string updateBannerText = "";
+
+    [ObservableProperty]
+    private bool canOpenCompanyPortal;
 
     public HomeViewModel(
         INavigationService navigationService,
@@ -102,8 +125,10 @@ public partial class HomeViewModel : BaseViewModel
         LeadSyncService leadSyncService,
         AuthSessionService authSessionService,
         TradeFairSelectionService tradeFairSelectionService,
-        AppLoginService loginService)
+        AppLoginService loginService,
+        AppUpdateService appUpdateService)
     {
+        _appUpdateService = appUpdateService;
         _loginService = loginService;
         _navigationService = navigationService;
         _localLeadService = localLeadService;
@@ -134,11 +159,56 @@ public partial class HomeViewModel : BaseViewModel
     {
         LeadSaveNotificationState.Published -= OnSaveNotificationPublished;
         LeadSaveNotificationState.Published += OnSaveNotificationPublished;
+        _appUpdateService.Changed -= OnAppUpdateChanged;
+        _appUpdateService.Changed += OnAppUpdateChanged;
     }
 
     public void Detach()
     {
         LeadSaveNotificationState.Published -= OnSaveNotificationPublished;
+        _appUpdateService.Changed -= OnAppUpdateChanged;
+    }
+
+    private void OnAppUpdateChanged(object? sender, EventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(() => _ = ApplyUpdateStateAsync());
+
+    /// <summary>
+    /// Hinweis auf eine neuere App-Version. Die App kann sich nicht selbst
+    /// aktualisieren; sie sagt nur Bescheid und fuehrt zum Unternehmensportal.
+    /// </summary>
+    private async Task ApplyUpdateStateAsync()
+    {
+        var title = _appUpdateService.BannerTitle;
+
+        ShowUpdateBanner = title is not null;
+        IsUpdateRequired = _appUpdateService.State == AppUpdateState.Required;
+        UpdateBannerTitle = title ?? "";
+        UpdateBannerText = _appUpdateService.BannerText ?? "";
+
+        if (ShowUpdateBanner)
+        {
+            try
+            {
+                CanOpenCompanyPortal = await Launcher.Default.CanOpenAsync(CompanyPortalUri);
+            }
+            catch (Exception)
+            {
+                CanOpenCompanyPortal = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenCompanyPortalAsync()
+    {
+        try
+        {
+            await Launcher.Default.TryOpenAsync(CompanyPortalUri);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Unternehmensportal liess sich nicht oeffnen: " + ex);
+        }
     }
 
     /// <summary>
@@ -171,6 +241,7 @@ public partial class HomeViewModel : BaseViewModel
         OpenDrafts = stats.Drafts;
 
         await LoadFailedUploadsAsync();
+        await ApplyUpdateStateAsync();
 
         var drafts = await _localLeadService.CountDraftsAsync();
         var pending = await _localLeadService.CountPendingAsync();

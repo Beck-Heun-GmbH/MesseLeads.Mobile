@@ -13,6 +13,20 @@ public sealed partial class LocalLeadImageService
         Guid leadLocalId,
         string imageType = BusinessCardImageType)
     {
+#if DEMO
+        try
+        {
+            return await SaveImageAsync(
+                leadLocalId,
+                () => FileSystem.OpenAppPackageFileAsync("Demo/visitenkarte.jpg"),
+                imageType);
+        }
+        catch (Exception ex)
+        {
+            Demo.DemoTour.Log("DEMO Foto speichern fehlgeschlagen: " + ex);
+            throw;
+        }
+#else
         var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
 
         if (status != PermissionStatus.Granted)
@@ -48,12 +62,27 @@ public sealed partial class LocalLeadImageService
         }
 
         return await SaveImageAsync(leadLocalId, photo.OpenReadAsync, imageType);
+#endif
     }
 
     public async Task<LocalLeadImage?> PickBusinessCardPhotoAsync(
         Guid leadLocalId,
         string imageType = BusinessCardImageType)
     {
+#if DEMO
+        try
+        {
+            return await SaveImageAsync(
+                leadLocalId,
+                () => FileSystem.OpenAppPackageFileAsync("Demo/visitenkarte.jpg"),
+                imageType);
+        }
+        catch (Exception ex)
+        {
+            Demo.DemoTour.Log("DEMO Foto speichern fehlgeschlagen: " + ex);
+            throw;
+        }
+#else
         var photos = await MediaPicker.PickPhotosAsync(new MediaPickerOptions
         {
             Title = LocalizationService.Current.Get("Photo_PickTitle")
@@ -68,5 +97,6 @@ public sealed partial class LocalLeadImageService
         }
 
         return await SaveImageAsync(leadLocalId, photo.OpenReadAsync, imageType);
+#endif
     }
 }

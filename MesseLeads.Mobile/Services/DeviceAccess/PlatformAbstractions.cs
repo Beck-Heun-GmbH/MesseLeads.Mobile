@@ -54,4 +54,7 @@ public interface IAppEnvironment
     string DeviceName { get; }
 
     string AppVersion { get; }
+
+    /// <summary>Buildnummer (CFBundleVersion bzw. versionCode), fuer die Updatepruefung.</summary>
+    string AppBuild { get; }
 }

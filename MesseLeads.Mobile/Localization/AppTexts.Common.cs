@@ -6,6 +6,25 @@ public static partial class AppTexts
     private static readonly Dictionary<string, (string De, string En)> Common = new(StringComparer.Ordinal)
     {
         ["App_Name"] = ("FoxyLeads", "FoxyLeads"),
+
+        // Updatepruefung: {0} = freigegebene Version, {1} = installierte Version.
+        ["Update_AvailableTitle"] = ("Neue Version verfügbar", "New version available"),
+        ["Update_AvailableTextFormat"] = (
+            "Version {0} ist freigegeben, installiert ist {1}. Das Update kommt automatisch über die Geräteverwaltung, meist innerhalb eines Tages.",
+            "Version {0} has been released; {1} is installed. The update is installed automatically by device management, usually within a day."),
+        ["Update_RequiredTitle"] = ("Update erforderlich", "Update required"),
+        ["Update_RequiredTextFormat"] = (
+            "Version {1} wird nicht mehr unterstützt. Deine Leads bleiben auf dem Gerät und gehen erst raus, wenn Version {0} installiert ist. Bitte das Update über das Unternehmensportal anstoßen oder die IT ansprechen.",
+            "Version {1} is no longer supported. Your leads stay on this device and will be uploaded once version {0} is installed. Please start the update from Company Portal or contact IT."),
+        ["Update_UploadBlocked"] = (
+            "Upload pausiert: Diese App-Version wird nicht mehr unterstützt. Deine Leads bleiben auf dem Gerät, bis das Update installiert ist.",
+            "Upload paused: this app version is no longer supported. Your leads stay on this device until the update is installed."),
+        ["Update_OpenPortal"] = ("Unternehmensportal öffnen", "Open Company Portal"),
+        ["Update_StatusUpToDate"] = ("App ist aktuell", "App is up to date"),
+        ["Update_StatusAvailableFormat"] = ("Version {0} verfügbar", "Version {0} available"),
+        ["Update_StatusRequiredFormat"] = ("Update auf {0} erforderlich", "Update to {0} required"),
+        ["Update_VersionBuildFormat"] = ("{0} (Build {1})", "{0} (build {1})"),
+        ["Update_BuildOnlyFormat"] = ("Build {0}", "build {0}"),
         ["Common_Cancel"] = ("Abbrechen", "Cancel"),
         // Nur fuer Bildschirmleser: Beschreibungen von Symbolen und Kacheln.
         ["A11y_Back"] = ("Zurück", "Back"),

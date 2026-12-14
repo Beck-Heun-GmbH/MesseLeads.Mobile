@@ -46,6 +46,9 @@ public partial class App : Application
             {
                 var startupService = Services.GetRequiredService<AppStartupService>();
                 await startupService.StartAsync();
+#if DEMO
+                _ = MesseLeads.Mobile.Services.Demo.DemoTour.RunAsync();
+#endif
             }
             catch (Exception ex)
             {

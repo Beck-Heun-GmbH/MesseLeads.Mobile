@@ -34,8 +34,8 @@
 		<ApplicationId>de.beckheun.messeleads.mobile</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
-		<ApplicationVersion>4</ApplicationVersion>
+		<ApplicationDisplayVersion>1.3</ApplicationDisplayVersion>
+		<ApplicationVersion>5</ApplicationVersion>
 
 		<!-- Das MAUI-SDK leitet PackageVersion aus ApplicationDisplayVersion ab,
 		     aber nur fuer Android, iOS und Mac Catalyst. Beim Windows-Ziel bleibt
@@ -299,6 +299,19 @@
 	  </MauiXaml>
 	</ItemGroup>
 
+
+	<!-- Demo-Build fuer das Erklaervideo: erfundene Serverdaten und automatische
+	     Tour. Nur mit -p:DemoMode=true, nie im regulaeren Build. -->
+	<PropertyGroup Condition="'$(DemoMode)' == 'true'">
+		<DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(DemoMode)' == 'true'">
+		<MauiAsset Include="Demo\visitenkarte.jpg" LogicalName="Demo/visitenkarte.jpg" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(DemoMode)' != 'true'">
+		<None Remove="Demo\**" />
+		<Compile Remove="Services\Demo\**" />
+	</ItemGroup>
 
 	<!-- Native llama.cpp is required for iOS builds. Keep this unconditional so
 	     missing XCFrameworks fail the build instead of silently using fallback. -->

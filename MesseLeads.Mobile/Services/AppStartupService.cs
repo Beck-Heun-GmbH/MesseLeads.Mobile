@@ -17,6 +17,7 @@ public sealed class AppStartupService
     private readonly AppLoginService _loginService;
     private readonly OfflineLoginService _offlineLoginService;
     private readonly UserActivityTracker _activityTracker;
+    private readonly AppUpdateService _appUpdateService;
 
     public AppStartupService(
         AuthSessionService sessionService,
@@ -26,8 +27,10 @@ public sealed class AppStartupService
         AutoSyncService autoSyncService,
         AppLoginService loginService,
         OfflineLoginService offlineLoginService,
-        UserActivityTracker activityTracker)
+        UserActivityTracker activityTracker,
+        AppUpdateService appUpdateService)
     {
+        _appUpdateService = appUpdateService;
         _activityTracker = activityTracker;
         _offlineLoginService = offlineLoginService;
         _sessionService = sessionService;
@@ -40,6 +43,10 @@ public sealed class AppStartupService
 
     public async Task StartAsync()
     {
+        // Vor allem anderen und ohne Anmeldung: Auch wer auf der Loginseite
+        // landet, soll beim naechsten Blick auf die Startseite den Hinweis sehen.
+        _appUpdateService.CheckInBackground(force: true);
+
         await ObserveClockSafelyAsync();
 
         if (!await TrackSessionExpiryAsync())
@@ -147,6 +154,10 @@ public sealed class AppStartupService
     /// </remarks>
     public async Task HandleResumeAsync()
     {
+        // Typischer Fall: Intune hat das Update installiert, waehrend die App
+        // im Hintergrund lag - oder eine neue Version ist inzwischen freigegeben.
+        _appUpdateService.CheckInBackground();
+
         await ObserveClockSafelyAsync();
 
         // Nicht hier als Bedienung zaehlen: Wer das iPad nach fuenf Stunden

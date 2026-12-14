@@ -31,9 +31,10 @@ public sealed class ServiceTestBed : IDisposable
         Leads = new LocalLeadService(Database, TradeFairs, Session);
         Images = new LocalLeadImageService(Database, paths);
         History = new SyncHistoryService(Database, Session);
-        Sync = new LeadSyncService(client, Leads, Images, History, TradeFairs, Session, Lookups, SecureStore, Network);
+        Updates = new AppUpdateService(client, Preferences, Environment);
+        Sync = new LeadSyncService(client, Leads, Images, History, TradeFairs, Session, Lookups, SecureStore, Network, Updates);
 
-        AuthClient = new MobileAuthClient(client, Session, SecureStore, new FakeAppEnvironment());
+        AuthClient = new MobileAuthClient(client, Session, SecureStore, Environment);
         OfflineLogins = new OfflineLoginService(SecureStore);
         Vault = new FakeBiometricVault(Biometrics);
         DeviceTokens = new DeviceTokenStore(SecureStore, Vault);
@@ -50,6 +51,8 @@ public sealed class ServiceTestBed : IDisposable
     public FakePreferenceStore Preferences { get; } = new();
     public FakeNetworkState Network { get; } = new();
     public FakeBiometricService Biometrics { get; } = new();
+    public FakeAppEnvironment Environment { get; } = new();
+    public AppUpdateService Updates { get; }
 
     public FakeBiometricVault Vault { get; }
 
